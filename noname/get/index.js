@@ -7164,7 +7164,7 @@ ${str}`);
   /** 把若干文件写进 Cache Storage（service-worker 会优先从这里取） */
   async smartHotWrite(entries, ver, note) {
     if (typeof caches === "undefined") throw new Error("当前环境不支持 caches（PC 版请直接替换文件）");
-    const cache = await caches.open("noname-hot");
+    const cache = await caches.open("noname-hot-306");
     const done = [];
     for (const it of entries) {
       const body = new TextEncoder().encode(it.text);
@@ -7219,7 +7219,7 @@ ${str}`);
   async smartHotClear() {
     if (typeof caches === "undefined") return false;
     try {
-      await caches.delete("noname-hot");
+      await caches.delete("noname-hot-306");
     } catch (e) {
     }
     try {
