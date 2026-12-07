@@ -7638,7 +7638,7 @@ ${str}`);
         lines.push(`  认定：${top.pts > 0 && !tie ? top.who + "（" + top.pts + " 分，分最高）" : "并列最高，暂不认定"}`);
       }
       const ts = _status.smartDebug && _status.smartDebug.toss;
-      if (ts) lines.push(`  弃牌取证：检查 ${ts.checked || 0} 次 / 未明朗 ${ts.unclear || 0} / 无敌人 ${ts.foe || 0} / 非关键牌 ${ts.nocat || 0} / 记分 ${ts.pts || 0}`);
+      if (ts) lines.push(`  弃牌取证：检查 ${ts.checked || 0} 次 / 未明朗 ${ts.unclear || 0} / 无敌人 ${ts.foe || 0} / 已明反 ${ts.fan || 0} / 非关键牌 ${ts.nocat || 0} / 记分 ${ts.pts || 0}`);
     } catch (e) {
     }
     const evWipe = evAll.filter((ev) => ev.type === "内奸认定");
@@ -8970,6 +8970,12 @@ ${str}`);
       clear = false;
     }
     if (!clear) { tick("unclear"); return; }
+    // 修38：已经有明确反贼行为的人（打过主公、或被公开成反）——他惜杀是战术，不是内奸装忠。
+    // 内奸伪装的典型特征是"一直不出手"，跟明反"打不动/没闪就先不打"完全是两回事。
+    try {
+      if (get.smartEvidenceSide && get.smartEvidenceSide(player) === "F") { tick("fan"); return; }
+    } catch (e) {
+    }
     // 修34：必须是"明确知道是敌人、而且够得着"，按态度猜出来的敌人不算。
     let foe = false;
     try {
