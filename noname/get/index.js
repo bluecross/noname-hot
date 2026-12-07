@@ -1,0 +1,13818 @@
+import { Is } from "./is.js";
+import { Promises } from "./promises.js";
+import { rootURL } from "../../noname.js";
+import { pinyin, convert, addDict } from "../../node_modules/.pnpm/pinyin-pro@3.28.0/node_modules/pinyin-pro/dist/index.js";
+import dictionary from "./pinyins/noname-dict.js";
+import { Audio } from "./audio.js";
+import { AsyncGeneratorFunction, GeneratorFunction, AsyncFunction, userAgentLowerCase } from "../util/index.js";
+import "../util/sandbox.js";
+import JSZip from "../../_virtual/index.js";
+import { HTMLPoptipElement } from "../library/poptip.js";
+import { CacheContext } from "../library/cache/cacheContext.js";
+import { lib } from "../library/index.js";
+import { ui } from "../ui/index.js";
+import { game } from "../game/index.js";
+import { _status } from "../status/index.js";
+import { security } from "../util/sandbox/security.js";
+import { ErrorManager, CodeSnippet } from "../util/sandbox/error.js";
+const TYPE_KEY = "a60e024487f63a67c634d782aaaf1127";
+class Get {
+  is = new Is();
+  promises = new Promises();
+  Audio = Audio;
+  /**
+   * 获取一张延时锦囊牌实际占用的延时栏
+   *
+   * @param { string | Card | VCard | CardBaseUIData } obj
+   * @param { false | Player } [player]
+   * @returns { string[] }
+   */
+  judgeSlots(obj, player) {
+    if (typeof obj == "string") {
+      obj = { name: obj };
+    }
+    if (typeof obj != "object" || obj === null) {
+      return [];
+    }
+    const name = get.name(obj, player);
+    if (!lib.card[name]) {
+      return [];
+    }
+    const list = [name];
+    if (Array.isArray(obj.judgeSlots)) {
+      return get.copy(obj.judgeSlots).addArray(list);
+    }
+    if (lib.card[name].judgeSlots) {
+      const judgeSlots = get.copy(lib.card[name].judgeSlots);
+      list.addArray(Array.isArray(judgeSlots) ? judgeSlots : [judgeSlots]);
+    }
+    return list;
+  }
+  /**
+   * 将一组卡牌按花色或颜色分组，生成最终可用于dialog.addNewRow方法的参数列表，用于使用#Player.chooseButton/Player.chooseButtonTarget使用createDialog创建对话框的需要从一组卡牌中选择所有某种颜色/花色的牌的技能，用法可参考手杀曹髦/手杀陆郁生
+   * @param {Card[]} cards 要分组的卡牌
+   * @param {'suit'|'color'} type 分组类型 目前仅支持'suit'/'color'
+   * @param {false | Player} player get.suit/get.color的player参数
+   * @returns {Array<Row_Item_Option | Row_Item_Option[]>} 返回一个列表，每一项是一个分组配置（addNewRow方法的参数RowItem）或一对分组配置组成的数组
+   */
+  addNewRowList(cards, type = "suit", player = false) {
+    function createCustom() {
+      return function(itemContainer) {
+        const { count, type: type2 } = this;
+        let link;
+        if (type2 === "suit") {
+          link = this.suit;
+        } else if (type2 === "color") {
+          link = this.color;
+        }
+        itemContainer.link = link;
+        Object.setPrototypeOf(itemContainer, lib.element.Button.prototype);
+        itemContainer.addEventListener(lib.config.touchscreen ? "touchend" : "click", ui.click.button);
+        itemContainer.closest(".dialog").buttons.add(itemContainer);
+        itemContainer.buttonid ??= get.id();
+        function formatStr(str, type3) {
+          if (type3 === "color") {
+            return str.replace("红色", '<span style="color: red; ">$&</span>');
+          }
+          return str.replace(/(?:♥︎|♦︎)/g, '<span style="color: red; ">$&</span>');
+        }
+        let div = ui.create.div(itemContainer);
+        const innerHTML = count ? formatStr(`${get.translation(link)}牌${count}张`, type2) : formatStr(`没有${get.translation(link)}牌`, type2);
+        div.css({
+          innerHTML,
+          position: "absolute",
+          width: "100%",
+          bottom: "1%",
+          height: "35%",
+          background: "#352929bf",
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "center",
+          fontSize: "1.2em",
+          zIndex: "2"
+        });
+      };
+    }
+    let itemContainerCss = {
+      border: "solid #c6b3b3 2px",
+      minHeight: "100px"
+    };
+    const groupCards = Object.groupBy(cards, (card) => get[type](card, player));
+    if (type == "suit") {
+      groupCards.heart ??= [];
+      groupCards.diamond ??= [];
+      groupCards.spade ??= [];
+      groupCards.club ??= [];
+    } else if (type == "color") {
+      groupCards.red ??= [];
+      groupCards.black ??= [];
+    }
+    const keys = Object.keys(groupCards).sort((a, b) => {
+      let arr = [];
+      if (type == "suit") {
+        arr = lib.suits.slice();
+      } else if (type == "color") {
+        arr = Object.keys(lib.color);
+      }
+      return arr.indexOf(a) - arr.indexOf(b);
+    });
+    const list = [];
+    while (keys.length) {
+      let key1 = keys.shift();
+      let cards1 = groupCards[key1];
+      let key2 = keys.shift();
+      let cards2 = groupCards[key2];
+      if (key2) {
+        list.push([
+          {
+            item: cards1,
+            ItemNoclick: true,
+            custom: createCustom(),
+            itemContainerCss,
+            [type]: key1,
+            count: cards1.length,
+            type
+          },
+          {
+            item: cards2,
+            ItemNoclick: true,
+            custom: createCustom(),
+            itemContainerCss,
+            [type]: key2,
+            count: cards2.length,
+            type
+          }
+        ]);
+      } else {
+        list.push({
+          item: cards1,
+          ItemNoclick: true,
+          custom: createCustom(),
+          itemContainerCss,
+          [type]: key1,
+          count: cards1.length,
+          type
+        });
+      }
+    }
+    return list;
+  }
+  /**
+   * 获取牌的牌面信息
+   * @param { Card | VCard | CardBaseUIData } node
+   * @param { Player } player
+   * @returns { string }
+   */
+  cardDescription(node, player) {
+    let str = "", name = node.name;
+    if (lib.translate[name + "_info"]) {
+      if (lib.card[name].type && lib.translate[lib.card[name].type]) {
+        str += "" + get.translation(lib.card[name].type) + "牌|";
+      }
+      if (get.subtype(name)) {
+        str += "" + get.translation(get.subtype(name)) + "|";
+      }
+      if (lib.card[name] && lib.card[name].addinfomenu) {
+        str += "" + lib.card[name].addinfomenu + "|";
+      }
+      if (get.subtype(name) == "equip1") {
+        let added = false;
+        if (lib.card[node.name] && lib.card[node.name].distance) {
+          const dist = lib.card[node.name].distance;
+          if (dist.attackFrom) {
+            added = true;
+            str += "攻击范围：" + (-dist.attackFrom + 1) + "|";
+          }
+        }
+        if (!added) {
+          str += "攻击范围：1|";
+        }
+      }
+    }
+    if (lib.card[name].cardPrompt) {
+      str += "" + lib.card[name].cardPrompt(node, player) + "|";
+    } else if (lib.translate[name + "_info"]) {
+      str += "" + lib.translate[name + "_info"] + "|";
+    }
+    if (lib.translate[name + "_append"]) {
+      str += "" + lib.translate[name + "_append"] + "|";
+    }
+    if (get.is.yingbianConditional(node)) {
+      const yingbianEffects = get.yingbianEffects(node);
+      if (!yingbianEffects.length) {
+        const defaultYingbianEffect = get.defaultYingbianEffect(node);
+        if (lib.yingbian.prompt.has(defaultYingbianEffect)) {
+          yingbianEffects.push(defaultYingbianEffect);
+        }
+      }
+      if (yingbianEffects.length) {
+        str += `应变：${yingbianEffects.map((value) => lib.yingbian.prompt.get(value)).join("；")}|`;
+      }
+    }
+    return str;
+  }
+  /**
+   * 获取当前事件是由何skill/card事件衍生并生成相应的卡牌信息提示
+   * @param {Player} player
+   * @param {GameEvent} sourceEvent
+   * @returns {GameEvent|string}
+   */
+  cardsetion(player, sourceEvent) {
+    if (game.online) {
+      return;
+    }
+    if (!player && sourceEvent) {
+      player = game.me;
+    }
+    const info = lib.translate;
+    const { name, targets, judgestr } = _status.event;
+    const playername = get.slimName(player?.name);
+    const SeatNum = player.getSeatNum();
+    const addSeat = game.hasPlayer2((current) => current != player && get.slimName(current?.name) == playername, true) && typeof SeatNum == "number";
+    let border = get.groupnature(get.bordergroup(player?.name));
+    let eventInfo = `<span style="font-weight:700"><span data-nature=${border}><span style="letter-spacing:0.1em">${playername}${addSeat ? "[" + SeatNum + "]" : ""}</span></span><br/><span style="color:#FFD700">`;
+    let name1 = name, name2 = _status.event.getParent().name, th_skill = false, evt1 = get.event(), evt2 = get.event().getParent();
+    if (["lose", "loseAsync"].includes(name) && !lib.skill[name2] && _status.event.getParent(2).name != "die" || name == "gain" && !info[get.event().getParent().name]) {
+      name1 = _status.event.getParent(2).name;
+      evt1 = _status.event.getParent(2);
+      name2 = _status.event.getParent(3).name;
+      evt2 = _status.event.getParent(3);
+    }
+    if (name1 == "compareMultiple" || name2 == "compareMultiple" || name1?.indexOf("Callback") != -1 || name2?.indexOf("Callback") != -1) {
+      name1 = _status.event.getParent(4).name;
+      evt1 = _status.event.getParent(4);
+      name2 = _status.event.getParent(5).name;
+      evt2 = _status.event.getParent(5);
+    } else if (name1 == "useCard" && name2 == "chooseUseTarget" && !evt1.skill) {
+      name1 = _status.event.getParent(2).name;
+      evt1 = _status.event.getParent(2);
+      name2 = _status.event.getParent(3).name;
+      evt2 = _status.event.getParent(3);
+    }
+    const banned = ["phaseJudge", "equip", "phaseUse"], bannedEvent = ["phase"];
+    if (banned.includes(name1) || bannedEvent.includes(evt1.name)) {
+      name1 = false;
+      evt1 = false;
+    }
+    if (banned.includes(name2) || bannedEvent.includes(evt2.name)) {
+      name2 = false;
+      evt2 = false;
+    }
+    if (name1 && !info[name1]) {
+      if (name1.indexOf("equip_") == 0) {
+        name1 = name1.slice(6);
+      } else if (name1.indexOf("pre_") == 0) {
+        name1 = name1.slice(4);
+        if (name1.indexOf("_backup") != -1 && !info[name1]) {
+          name1 = name1.slice(0, name1.indexOf("_backup"));
+        }
+      } else if (name1.indexOf("lose_") == 0) {
+        name1 = name1.slice(5);
+      } else if (name1.indexOf("_lose") != -1 && name1.length - name1.indexOf("_lose") == 5) {
+        name1 = name1.slice(0, name1.length - 5);
+      }
+    }
+    if (name2 && !info[name2]) {
+      if ((name2 == "chooseToUse" || name2 == "chooseToRespond" || name2 == "_wuxie") && evt2.childEvents) {
+        let tempEvt;
+        for (let key of evt2.childEvents) {
+          if (key.name.indexOf("pre_") == 0) {
+            tempEvt = key;
+            break;
+          }
+        }
+        if (tempEvt) {
+          name2 = tempEvt.name;
+        } else if (name2 == "chooseToUse" && info[evt2.getParent().name] && lib.skill[evt2.getParent().name] && !banned.includes(evt2.getParent().name)) {
+          evt2 = evt2.getParent();
+          name2 = evt2.name;
+        }
+      }
+      if (name2.indexOf("equip_") == 0) {
+        name2 = name2.slice(6);
+      } else if (name2.indexOf("pre_") == 0) {
+        name2 = name2.slice(4);
+        if (name2.indexOf("_backup") != -1) {
+          name2 = name2.slice(0, name2.indexOf("_backup"));
+        }
+      } else if (name2.indexOf("lose_") == 0) {
+        name2 = name2.slice(5);
+      } else if (name2.indexOf("_lose") != -1 && name2.length - name2.indexOf("_lose") == 5) {
+        name2 = name2.slice(0, name2.length - 5);
+      }
+    }
+    if (name1 == "useSkill") {
+      name1 = get.sourceSkillFor(evt1.skill);
+    }
+    if (name2 == "useSkill") {
+      name2 = get.sourceSkillFor(evt2.skill);
+    }
+    if (_status.event.skill) {
+      let skill = _status.event.skill;
+      if (info[get.sourceSkillFor(skill)]) {
+        th_skill = true;
+        eventInfo += info[get.sourceSkillFor(skill)];
+        if (sourceEvent) {
+          return _status.event;
+        }
+      }
+    } else if (name1 && info[name1] || evt1.skill && info[get.sourceSkillFor(evt1.skill)]) {
+      if (name1 && info[name1]) {
+        if (lib.card[name1] && evt1.card && evt1.card.nature && info[evt1.card.nature]) {
+          eventInfo += info[evt1.card.nature];
+        }
+        eventInfo += info[name1];
+      } else {
+        eventInfo += info[get.sourceSkillFor(evt1.skill)];
+      }
+      th_skill = true;
+      if (sourceEvent) {
+        return evt1;
+      }
+    } else if (name2 && info[name2] || evt2.skill && info[get.sourceSkillFor(evt2.skill)]) {
+      if (name2 && info[name2]) {
+        if (lib.card[name2] && evt2.card && evt2.card.nature && info[evt2.card.nature]) {
+          eventInfo += info[evt2.card.nature];
+        }
+        eventInfo += info[name2];
+      } else {
+        eventInfo += info[get.sourceSkillFor(evt2.skill)];
+      }
+      th_skill = true;
+      if (sourceEvent) {
+        return evt2;
+      }
+    }
+    eventInfo += "</span>";
+    if (sourceEvent) {
+      return false;
+    }
+    switch (name) {
+      case "chooseToCompare": {
+        eventInfo += "拼点";
+        break;
+      }
+      case "phaseJudge": {
+        let card = _status.event.card;
+        let cardName = card.viewAs || card.name;
+        eventInfo += get.translation(cardName);
+        break;
+      }
+      case "useCard": {
+        eventInfo += "使用";
+        break;
+      }
+      case "lose": {
+        let event = _status.event, evt = event.getParent();
+        if (event.type && event.type == "discard") {
+          eventInfo += "弃置";
+        } else if (event.getParent(2).name == "recast" && event.getParent(3).name != "_recasting") {
+          eventInfo += "重铸";
+        }
+        break;
+      }
+      case "loseAsync": {
+        let event = _status.event;
+        if (event.type && event.type == "discard") {
+          eventInfo += "弃置";
+        }
+        break;
+      }
+      case "useSkill": {
+        let skill = _status.event.skill;
+        break;
+      }
+      case "respond": {
+        eventInfo += "打出";
+        break;
+      }
+      case "judge": {
+        eventInfo += (!th_skill && judgestr ? judgestr : "") + "判定";
+        break;
+      }
+    }
+    eventInfo += "</span>";
+    return eventInfo;
+  }
+  /**
+   * 返回牌名“【XXX】”形式的数组
+   * @param { Function } [filter]
+   * @returns { string[] }
+   */
+  cardTranslation(filter = lib.filter.all) {
+    let list = [];
+    if (get["#cardTranslation"]) {
+      list = get["#cardTranslation"];
+    } else {
+      for (const key in lib.cardPack) {
+        list.addArray(lib.cardPack[key]);
+      }
+      get["#cardTranslation"] = list;
+    }
+    return list.filter(filter).map((c) => `【${get.translation(c)}】`);
+  }
+  /**
+   * 获取装备牌对应的技能
+   * @param { Card[]|VCard[] } cards
+   * @returns { any[] }
+   */
+  skillsFromEquips(cards) {
+    return cards.reduce((skills, card) => {
+      if (Array.isArray(card.skills)) {
+        skills.addArray(card.skills);
+        return skills;
+      }
+      const info = get.info(card, false);
+      if (info.skills) {
+        skills.addArray(info.skills);
+      }
+      return skills;
+    }, []);
+  }
+  /**
+   * 将一个传统格式的character转化为Character对象格式
+   * @param { Array|Object|import("../library/element/character").Character } data
+   * @returns {import("../library/element/character").Character}
+   */
+  convertedCharacter(data) {
+    if (!(data instanceof lib.element.Character)) {
+      return new lib.element.Character(data);
+    }
+    return data;
+  }
+  /**
+   * 返回 VCard[] 形式的所有牌，用于印卡将遍历
+   * @param {Function} [filter]
+   * @returns {string[][]}
+   */
+  inpileVCardList(filter) {
+    let list = [];
+    for (const name of lib.inpile) {
+      const type = get.type(name);
+      const info = [type, "", name];
+      if (!filter || filter(info)) {
+        list.push(info);
+      }
+      if (name == "sha") {
+        for (const nature of lib.inpile_nature) {
+          const info2 = [type, "", name, nature];
+          if (!filter || filter(info2)) {
+            list.push(info2);
+          }
+        }
+      }
+    }
+    return list;
+  }
+  /**
+   * 根据(Player的)座次数n（从1开始）获取对应的“n号位”翻译
+   * @param {number | Player} seat
+   * @returns { string }
+   */
+  seatTranslation(seat) {
+    if (get.itemtype(seat) === "player") {
+      seat = seat.getSeatNum() - 1;
+    }
+    return `${get.cnNumber(seat + 1, true)}号位`;
+  }
+  /**
+   * @param {number} numberOfPlayers
+   * @returns {string[]}
+   */
+  identityList(numberOfPlayers) {
+    const modeConfig = lib.config.mode_config;
+    if (modeConfig) {
+      const identityConfig = modeConfig.identity;
+      if (identityConfig) {
+        const identityLists = identityConfig.identity;
+        if (identityLists) {
+          const identityList = identityLists[numberOfPlayers - 2];
+          if (Array.isArray(identityList)) {
+            return identityList.slice();
+          }
+        }
+      }
+    }
+    const numberOfPlayersExceptLord = numberOfPlayers - 1, numberOfLoyalists = Math.round(numberOfPlayersExceptLord * 3 / 9), numberOfSpys = Math.round(numberOfPlayersExceptLord * 2 / 9);
+    return ["zhu"].concat(
+      Array.from(
+        {
+          length: numberOfLoyalists
+        },
+        () => "zhong"
+      ),
+      Array.from(
+        {
+          length: numberOfSpys
+        },
+        () => "nei"
+      ),
+      Array.from(
+        {
+          length: numberOfPlayersExceptLord - numberOfLoyalists - numberOfSpys
+        },
+        () => "fan"
+      )
+    );
+  }
+  /**
+   * Generate an object URL from the Base64-encoded octet stream
+   *
+   * 从Base64编码的八位字节流生成对象URL
+   */
+  objectURL(octetStream) {
+    const objectURLMap = lib.objectURL;
+    if (objectURLMap.has(octetStream)) {
+      return objectURLMap.get(octetStream);
+    }
+    const objectURL = URL.createObjectURL(new Blob([Uint8Array.from(atob(octetStream.replace(/^data:[\s\S]*\/[\s\S]*;base64,/, "")), (character) => character.charCodeAt())]));
+    objectURLMap.set(octetStream, objectURL);
+    return objectURL;
+  }
+  /**
+   * Get the card name length
+   *
+   * 获取此牌的字数
+   * @param { Card } card
+   * @param { Player } [player]
+   * @returns { number }
+   */
+  cardNameLength(card, player) {
+    const actualCardName = lib.actualCardName, name = get.translation(typeof card == "string" ? card : get.name(card, player));
+    return (actualCardName.has(name) ? actualCardName.get(name) : name).length;
+  }
+  //Yingbian
+  //应变
+  /**
+   * Get the Yingbian conditions (of the card)
+   *
+   * 获取（此牌的）应变条件
+   */
+  yingbianConditions(card) {
+    return get.complexYingbianConditions(card).concat(get.simpleYingbianConditions(card));
+  }
+  complexYingbianConditions(card) {
+    const complexYingbianConditions = Array.from(lib.yingbian.condition.complex.keys());
+    return card ? complexYingbianConditions.filter((value) => get.cardtag(card, `yingbian_${value}`)) : complexYingbianConditions;
+  }
+  simpleYingbianConditions(card) {
+    const simpleYingbianConditions = Array.from(lib.yingbian.condition.simple.keys());
+    return card ? simpleYingbianConditions.filter((value) => get.cardtag(card, `yingbian_${value}`)) : simpleYingbianConditions;
+  }
+  /**
+   * Get the Yingbian effects (of the card)
+   *
+   * 获取（此牌的）应变效果
+   */
+  yingbianEffects(card) {
+    const yingbianEffects = Array.from(lib.yingbian.effect.keys());
+    return card ? yingbianEffects.filter((value) => get.cardtag(card, `yingbian_${value}`)) : yingbianEffects;
+  }
+  /**
+   * Get the default Yingbian effect of the card
+   *
+   * 获取此牌的默认应变效果
+   */
+  defaultYingbianEffect(card) {
+    const info = get.info(card);
+    return info && info.defaultYingbianEffect || null;
+  }
+  /**
+   * 优先度判断
+   * @param { string } skill
+   * @returns { number }
+   */
+  priority(skill) {
+    const info = get.info(skill);
+    if (!info) {
+      return 0;
+    }
+    if ("_priority" in info) {
+      return info._priority;
+    }
+    let priority = 0;
+    if (info.priority) {
+      priority = info.priority * 100;
+    }
+    if (info.silent) {
+      priority++;
+    }
+    if (info.equipSkill) {
+      priority -= 25;
+    }
+    if (info.cardSkill) {
+      priority -= 50;
+    }
+    if (info.ruleSkill) {
+      priority -= 75;
+    }
+    info._priority = priority;
+    return priority;
+  }
+  /**
+   * 新装备栏相关
+   *
+   * 获取一张装备牌实际占用的装备栏(君曹操六龙)
+   *
+   * 用法同{@link subtype}，返回数组
+   *
+   * @param { string | Card | VCard | CardBaseUIData } obj
+   * @param { false | Player } [player]
+   * @returns { string[] }
+   */
+  subtypes(obj, player) {
+    if (typeof obj == "string") {
+      obj = { name: obj };
+    }
+    if (typeof obj != "object" || obj === null) {
+      return [];
+    }
+    if (Array.isArray(obj.subtypes)) {
+      return get.copy(obj.subtypes);
+    }
+    var name = get.name(obj, player);
+    if (!lib.card[name]) {
+      return [];
+    }
+    if (lib.card[name].subtypes) {
+      const subtypes = get.copy(lib.card[name].subtypes);
+      return subtypes;
+    } else if (lib.card[name].subtype) {
+      const subtype = lib.card[name].subtype;
+      return [subtype];
+    }
+    return [];
+  }
+  //装备栏 END
+  /**
+   * @param {string} chinese
+   * @param {boolean|undefined} withTone
+   * @returns { any[] }
+   */
+  pinyin(chinese, withTone) {
+    let result = [];
+    const pinyins = lib.pinyins;
+    if (pinyins && pinyins[chinese] && Array.isArray(pinyins[chinese])) {
+      result = pinyins[chinese].slice(0);
+    } else {
+      result = pinyin(chinese, { type: "array" });
+    }
+    if (withTone === false) {
+      result = convert(result, { format: "toneNone" });
+    }
+    return result;
+  }
+  /**
+   * @param { string } str
+   * @returns { string }
+   */
+  yunmu(str) {
+    if (lib.pinyins._metadata.zhengtirendu.includes(convert(str, { format: "toneNone" }))) {
+      return "-" + str[str.length - 1];
+    }
+    for (let i of lib.pinyins._metadata.shengmu) {
+      if (str.startsWith(i)) {
+        str = str.slice(i.length);
+        if (str[0] == "u" && lib.pinyins._metadata.special_shengmu.includes(i)) {
+          str = "ü" + str.slice(1);
+        }
+        break;
+      }
+    }
+    if (str.length > 0) {
+      for (let i in lib.pinyins._metadata.feijiemu) {
+        if (str[0] == i) {
+          let goon = false;
+          for (let j of lib.pinyins._metadata.feijiemu[i]) {
+            if (str.startsWith(j)) {
+              goon = true;
+            }
+          }
+          if (!goon) {
+            str = str.slice(1);
+          }
+          break;
+        }
+      }
+    }
+    return str;
+  }
+  /**
+   * 用于将参数转换为字符串，作为缓存的key。
+   */
+  paramToCacheKey() {
+    var str = "";
+    for (var arg of arguments) {
+      if (arg === null || arg === void 0) {
+        str += arg + "-";
+        continue;
+      }
+      if (arg.playerid) {
+        str += "p:" + arg.playerid;
+      } else if (arg.cardid) {
+        str += "c:" + arg.cardid;
+      } else if (arg.name) {
+        str += "n:" + arg.name;
+      } else {
+        str += "s:" + arg;
+      }
+      str += "-";
+    }
+    return str;
+  }
+  /**
+   * @param { string } str
+   * @returns { string|null }
+   */
+  yunjiao(str) {
+    str = convert(str, { format: "toneNone" });
+    if (lib.pinyins._metadata.zhengtirendu.includes(str)) {
+      str = "-" + str[str.length - 1];
+    } else {
+      for (let i of lib.pinyins._metadata.shengmu) {
+        if (str.startsWith(i)) {
+          str = str.slice(i.length);
+          if (str[0] == "u" && lib.pinyins._metadata.special_shengmu.includes(i)) {
+            str = "ü" + str.slice(1);
+          }
+          break;
+        }
+      }
+    }
+    for (let i in lib.pinyins._metadata.yunjiao) {
+      if (lib.pinyins._metadata.yunjiao[i].includes(str)) {
+        return i;
+      }
+    }
+    return null;
+  }
+  /**
+   * @param { string } skill
+   * @param { Player } player
+   * @returns { string[] }
+   */
+  skillCategoriesOf(skill, player) {
+    const list = [], info = get.info(skill);
+    if (!info) {
+      return list;
+    }
+    if (get.is.locked(skill, player)) {
+      list.add("锁定技");
+    }
+    if (info.zhuSkill) {
+      list.add("主公技");
+    }
+    if (info.limited) {
+      list.add("限定技");
+    }
+    if (info.juexingji) {
+      list.add("觉醒技");
+    }
+    if (get.is.zhuanhuanji(skill, player)) {
+      list.add("转换技");
+    }
+    if (info.hiddenSkill) {
+      list.add("隐匿技");
+    }
+    if (info.clanSkill) {
+      list.add("宗族技");
+    }
+    if (info.groupSkill) {
+      list.add("势力技");
+    }
+    if (info.dutySkill) {
+      list.add("使命技");
+    }
+    if (info.chargeSkill) {
+      list.add("蓄力技");
+    }
+    if (info.zhenfa) {
+      list.add("阵法技");
+    }
+    if (info.mainSkill) {
+      list.add("主将技");
+    }
+    if (info.viceSkill) {
+      list.add("副将技");
+    }
+    if (info.lordSkill) {
+      list.add("君主技");
+    }
+    if (info.chargingSkill) {
+      list.add("蓄能技");
+    }
+    if (info.charlotte) {
+      list.add("Charlotte");
+    }
+    if (info.sunbenSkill) {
+      list.add("昂扬技");
+    }
+    if (info.persevereSkill) {
+      list.add("持恒技");
+    }
+    if (info.transformSkill) {
+      list.add("变身技");
+    }
+    if (info.comboSkill) {
+      list.add("连招技");
+    }
+    if (info.feedPigSkill) {
+      list.add("威主技");
+    }
+    if (get.is.qidingSkill(skill, player)) {
+      list.add("契定技");
+    }
+    if (info.categories) {
+      list.addArray(info.categories(skill, player));
+    }
+    return list;
+  }
+  numOf(obj, item) {
+    return obj.filter((element) => element == item).length;
+  }
+  connectNickname() {
+    return typeof lib.config.connect_nickname == "string" ? lib.config.connect_nickname.slice(0, 12) : "无名玩家";
+  }
+  /**
+   * 返回智囊牌名组成的数组
+   * @param { Function | boolean } [filter]
+   * @returns { String[] }
+   */
+  zhinangs(filter) {
+    var list = (_status.connectMode ? lib.configOL : lib.config).zhinang_tricks;
+    if (!list || !list.filter || !list.length) {
+      return get.inpile("trick", "trick").randomGets(3);
+    }
+    if (filter === false) {
+      return list.slice(0);
+    }
+    list = list.filter((card) => lib.inpile.includes(card));
+    if (list.length) {
+      return list;
+    }
+    return get.inpile("trick", "trick").randomGets(3);
+  }
+  /**
+   * 用于获取武将的姓氏和名字
+   * @param { string } str 武将ID
+   * @param { string | undefined } [defaultSurname] 默认姓氏
+   * @param { string | undefined } [defaultName] 默认名字，为空则设“某”
+   * @returns { Array } 返回由[姓氏, 名字]组成的数组
+   */
+  characterSurname(str, defaultSurname, defaultName) {
+    const info = get.character(str).names;
+    if (!info) {
+      let rawName = get.rawName(str);
+      return [[rawName[0], rawName.slice(1)]];
+    }
+    let infoarr = info.split("-");
+    let names = [];
+    for (let i = 0; i < infoarr.length; i++) {
+      let name = infoarr[i].split("|");
+      if (name[0] === "null") {
+        name[0] = defaultSurname || "";
+      }
+      if (name[1] === "null") {
+        name[1] = defaultName || "某";
+      }
+      names.push([name[0], name[1]]);
+    }
+    return names;
+  }
+  /**
+   * 获取角色称号，默认返回纯文本
+   * @param {Player|string} name 玩家对象或角色名
+   * @param {boolean} [name2=false] 是否返回玩家副将的称号
+   * @param {boolean} [plainText=true] 是否返回纯文本
+   * @returns {string} 称号
+   */
+  characterTitle(player, name2 = false, plainText = true) {
+    if (get.itemtype(player) == "player") {
+      player = name2 ? player.name2 : player.name;
+    }
+    let characterTitle = lib.characterTitle[player] || "";
+    if (plainText) {
+      if (characterTitle.startsWith("#")) {
+        characterTitle = characterTitle.slice(2);
+      }
+      return get.plainText(characterTitle);
+    }
+    return characterTitle;
+  }
+  /**
+   * 返回角色对应的原角色
+   * @param { string } str
+   * @returns { string }
+   * @example
+   * //以界曹操为例
+   * get.sourceCharacter("re_caocao") == "caocao"
+   */
+  sourceCharacter(str) {
+    if (str) {
+      for (var i in lib.characterReplace) {
+        if (lib.characterReplace[i].includes(str)) {
+          return i;
+        }
+      }
+    }
+    return str;
+  }
+  /**
+   * 返回玩家是否处于幸运星状态
+   * @param { Player } player
+   * @returns { boolean }
+   */
+  isLuckyStar(player) {
+    if (player && player.hasSkillTag("luckyStar")) {
+      return true;
+    }
+    if (_status.connectMode) {
+      return false;
+    }
+    return (!player || player == game.me || player.isUnderControl()) && lib.config.lucky_star == true;
+  }
+  infoHp(hp) {
+    if (typeof hp == "number") {
+      return hp;
+    } else if (typeof hp == "string") {
+      if (hp.includes("/")) {
+        const num = hp.split("/")[0];
+        if (num) {
+          if (num == "Infinity" || num == "∞") {
+            return Infinity;
+          } else {
+            return parseInt(num);
+          }
+        }
+      } else if (hp == "Infinity" || hp == "∞") {
+        return Infinity;
+      }
+    }
+    return 0;
+  }
+  infoMaxHp(hp) {
+    if (typeof hp == "number") {
+      return hp;
+    } else if (typeof hp == "string") {
+      if (hp.includes("/")) {
+        const num = hp.split("/")[1];
+        if (num) {
+          if (num == "Infinity" || num == "∞") {
+            return Infinity;
+          } else {
+            return parseInt(num);
+          }
+        }
+      } else if (hp == "Infinity" || hp == "∞") {
+        return Infinity;
+      }
+    }
+    return 0;
+  }
+  infoHujia(hp) {
+    if (typeof hp == "string" && hp.includes("/")) {
+      const num = hp.split("/")[2];
+      if (num) {
+        if (num == "Infinity" || num == "∞") {
+          return Infinity;
+        } else {
+          return parseInt(num);
+        }
+      }
+    }
+    return 0;
+  }
+  /**
+   * 获取牌堆底的牌
+   * @param { number } [num = 1] 默认为1
+   * @param { boolean } [putBack] 是否放回牌堆底
+   * @returns { Card[] | Card } num为0返回Card，否则返回Cards
+   */
+  bottomCards(num, putBack) {
+    if (_status.waitingForCards) {
+      ui.create.cards.apply(ui.create, _status.waitingForCards);
+      delete _status.waitingForCards;
+    }
+    var list = [];
+    if (typeof num != "number") {
+      num = 1;
+    }
+    if (num <= 0) {
+      return [];
+    }
+    while (num--) {
+      if (ui.cardPile.hasChildNodes() == false) {
+        game.washCard();
+      }
+      if (ui.cardPile.hasChildNodes() == false) {
+        game.over("平局");
+        return [];
+      }
+      var cardx = ui.cardPile.removeChild(ui.cardPile.lastChild);
+      cardx.original = "c";
+      list.push(cardx);
+    }
+    if (putBack) {
+      for (let i = list.length - 1; i >= 0; i--) {
+        ui.cardPile.appendChild(list[i]);
+      }
+    }
+    game.updateRoundNumber();
+    return list;
+  }
+  /**
+   * 返回本回合进入[过]弃牌堆的牌
+   * @returns { Card[] }
+   */
+  discarded() {
+    return game.getGlobalHistory("everything", (evt) => {
+      if (!evt.cards?.length) {
+        return false;
+      }
+      return evt.name === "cardsDiscard" || evt.position == ui.discardPile;
+    }).reduce((cards, evt) => cards.addArray(evt.cards), []);
+  }
+  cardOffset() {
+    var x = ui.arena.getBoundingClientRect();
+    var y = ui.window.getBoundingClientRect();
+    return -y.width / 2 + (x.left + x.width / 2);
+  }
+  colorspan(str) {
+    if (str[0] == "#") {
+      var color;
+      switch (str[1]) {
+        case "r":
+          color = "fire";
+          break;
+        case "p":
+          color = "legend";
+          break;
+        case "b":
+          color = "blue";
+          break;
+        case "g":
+          color = "green";
+          break;
+        default:
+          return str.slice(2);
+      }
+      return '<span class="' + color + "text " + color + 'auto">' + str.slice(2) + "</span>";
+    }
+    return str;
+  }
+  /**
+   * 设置事件的提示文本；已有主提示时写入副提示。
+   *
+   * @param { GameEvent } next - 需要设置提示文本的事件
+   * @param { string } str - 提示文本；以"###"开头时可拆分为prompt和prompt2
+   * @returns { void }
+   */
+  evtprompt(next, str) {
+    if (next.prompt) {
+      next.set("prompt2", str);
+    } else {
+      if (str.startsWith("###")) {
+        const prompts = str.slice(3).split("###");
+        if (prompts[0]) {
+          next.set("prompt", prompts[0]);
+        }
+        if (prompts[1]) {
+          next.set("prompt2", prompts[1]);
+        }
+      } else {
+        next.set("prompt", str);
+      }
+    }
+  }
+  /**
+   * 将一张牌或虚拟牌数据转为对应的虚拟牌。
+   *
+   * @param { Card | VCard | CardBaseUIData } card - 要转换的牌或虚拟牌数据
+   * @param { Card[] } [cards] - 组成虚拟牌的实体牌
+   * @param { Player | false } [owner] - 获取牌面信息时参考的玩家
+   * @returns { VCard } 转换后的虚拟牌；单参数传入VCard时直接返回原对象
+   */
+  autoViewAs(card, cards, owner) {
+    if (arguments.length === 1 && card instanceof lib.element.VCard) {
+      return card;
+    }
+    return new lib.element.VCard(card, cards, void 0, void 0, owner);
+  }
+  /**
+   * @deprecated
+   */
+  _autoViewAs(card, cards) {
+    var info = get.info(card);
+    if (info.autoViewAs) {
+      if (cards === false) {
+        return {
+          name: info.autoViewAs
+        };
+      } else if (Array.isArray(cards)) {
+        return {
+          name: info.autoViewAs,
+          cards: cards.slice(0)
+        };
+      } else if (get.itemtype(card) == "card") {
+        return {
+          name: info.autoViewAs,
+          cards: [card]
+        };
+      } else {
+        return {
+          name: info.autoViewAs,
+          suit: card.suit,
+          number: card.number,
+          nature: card.nature
+        };
+      }
+    } else {
+      if (card.isCard || get.itemtype(card) == "card") {
+        var next = {
+          name: get.name(card),
+          suit: get.suit(card),
+          number: get.number(card),
+          nature: get.nature(card),
+          isCard: true,
+          cardid: card.cardid,
+          wunature: card.wunature,
+          storage: get.copy(card.storage),
+          cards: get.copy(card.cards)
+        };
+        if (get.itemtype(cards) == "cards" && !card.cards) {
+          next.cards = cards.slice(0);
+        } else if (get.itemtype(card) == "card") {
+          next.cards = [card];
+        }
+        return next;
+      } else if (get.is.object(card) && get.itemtype(cards) == "cards" && !card.cards) {
+        card = get.copy(card);
+        card.cards = cards.slice(0);
+      }
+      return card;
+    }
+  }
+  /**
+   * 用于`get.max`和`get.min`的内部函数，感谢Javascript已经有了真正的私有化。
+   *
+   * 考虑到该函数不会暴露出去，干脆不考虑命名规范了，怎么申必怎么来。
+   *
+   * @param { any[] } list
+   * @param { string | ((item: any) => number)} func
+   * @param { "item" | "list" | undefined } type
+   * @param { number } sign - 正为max，负为min
+   */
+  static #_extreme(list, func, type, sign) {
+    if (typeof func === "string") {
+      const key = func;
+      func = (item) => item[key];
+    }
+    if (!list.length) {
+      if (type === "list") {
+        return [];
+      }
+      if (type === "item") {
+        return void 0;
+      }
+      return func(void 0);
+    }
+    let result = list[0];
+    let extreme = func(result);
+    if (type === "list") {
+      const resultList = [result];
+      for (let i = 1; i < list.length; i++) {
+        const item = list[i];
+        const value = func(item);
+        const compared = sign * (value - extreme);
+        if (compared > 0) {
+          extreme = value;
+          resultList.length = 0;
+          resultList.push(item);
+        } else if (value == extreme) {
+          resultList.push(item);
+        }
+      }
+      return resultList;
+    }
+    for (let i = 1; i < list.length; i++) {
+      const item = list[i];
+      const value = func(item);
+      if (sign * (value - extreme) > 0) {
+        result = item;
+        extreme = value;
+      }
+    }
+    return type === "item" ? result : extreme;
+  }
+  /**
+   * 获取列表中指定数值最大的结果。
+   *
+   * @template T
+   * @overload
+   * @param { T[] } list - 待比较的列表
+   * @param { string | ((item: T) => number) } func - 用于取数值的属性名或函数
+   * @returns { number | undefined }
+   *
+   * @template T
+   * @overload
+   * @param { T[] } list - 待比较的列表
+   * @param { string | ((item: T) => number) } func - 用于取数值的属性名或函数
+   * @param { "item" } type - 返回最大项
+   * @returns { T | undefined }
+   *
+   * @template T
+   * @overload
+   * @param { T[] } list - 待比较的列表
+   * @param { string | ((item: T) => number) } func - 用于取数值的属性名或函数
+   * @param { "list" } type - 返回所有并列最大项
+   * @returns { T[] }
+   */
+  max(list, func, type) {
+    return Get.#_extreme(list, func, type, 1);
+  }
+  /**
+   * 获取列表中指定数值最小的结果。
+   *
+   * @template T
+   * @overload
+   * @param { T[] } list - 待比较的列表
+   * @param { string | ((item: T) => number) } func - 用于取数值的属性名或函数
+   * @returns { number | undefined }
+   *
+   * @template T
+   * @overload
+   * @param { T[] } list - 待比较的列表
+   * @param { string | ((item: T) => number) } func - 用于取数值的属性名或函数
+   * @param { "item" } type - 返回最小项
+   * @returns { T | undefined }
+   *
+   * @template T
+   * @overload
+   * @param { T[] } list - 待比较的列表
+   * @param { string | ((item: T) => number) } func - 用于取数值的属性名或函数
+   * @param { "list" } type - 返回所有并列最小项
+   * @returns { T[] }
+   */
+  min(list, func, type) {
+    return Get.#_extreme(list, func, type, -1);
+  }
+  /**
+   * 获取一张装备牌的兵主
+   * @param { string | Card | VCard  } name
+   * @returns {String[]}
+   */
+  bingzhu(name) {
+    if (typeof name != "string") {
+      name = get.name(name);
+    }
+    const list = [], info = lib.card[name];
+    if (lib.cardBingzhu[name]) {
+      list.addArray(lib.cardBingzhu[name]);
+    }
+    if (info.derivation) {
+      const names = get.characterSurname(info.derivation).map((list2) => list2.join(""));
+      list.addArray(names);
+    }
+    if (info.bingzhu) {
+      list.addArray(info.bingzhu);
+    }
+    return list.filter((surname) => surname !== "某");
+  }
+  /**
+   * @overload
+   * @param { string } name
+   * @returns { import("../library/element/character").Character }
+   */
+  /**
+   * @template { 0 | 1 | 2 | 3 | 4 } T
+   * @overload
+   * @param { string } name
+   * @param { T } num
+   * @returns { Character[T] }
+   */
+  character(name, num) {
+    let info = lib.character[name];
+    if (!info) {
+      const pack = Object.keys(lib.characterPack).find((pack2) => name in lib.characterPack[pack2]);
+      if (pack) {
+        info = lib.characterPack[pack][name];
+      }
+    }
+    if (typeof num === "number") {
+      if (!info) {
+        info = [];
+      }
+      if (info[num]) {
+        return info[num];
+      }
+      if (num === 3 || num === 4) {
+        return [];
+      }
+      return;
+    }
+    return get.convertedCharacter(info || { isNull: true });
+  }
+  characterInitFilter(name) {
+    const info = get.character(name);
+    if (!info) {
+      return [];
+    }
+    return info.initFilters || [];
+  }
+  /**
+   * 返回武将介绍
+   * @param { string } name
+   * @returns { string }
+   */
+  characterIntro(name) {
+    if (lib.characterIntro[name]) {
+      return lib.characterIntro[name];
+    }
+    var tags = get.character(name, 4);
+    if (tags) {
+      for (var i = 0; i < tags.length; i++) {
+        if (tags[i].startsWith("des:")) {
+          return tags[i].slice(4);
+        }
+      }
+    }
+    while (name.includes("_") && !lib.characterIntro[name]) {
+      name = name.slice(name.indexOf("_") + 1);
+    }
+    if (lib.characterIntro[name]) {
+      return lib.characterIntro[name];
+    }
+    return "暂无武将介绍";
+  }
+  bordergroup(info, raw) {
+    if (typeof info == "string") {
+      info = get.character(info);
+    }
+    if (info.groupBorder) {
+      return info.groupBorder;
+    }
+    return raw ? "" : info.group || "";
+  }
+  groupnature(group, method) {
+    var nature = lib.groupnature[group];
+    if (!nature) {
+      return "";
+    }
+    if (method == "raw") {
+      return nature;
+    }
+    return nature + "mm";
+  }
+  /**
+   * Get the source of the skill or event
+   *
+   * 获取一个技能或事件的某个属性的源技能
+   * @param { string | Object } skill - 传入的技能或事件
+   * @param { string } [text] - 要获取的属性（不填写默认获取sourceSkill）
+   * @returns { string }
+   */
+  sourceSkillFor(skill, text) {
+    if (!text) {
+      text = "sourceSkill";
+    }
+    if (typeof skill !== "string") {
+      skill = skill[text] || skill.skill;
+    }
+    let info = lib.skill[skill];
+    while (true) {
+      if (!info || typeof info[text] !== "string") {
+        break;
+      }
+      skill = info[text];
+      info = lib.skill[skill];
+    }
+    return skill;
+  }
+  /**
+   * 判定数字的正负，若num大于0，返回1，若num小于0，返回-1，若num等于0，返回0
+   * @param { number } num
+   * @returns { 1 | -1 | 0 }
+   */
+  sgn(num) {
+    if (num > 0) {
+      return 1;
+    }
+    if (num < 0) {
+      return -1;
+    }
+    return 0;
+  }
+  /**
+   * 生成随机数，若存在num2，返回num到num2之间的随机数，否则返回0到num之间的随机数
+   * @param { number } num
+   * @param { number } [num2]
+   * @returns { number }
+   */
+  rand(num, num2) {
+    if (typeof num2 == "number") {
+      return num + Math.floor(Math.random() * (num2 - num + 1));
+    } else {
+      return Math.floor(Math.random() * num);
+    }
+  }
+  sort(arr, method, arg) {
+    return method == "seat" ? arr.sortBySeat(arg) : void 0;
+  }
+  /**
+   * 返回一个按座次排序的玩家数组
+   * @param { Player[] } arr
+   * @param { Player } target
+   * @returns { Player[] }
+   */
+  sortSeat(arr, target) {
+    return arr.sortBySeat(target);
+  }
+  /**
+   * @param { (zip: JSZip) => any } callback
+   */
+  zip(callback) {
+    callback(new JSZip());
+  }
+  delayx(num, max) {
+    if (typeof num != "number") {
+      num = 1;
+    }
+    if (typeof max != "number") {
+      max = Infinity;
+    }
+    switch (lib.config.game_speed) {
+      case "vslow":
+        return Math.min(max, 2.5 * num);
+      case "slow":
+        return Math.min(max, 1.5 * num);
+      case "fast":
+        return Math.min(max, 0.7 * num);
+      case "vfast":
+        return Math.min(max, 0.4 * num);
+      case "vvfast":
+        return Math.min(max, 0.2 * num);
+      default:
+        return Math.min(max, num);
+    }
+  }
+  /**
+   * 返回发动技能时的询问提示文本。
+   *
+   * @param { string } skill - 技能名
+   * @param { Player } [target] - 技能目标
+   * @param { Player } [player] - 发动技能的玩家，默认取当前事件玩家
+   * @returns { string }
+   */
+  prompt(skill, target, player) {
+    player ??= get.player();
+    if (target) {
+      let str = get.translation(target);
+      if (target === player) {
+        str += "（你）";
+      }
+      return `是否对${str}发动【${get.skillTranslation(skill, player)}】？`;
+    }
+    return `是否发动【${get.skillTranslation(skill, player)}】？`;
+  }
+  /**
+   * 返回发动技能时的询问提示文本，并在存在技能描述时附加描述。
+   *
+   * @param { string } skill - 技能名
+   * @param { Player } [target] - 技能目标
+   * @param { Player } [player] - 发动技能的玩家，默认取当前事件玩家
+   * @returns { string }
+   */
+  prompt2(skill, target, player) {
+    const str = get.prompt(skill, target, player);
+    if (!lib.translate[`${skill}_info`]) {
+      return str;
+    }
+    return `###${str}###${lib.translate[`${skill}_info`]}`;
+  }
+  url(master) {
+    var url = lib.config.updateURL || lib.updateURL;
+    if (url[url.length - 1] != "/") {
+      url += "/";
+    }
+    if (master != "nodev") {
+      return url + "master/";
+    } else {
+      return url + "v" + lib.version + "/";
+    }
+  }
+  round(num, f) {
+    var round = Math.pow(10, f);
+    return Math.round(num * round) / round;
+  }
+  playerNumber() {
+    var num;
+    if (_status.brawl && _status.brawl.playerNumber) {
+      num = _status.brawl.playerNumber;
+    } else {
+      num = get.config("player_number");
+    }
+    return parseInt(num) || 2;
+  }
+  benchmark(func1, func2, iteration, arg) {
+    var tic, toc;
+    var key1, key2;
+    if (!arg) {
+      arg = [];
+    }
+    if (Array.isArray(func2)) {
+      key1 = func2[0];
+      key2 = func2[1];
+    } else if (typeof func2 == "string") {
+      key1 = func2;
+      func2 = iteration || 100;
+    } else if (typeof func2 == "number") {
+      arg = iteration || arg;
+      iteration = func2;
+    }
+    tic = get.utc();
+    for (var i = 0; i < iteration; i++) {
+      if (key1) {
+        func1[key1](arg.randomGet());
+      } else {
+        func1(arg.randomGet());
+      }
+    }
+    toc = get.utc();
+    if (typeof func2 == "number") {
+      return toc - tic;
+    }
+    console.log("time1: " + (toc - tic));
+    tic = get.utc();
+    for (var i = 0; i < iteration; i++) {
+      if (key2) {
+        func1[key2](arg.randomGet());
+      } else {
+        func2(arg.randomGet());
+      }
+    }
+    toc = get.utc();
+    console.log("time2: " + (toc - tic));
+  }
+  /**
+   * 此方法仅用作将技能/卡牌代码转为字符串，返回值无法直接进行反序列化
+   * @param { any } obj
+   * @param { number } [level = 0]
+   * @param { boolean } [keepMethodSyntax = false] 是否保留对象方法的语法
+   */
+  stringify(obj, level = 0, keepMethodSyntax = false) {
+    let indent = "";
+    for (let i = 0; i < level; i++) {
+      indent += "    ";
+    }
+    try {
+      if (get.objtype(obj) === "object") {
+        let str = "{\n";
+        for (const key in obj) {
+          let keyString = (/[^a-zA-Z]/.test(key) ? `"${key}"` : key) + ": ";
+          const isFunctionMethod = get.is.functionMethod(obj, key);
+          const valueString = get.stringify(obj[key], level + 1, isFunctionMethod);
+          if (isFunctionMethod) {
+            keyString = "";
+          }
+          str += indent + "    " + keyString + valueString + ",\n";
+        }
+        str += indent + "}";
+        return str;
+      } else if (typeof obj === "function") {
+        let str = obj.toString().replace(/\t/g, "    ");
+        if (!keepMethodSyntax) {
+          if (obj instanceof AsyncGeneratorFunction) {
+            str = str.replace(/^async\s*\*\s*(?=[\w$]+\s*\()/, "async function* ");
+          } else if (obj instanceof GeneratorFunction) {
+            str = str.replace(/^\*\s*(?=[\w$]+\s*\()/, "function* ");
+          } else if (obj instanceof AsyncFunction) {
+            str = str.replace(/^async\s+(?!function\b)(?=[\w$]+\s*\()/, "async function ");
+          } else if (!/^(?:function|class)\b/.test(str)) {
+            str = str.replace(/^(?:get|set)\s+(?=[\w$]+\s*\()/, "function ").replace(/^(?=[\w$]+\s*\()/, "function ");
+          }
+        }
+        let lastLine = str.slice(str.lastIndexOf("\n"));
+        let originIndent = Math.floor((/\S/.exec(lastLine)?.index ?? lastLine.length) / 4);
+        for (let i = 0; i < Math.abs(originIndent - level); i++) {
+          if (originIndent >= level) {
+            str = str.replace(/\n {4}/g, "\n");
+          } else {
+            str = str.replace(/\n/g, "\n    ");
+          }
+        }
+        return str;
+      } else if (Array.isArray(obj)) {
+        const rand = parseInt(get.id());
+        obj = obj.map((i) => i === Infinity ? rand : i === -Infinity ? -rand : i);
+        return JSON.stringify(obj).replace(new RegExp(rand.toString(), "g"), "Infinity");
+      } else {
+        if (obj === Infinity) {
+          return "Infinity";
+        }
+        if (obj === -Infinity) {
+          return "-Infinity";
+        }
+        return JSON.stringify(obj);
+      }
+    } catch (e) {
+      return "";
+    }
+  }
+  /**
+   * 深拷贝函数（虽然只处理了部分情况）
+   *
+   * 除了普通的Object和NullObject，均不考虑自行赋值的数据，但会原样将Symbol复制过去
+   *
+   * @template T
+   * @param {T} obj - 要复制的对象，若不是对象则直接返回原值
+   * @param {boolean} [copyKeyDeep = false] - 是否深复制`Map`的`key`
+   * @param {WeakMap<object, unknown>} [map] - 拷贝用的临时存储，用于处理循环引用（请勿自行赋值）
+   * @returns {T} - 深拷贝后的对象，若传入值不是对象则为传入值
+   */
+  copy(obj, copyKeyDeep = false, map = /* @__PURE__ */ new WeakMap()) {
+    const getType = (obj2) => Object.prototype.toString.call(obj2);
+    const canTranverse = {
+      "[object Map]": true,
+      "[object Set]": true,
+      "[object Object]": true,
+      "[object Array]": true,
+      "[object Arguments]": true,
+      "[object Date]": true
+    };
+    if (typeof obj !== "object" || obj === null || !canTranverse[getType(obj)]) {
+      return obj;
+    }
+    if (map.has(obj)) {
+      return map.get(obj);
+    }
+    const constructor = obj.constructor;
+    const target = constructor ? Array.isArray(obj) || obj instanceof Map || obj instanceof Set || constructor === Object ? (
+      // @ts-expect-error ignore
+      new constructor()
+    ) : constructor.name in window && /\[native code\]/.test(constructor.toString()) ? (
+      // @ts-expect-error ignore
+      new constructor(obj)
+    ) : obj : /* @__PURE__ */ Object.create(null);
+    if (target === obj) {
+      return target;
+    }
+    map.set(obj, target);
+    if (obj instanceof Map) {
+      obj.forEach((value, key) => {
+        target.set(copyKeyDeep ? get.copy(key, copyKeyDeep, map) : key, get.copy(value, copyKeyDeep, map));
+      });
+    } else if (obj instanceof Set) {
+      obj.forEach((value) => {
+        target.add(get.copy(value, copyKeyDeep, map));
+      });
+    }
+    const descriptors = Object.getOwnPropertyDescriptors(obj);
+    if (descriptors) {
+      for (const [key, descriptor] of Object.entries(descriptors)) {
+        const { enumerable, configurable } = descriptor;
+        if (Object.prototype.hasOwnProperty.call(obj, key)) {
+          const result = { enumerable, configurable };
+          if (Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+            result.value = get.copy(descriptor.value, copyKeyDeep, map);
+            result.writable = descriptor.writable;
+          } else {
+            const { get: get2, set } = descriptor;
+            result.get = get2;
+            result.set = set;
+          }
+          Reflect.defineProperty(target, key, result);
+        }
+      }
+    }
+    const symbols = Object.getOwnPropertySymbols(obj);
+    symbols.forEach((symbol) => {
+      target[symbol] = get.copy(obj[symbol], copyKeyDeep, map);
+    });
+    return target;
+  }
+  plainTextMap = /* @__PURE__ */ new Map();
+  /**
+   * 用于将HTML代码转换为纯文本。
+   * @param { string } htmlContent
+   * @returns { string }
+   */
+  plainText(htmlContent) {
+    if (htmlContent.includes("<") || htmlContent.includes(">")) {
+      if (this.plainTextMap.has(htmlContent)) {
+        return this.plainTextMap.get(htmlContent);
+      }
+      const parser = new DOMParser(), doc = parser.parseFromString(htmlContent || "", "text/html");
+      doc.querySelectorAll("noname-poptip").forEach((poptip) => {
+        Object.setPrototypeOf(poptip, HTMLPoptipElement.prototype);
+        poptip.createdCallback();
+      });
+      const text = doc.body.textContent || doc.body.innerText;
+      this.plainTextMap.set(htmlContent, text);
+      return text;
+    }
+    return htmlContent;
+  }
+  inpilefull(type) {
+    var list = [];
+    for (var i in lib.cardPile) {
+      for (var j = 0; j < lib.cardPile[i].length; j++) {
+        var info = lib.cardPile[i][j];
+        if (lib.inpile.includes(info[2]) && get.type(info[2]) == type) {
+          list.push({
+            name: info[2],
+            suit: info[0],
+            number: info[1],
+            nature: info[3]
+          });
+        }
+      }
+    }
+    return list;
+  }
+  inpile(type, filter) {
+    var list = [];
+    if (filter == "trick") {
+      for (var i = 0; i < lib.inpile.length; i++) {
+        if (get.type(lib.inpile[i], "trick") == type) {
+          list.push(lib.inpile[i]);
+        }
+      }
+    } else {
+      for (var i = 0; i < lib.inpile.length; i++) {
+        if (typeof type == "function") {
+          if (type(lib.inpile[i])) {
+            list.push(lib.inpile[i]);
+          }
+        } else {
+          if (typeof filter == "function" && !filter(lib.inpile[i])) {
+            continue;
+          }
+          if (type.startsWith("equip") && type.length == 6) {
+            if (get.subtype(lib.inpile[i]) == type) {
+              list.push(lib.inpile[i]);
+            }
+          } else {
+            if (get.type(lib.inpile[i]) == type) {
+              list.push(lib.inpile[i]);
+            }
+          }
+        }
+      }
+    }
+    return list;
+  }
+  inpile2(type) {
+    return get.inpile(type, "trick");
+  }
+  typeCard(type, filter) {
+    var list = [];
+    for (var i in lib.card) {
+      if (lib.card[i].mode && lib.card[i].mode.includes(get.mode()) == false) {
+        continue;
+      }
+      if (lib.card[i].destroy) {
+        continue;
+      }
+      if (typeof filter == "function" && !filter(i)) {
+        continue;
+      }
+      if (lib.config.bannedcards.includes(i)) {
+        continue;
+      }
+      if (!lib.translate[i + "_info"]) {
+        continue;
+      }
+      if (type.startsWith("equip") && type.length == 6 || type.startsWith("hslingjian") && type.length == 11 || type.startsWith("spell_")) {
+        if (get.subtype(i) == type) {
+          list.push(i);
+        }
+      } else {
+        if (get.type(i) == type) {
+          list.push(i);
+        }
+      }
+    }
+    return list;
+  }
+  libCard(filter) {
+    var list = [];
+    for (var i in lib.card) {
+      if (lib.card[i].mode && lib.card[i].mode.includes(get.mode()) == false) {
+        continue;
+      }
+      if (lib.card[i].destroy) {
+        continue;
+      }
+      if (lib.config.bannedcards.includes(i)) {
+        continue;
+      }
+      if (!lib.translate[i + "_info"]) {
+        continue;
+      }
+      if (filter(lib.card[i], i)) {
+        list.push(i);
+      }
+    }
+    return list;
+  }
+  ip() {
+    if (!require) {
+      return "";
+    }
+    var interfaces = require("os").networkInterfaces();
+    for (var devName in interfaces) {
+      if (devName.includes("VMware")) {
+        continue;
+      }
+      var iface = interfaces[devName];
+      for (var i = 0; i < iface.length; i++) {
+        var alias = iface[i];
+        if (alias.family === "IPv4" && alias.address !== "127.0.0.1" && !alias.internal) {
+          return alias.address;
+        }
+      }
+    }
+  }
+  modetrans(config, server) {
+    if (config.mode == "doudizhu") {
+      switch (config.doudizhu_mode) {
+        case "kaihei":
+          return "开黑斗地主";
+        case "huanle":
+          return "欢乐斗地主";
+        case "binglin":
+          return "兵临城下";
+        case "online":
+          return "智斗三国";
+        default:
+          return "休闲" + (config.double_character ? "双将" : "") + "斗地主";
+      }
+    }
+    if (config.mode == "versus") {
+      switch (config.versus_mode) {
+        case "1v1":
+          return "单人对决";
+        case "2v2":
+          return "欢乐成双";
+        case "3v3":
+          return "血战到底";
+        case "4v4":
+          return "四人对决";
+        case "guandu":
+          return "官渡之战";
+      }
+    }
+    if (config.mode == "single") {
+      switch (config.single_mode) {
+        case "normal":
+          return "新１ｖ１";
+        case "changban":
+          return "血战长坂坡";
+        case "dianjiang":
+          return "点将单挑";
+        case "wuxianhuoli":
+          return "无限火力";
+      }
+    }
+    if (config.mode == "identity") {
+      switch (config.identity_mode) {
+        case "purple":
+          return "三对三对二";
+        case "zhong":
+          return (config.double_character ? "双将" : "") + "忠胆英杰";
+        case "stratagem":
+          return get.cnNumber(parseInt(config.number)) + "人" + (config.double_character ? "双将" : "") + "谋攻";
+        default:
+          return `${get.cnNumber(parseInt(config.number))}人${config.double_nei ? "双内" : ""}${config.enable_commoner ? "带民" : ""}${config.double_character ? "双将" : ""}身份`;
+      }
+    }
+    if (config.mode == "guozhan") {
+      if (config.separatism) {
+        return "群雄割据";
+      }
+      if (config.guozhan_mode != "normal") {
+        switch (config.guozhan_mode) {
+          case "yingbian":
+            return "应变国战";
+          case "old":
+            return "怀旧国战";
+        }
+      }
+    }
+    if (server) {
+      return get.translation(get.plainText(config.mode)) + "模式";
+    } else {
+      return get.cnNumber(parseInt(config.number)) + "人" + get.translation(get.plainText(config.mode));
+    }
+  }
+  /**
+   * 获取联机可用武将列表
+   * @param { (name: string) => boolean } [func] 自定义筛选方法，符合条件的排除
+   * @returns { string[] }
+   */
+  charactersOL(func) {
+    let list = [];
+    let libCharacter = {};
+    for (let i = 0; i < lib.configOL.characterPack.length; i++) {
+      const pack = lib.characterPack[lib.configOL.characterPack[i]];
+      for (let j in pack) {
+        if (typeof func == "function" && func(j)) {
+          continue;
+        }
+        if (lib.connectBanned.includes(j)) {
+          continue;
+        }
+        if (lib.character[j]) {
+          libCharacter[j] = pack[j];
+        }
+      }
+    }
+    for (let i in libCharacter) {
+      if (lib.filter.characterDisabled(i, libCharacter)) {
+        continue;
+      }
+      list.push(i);
+    }
+    return list;
+  }
+  trimip(str) {
+    var len = str.length - 5;
+    if (str.lastIndexOf(":8080") == len) {
+      str = str.slice(0, len);
+    }
+    return str;
+  }
+  mode() {
+    return lib[_status.connectMode ? "configOL" : "config"].mode;
+  }
+  idDialog(id) {
+    return ui.dialogs.find((dialog) => dialog.videoId == id) || null;
+  }
+  arenaState() {
+    var state = {
+      number: ui.arena.dataset.number,
+      players: {},
+      mode: _status.mode,
+      dying: _status.dying,
+      servermode: window.isNonameServer,
+      roomId: game.roomId,
+      over: _status.over,
+      inpile: lib.inpile,
+      inpile_nature: lib.inpile_nature
+    };
+    for (const [key, value] of lib.commonArea) {
+      state[value.areaStatusName] = _status[value.areaStatusName];
+    }
+    for (var i in lib.playerOL) {
+      state.players[i] = lib.playerOL[i].getState();
+    }
+    return state;
+  }
+  skillState(player) {
+    var skills = {
+      global: lib.skill.global
+    };
+    var skillinfo = {};
+    for (var i in lib.playerOL) {
+      skills[i] = {
+        skills: lib.playerOL[i].skills,
+        hiddenSkills: lib.playerOL[i].hiddenSkills,
+        invisibleSkills: lib.playerOL[i].invisibleSkills,
+        additionalSkills: lib.playerOL[i].additionalSkills,
+        disabledSkills: lib.playerOL[i].disabledSkills,
+        tempSkills: lib.playerOL[i].tempSkills,
+        storage: lib.playerOL[i].storage
+      };
+    }
+    skills.skillinfo = skillinfo;
+    if (player) {
+      skills.stat = player.getStat();
+    }
+    return skills;
+  }
+  id() {
+    return Math.floor(1e6 + 9e6 * Math.random()).toString() + (10 + lib.status.globalId++);
+  }
+  zhu(player, skill, group) {
+    if (typeof player == "string") {
+      skill = player;
+      player = null;
+    }
+    var mode = get.mode();
+    if (mode == "identity") {
+      if (_status.mode == "purple") {
+        if (!player) {
+          return null;
+        }
+        var zhu = game[player.identity.slice(0, 1) + "Zhu"];
+        if (!zhu) {
+          return null;
+        }
+        if (skill && !zhu.hasSkill(skill)) {
+          return null;
+        }
+        return zhu;
+      }
+      if (!game.zhu) {
+        return null;
+      }
+      if (skill && !game.zhu.hasSkill(skill)) {
+        return null;
+      }
+      if (game.zhu.isZhu) {
+        return game.zhu;
+      }
+    } else if (mode == "versus" && (_status.mode == "four" || _status.mode == "guandu")) {
+      for (var i = 0; i < game.players.length; i++) {
+        if (game.players[i].isZhu) {
+          if (skill && !game.players[i].hasSkill(skill)) {
+            continue;
+          }
+          if (!player) {
+            return game.players[i];
+          }
+          if (player.side == game.players[i].side) {
+            return game.players[i];
+          }
+        }
+      }
+    } else if (mode == "guozhan") {
+      for (var i = 0; i < game.players.length; i++) {
+        if (get.is.jun(game.players[i]) && !game.players[i].isUnseen()) {
+          if (skill && !game.players[i].hasSkill(skill)) {
+            continue;
+          }
+          if (!player) {
+            return game.players[i];
+          }
+          if (player.identity == game.players[i].identity) {
+            return game.players[i];
+          } else if (group && group == game.players[i].identity) {
+            return game.players[i];
+          }
+        }
+      }
+    }
+    return null;
+  }
+  config(item, mode) {
+    mode = mode || lib.config.mode;
+    if (!lib.config.mode_config[mode]) {
+      return;
+    }
+    return lib.config.mode_config[mode][item];
+  }
+  coinCoeff(list) {
+    var num = 0;
+    for (var i = 0; i < list.length; i++) {
+      var rank = get.rank(list[i]);
+      switch (rank) {
+        case "sp":
+          return 0.1;
+        case "s":
+          num += 0.4;
+          break;
+        case "ap":
+          num += 0.6;
+          break;
+        case "a":
+          num += 0.8;
+          break;
+        case "am":
+          num += 0.95;
+          break;
+        case "bp":
+          num += 1.05;
+          break;
+        case "b":
+          num += 1.2;
+          break;
+        case "bm":
+          num += 1.4;
+          break;
+        case "c":
+          num += 1.6;
+          break;
+        case "d":
+          num += 1.8;
+          break;
+      }
+    }
+    return num / list.length;
+  }
+  rank(name, num) {
+    if (typeof name === "object" && name.name) {
+      name = name.name;
+    }
+    num = num === true ? 9 : typeof num === "number" ? num : false;
+    if (name === _status.lord) {
+      return num ? Math.round(7 * (num - 1) / 8 + 1) : "ap";
+    }
+    const RANK_MAP = [
+      { key: "s", factor: 8, ref: lib.rank.s },
+      { key: "ap", factor: 7, ref: lib.rank.ap },
+      { key: "a", factor: 6, ref: lib.rank.a },
+      { key: "am", factor: 5, ref: lib.rank.am },
+      { key: "bp", factor: 4, ref: lib.rank.bp },
+      // 中位数等级
+      { key: "b", factor: 3, ref: lib.rank.b },
+      { key: "bm", factor: 2, ref: lib.rank.bm },
+      { key: "c", factor: 1, ref: lib.rank.c },
+      { key: "d", factor: 0, ref: lib.rank.d }
+    ];
+    for (const { key, factor, ref } of RANK_MAP) {
+      if (ref.includes(name)) {
+        return num ? Math.round(factor * (num - 1) / 8 + 1) : key;
+      }
+    }
+    const charInfo = lib.character[name];
+    if (charInfo?.isBoss || charInfo?.isBossAllowed || charInfo?.isHiddenBoss) {
+      return num ? Math.round(9 * (num - 1) / 8 + 1) : "sp";
+    }
+    console.warn(`"${name}"未配置等级，已按众数"bp"处理`);
+    return num ? Math.round(4 * (num - 1) / 8 + 1) : "bp";
+  }
+  skillRank(skill, type, grouped) {
+    var info = lib.skill[skill];
+    var player = _status.event.skillRankPlayer || _status.event.player;
+    if (!info) {
+      return 0;
+    }
+    if (info.ai) {
+      if (info.ai.halfneg) {
+        return 0;
+      }
+      if (player?.hasSkill && info?.ai?.combo) {
+        let skills = info.ai.combo;
+        if (!Array.isArray(skills)) {
+          skills = [skills];
+        }
+        if (!skills.every((skill2) => player.hasSkill(skill2, null, null, false))) {
+          return 0;
+        }
+      }
+      if (info.ai.neg) {
+        return -1;
+      }
+    }
+    var num = 1;
+    var threaten = 1;
+    if (info.ai && info.ai.threaten) {
+      if (typeof info.ai.threaten == "number") {
+        threaten = info.ai.threaten;
+      } else if (typeof info.ai.threaten == "function" && player) {
+        threaten = info.ai.threaten(player, player);
+      }
+    }
+    if (type && type.includes("in")) {
+      if (info.enable == "phaseUse") {
+        num += 0.5;
+      }
+      if (info.trigger && info.trigger.player) {
+        var list = Array.isArray(info.trigger.player) ? info.trigger.player : [info.trigger.player];
+        var add = false;
+        for (var i of list) {
+          if (i.startsWith("phase")) {
+            num += 0.5;
+            add = true;
+          } else {
+            for (var j of lib.phaseName) {
+              if (i.indexOf[j] == 0) {
+                num += 0.5;
+                add = true;
+                break;
+              }
+            }
+          }
+          if (add) {
+            break;
+          }
+        }
+      }
+      if (info.trigger && (typeof info.trigger.player == "string" && info.trigger.player.startsWith("use") || info.trigger.source)) {
+        num += 0.3;
+      }
+      if (num > 1 && threaten > 1) {
+        num += Math.sqrt(threaten) - 1;
+      }
+    }
+    if (type && type.includes("out")) {
+      if (threaten < 1) {
+        num *= 1 / Math.sqrt(threaten);
+      }
+      if (info.trigger) {
+        if (info.trigger.global) {
+          var list = Array.isArray(info.trigger.global) ? info.trigger.global : [info.trigger.global];
+          num += Math.min(3, list.length) / 10;
+          for (var i of list) {
+            if (i.startsWith("lose") || i.startsWith("use")) {
+              num += 0.3;
+            }
+            if (i.startsWith("cardsDiscard")) {
+              num += 0.4;
+            }
+          }
+        }
+        if (info.trigger.target || typeof info.trigger.player == "string" && (info.trigger.player.startsWith("damage") || info.trigger.player.startsWith("lose"))) {
+          num += 0.1;
+        }
+      }
+      if (info.ai) {
+        if (info.ai.maixie || info.ai.maixie_hp || info.ai.maixie_defend) {
+          num += 0.5;
+        }
+        if (info.ai.nolose || info.ai.noh || info.ai.noe || info.ai.nodiscard) {
+          num += 0.3;
+        }
+      }
+    }
+    if (!grouped) {
+      var groups = game.expandSkills([skill]);
+      groups.remove(skill);
+      var ggt = [];
+      for (var i = 0; i < groups.length; i++) {
+        var gi = get.skillRank(groups[i], type, true);
+        if (gi < 0) {
+          num -= 0.5;
+        } else if (gi > 1) {
+          ggt.push(gi);
+        }
+      }
+      if (ggt.length) {
+        num += Math.max.apply(this, ggt) - 1 + ggt.length / 20;
+      }
+    }
+    return num;
+  }
+  targetsInfo(targets) {
+    var info = [];
+    for (var i = 0; i < targets.length; i++) {
+      info.push(targets[i].dataset.position);
+    }
+    return info;
+  }
+  infoTargets(infos) {
+    return Array.from(infos || []).map((info) => game.playerMap[info]);
+  }
+  cardInfo(card) {
+    return [card.suit, card.number, card.name, card.nature, card.cardid];
+  }
+  cardsInfo(cards = []) {
+    return Array.from(cards).map(get.cardInfo);
+  }
+  infoCard(info) {
+    if (!lib.cardOL) {
+      lib.cardOL = {};
+    }
+    let card;
+    try {
+      const id = info[4];
+      if (!id) {
+        card = ui.create.card();
+        if (info && info[2]) {
+          card.init(info);
+        }
+      } else if (lib.cardOL[id]) {
+        if (lib.cardOL[id].name != info[2]) {
+          if (info && info[2]) {
+            lib.cardOL[id].init(info);
+          }
+        }
+        card = lib.cardOL[id];
+      } else {
+        card = ui.create.card();
+        card.cardid = id;
+        if (info && info[2]) {
+          card.init(info);
+        }
+        lib.cardOL[id] = card;
+      }
+    } catch (e) {
+      console.log(e);
+    }
+    return card || info;
+  }
+  infoCards(infos) {
+    return Array.from(infos || []).map(get.infoCard);
+  }
+  vcardInfo(card) {
+    return Object.entries(card).reduce((stringifying, entry) => {
+      const key = entry[0];
+      if (entry[1] !== void 0) {
+        stringifying[key] = JSON.stringify(get.stringifiedResult(entry[1]));
+      }
+      return stringifying;
+    }, {});
+  }
+  vcardsInfo(cards = []) {
+    return Array.from(cards).map(get.vcardInfo);
+  }
+  infoVCard(card) {
+    if (!lib.vcardOL) {
+      lib.vcardOL = {};
+    }
+    const datas = Object.entries(card).reduce((vcard, entry) => {
+      const key = entry[0];
+      if (key === "cards") {
+        vcard[key] = get.infoCards(entry[1]);
+      } else if (entry[1] !== void 0) {
+        vcard[key] = JSON.parse(entry[1]);
+      }
+      return vcard;
+    }, {});
+    const vid = datas.vcardID;
+    if (!vid || !lib.vcardOL) {
+      return new lib.element.VCard(datas);
+    }
+    if (vid in lib.vcardOL) {
+      const vcard = lib.vcardOL[vid];
+      Object.keys(vcard).forEach((entry) => {
+        delete vcard[entry];
+      });
+      Object.keys(datas).forEach((key) => {
+        const value = datas[key];
+        if (Array.isArray(value)) {
+          vcard[key] = value.slice();
+        }
+        vcard[key] = value;
+      });
+      return vcard;
+    } else {
+      const card2 = new lib.element.VCard(datas);
+      lib.vcardOL[vid] = card2;
+      return card2;
+    }
+  }
+  infoVCards(infos) {
+    return Array.from(infos || []).map(get.infoVCard);
+  }
+  cardInfoOL(card) {
+    return "_noname_card:" + JSON.stringify([card.cardid, card.suit, card.number, card.name, card.nature]);
+  }
+  infoCardOL(info) {
+    if (!lib.cardOL) {
+      return info;
+    }
+    var card;
+    try {
+      var info = JSON.parse(info.slice(13));
+      var id = info.shift();
+      if (!id) {
+        card = ui.create.card();
+        if (info && info[2]) {
+          card.init(info);
+        }
+      } else if (lib.cardOL[id]) {
+        if (lib.cardOL[id].name != info[2]) {
+          if (info && info[2]) {
+            lib.cardOL[id].init(info);
+          }
+        }
+        card = lib.cardOL[id];
+      } else if (game.online) {
+        card = ui.create.card();
+        card.cardid = id;
+        if (info && info[2]) {
+          card.init(info);
+        }
+        lib.cardOL[id] = card;
+      }
+    } catch (e) {
+      console.log(e);
+    }
+    return card || info;
+  }
+  cardsInfoOL(cards) {
+    return Array.from(cards || []).map(get.cardInfoOL);
+  }
+  infoCardsOL(infos) {
+    return Array.from(infos || []).map(get.infoCardOL);
+  }
+  playerInfoOL(player) {
+    return "_noname_player:" + player.playerid;
+  }
+  infoPlayerOL(info) {
+    return lib.playerOL ? lib.playerOL[info.slice(15)] || info : info;
+  }
+  playersInfoOL(players) {
+    return Array.from(players || []).map(get.playerInfoOL);
+  }
+  infoPlayersOL(infos) {
+    return Array.from(infos || []).map(get.infoPlayerOL);
+  }
+  /** @type {RegExp} */
+  #specialHeadPattern = /^(?:async\b)?\s*[\w$]+\s*=>/;
+  /** @type {RegExp} */
+  #functionHeadPattern = /^(?:async\b\s*)?(?:function\b\s*)?(?:\*\s*)?(?:[\w$]+\b\s*)?\(/;
+  /** @type {RegExp} */
+  #illegalFunctionHeadPattern = /^(?:async\b\s*)?\*\s*\(/;
+  /** @type {RegExp} */
+  #functionNeckPattern = /^\)\s*(?:=>\s*\{|=>|\{)/;
+  /** @type {RegExp} */
+  #identifierPattern = /\b[\w$]+\b/;
+  /** @type {RegExp} */
+  #asyncHeadPattern = /^async[\s*(]/;
+  /**
+   * ```plain
+   * 测试一段代码是否为函数参数列表
+   * ```
+   *
+   * @param {string} paramstr
+   * @returns { boolean }
+   */
+  isFunctionParam(paramstr) {
+    if (paramstr.length == 0) {
+      return true;
+    }
+    const canCreateFunction = security.isSandboxRequired() && security.importSandbox().Marshal.canCreateFunction;
+    if (canCreateFunction) {
+      return canCreateFunction(paramstr, "");
+    }
+    try {
+      new Function(paramstr, "");
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+  /**
+   * ```plain
+   * 测试一段代码是否为函数体
+   * ```
+   *
+   * @typedef {"async"|"generator"|"agenerator"|"any"|null} FunctionType
+   *
+   * @param {string} code
+   * @param {FunctionType} type
+   * @returns {boolean}
+   */
+  isFunctionBody(code, type = (
+    /* (function(){return null})() */
+    null
+  )) {
+    const canCreateFunction = security.isSandboxRequired() && security.importSandbox().Marshal.canCreateFunction;
+    if (canCreateFunction) {
+      return canCreateFunction("", code, type);
+    }
+    if (type == "any") {
+      return ["async", "generator", "agenerator", null].some((t) => get.isFunctionBody(code, t));
+    }
+    try {
+      switch (type) {
+        default:
+          new Function(code);
+          break;
+        case "generator":
+          new GeneratorFunction(code);
+          break;
+        case "async":
+          new AsyncFunction(code);
+          break;
+        case "agenerator":
+          new AsyncGeneratorFunction(code);
+          break;
+      }
+    } catch (e) {
+      return false;
+    }
+    return true;
+  }
+  /**
+   * ```plain
+   * 清洗函数体代码
+   * ```
+   *
+   * @param {string} str
+   * @param {boolean} log
+   * @returns {string}
+   */
+  pureFunctionStr(str, log = false) {
+    const emptyFunction = "function () {}";
+    str = str.trim();
+    const specialMatch = get.#specialHeadPattern.exec(str);
+    if (specialMatch) {
+      let body = str.slice(specialMatch[0].length).trim();
+      if (body.startsWith("{") && body.endsWith("}")) {
+        body = body.slice(1, -1);
+      } else {
+        body = `return ${body}`;
+      }
+      if (!get.isFunctionBody(body, "any")) {
+        if (log) {
+          console.warn("发现无法识别的远程代码:", str);
+        }
+        return emptyFunction;
+      }
+      return `${specialMatch[0]}{${body}}`;
+    }
+    const functionHead = get.#functionHeadPattern.exec(str);
+    if (!functionHead) {
+      if (log) {
+        console.warn("发现无法识别的远程代码:", str);
+      }
+      return emptyFunction;
+    }
+    if (get.#illegalFunctionHeadPattern.test(functionHead[0])) {
+      if (log) {
+        console.warn("发现无法识别的远程代码:", str);
+      }
+      return emptyFunction;
+    }
+    const headLen = functionHead[0].length;
+    let start = headLen;
+    let foundClose;
+    let verifiedParams = null;
+    while ((foundClose = str.indexOf(")", start)) >= 0) {
+      const tempParams = str.slice(headLen, foundClose);
+      if (get.isFunctionParam(tempParams)) {
+        verifiedParams = tempParams;
+        break;
+      }
+      start = foundClose + 1;
+    }
+    if (verifiedParams == null) {
+      if (log) {
+        console.warn("发现无法识别的远程代码:", str);
+      }
+      return emptyFunction;
+    }
+    const neckStart = str.slice(foundClose);
+    const neckMatch = get.#functionNeckPattern.exec(neckStart);
+    if (!neckMatch) {
+      if (log) {
+        console.warn("发现无法识别的远程代码:", str);
+      }
+      return emptyFunction;
+    }
+    if (neckMatch[0].includes("=>")) {
+      let funcHead = functionHead[0];
+      let idMatch;
+      while (idMatch = get.#identifierPattern.exec(funcHead)) {
+        if (idMatch[0] != "async") {
+          if (log) {
+            console.warn("发现无法识别的远程代码:", str);
+          }
+          return emptyFunction;
+        }
+        funcHead = funcHead.slice(idMatch.index + idMatch[0].length);
+      }
+    } else {
+      let funcHead = functionHead[0];
+      let idMatch;
+      while (idMatch = get.#identifierPattern.exec(funcHead)) {
+        if (idMatch[0] != "async") {
+          break;
+        }
+        funcHead = funcHead.slice(idMatch.index + idMatch[0].length);
+      }
+      if (!idMatch) {
+        if (log) {
+          console.warn("发现无法识别的远程代码:", str);
+        }
+        return emptyFunction;
+      }
+    }
+    const isBlock = neckMatch[0].endsWith("{");
+    let funcBody;
+    if (isBlock) {
+      if (!str.endsWith("}")) {
+        if (log) {
+          console.warn("发现无法识别的远程代码:", str);
+        }
+        return emptyFunction;
+      }
+      funcBody = "{" + str.slice(foundClose + neckMatch[0].length);
+    } else {
+      funcBody = `{ return ${str.slice(foundClose + neckMatch[0].length)}; }`;
+    }
+    let funcType = 0;
+    if (functionHead[0].includes("*")) {
+      funcType |= 1;
+    }
+    if (get.#asyncHeadPattern.test(functionHead[0])) {
+      funcType |= 2;
+    }
+    const checkType = [null, "generator", "async", "agenerator"][funcType];
+    if (!get.isFunctionBody(funcBody, checkType)) {
+      if (log) {
+        console.warn("发现无法识别的远程代码:", str);
+      }
+      return emptyFunction;
+    }
+    let finalStr = ` (${verifiedParams}) ${funcBody}`;
+    if (funcType & 1) {
+      finalStr = "*" + finalStr;
+    }
+    finalStr = "function" + finalStr;
+    if (funcType & 2) {
+      finalStr = "async " + finalStr;
+    }
+    return finalStr;
+  }
+  funcInfoOL(func) {
+    if (typeof func == "function") {
+      if (func._filter_args) {
+        return "_noname_func:" + JSON.stringify(get.stringifiedResult(func._filter_args, 3));
+      }
+      const decompileFunction = security.isSandboxRequired() ? security.importSandbox().Marshal.decompileFunction : Function.prototype.call.bind(Function.prototype.toString);
+      const str = decompileFunction(func);
+      if (/\{\s*\[native code\]\s*\}/.test(str)) {
+        return "_noname_func:function () {}";
+      }
+      return "_noname_func:" + get.pureFunctionStr(str);
+    }
+    return "";
+  }
+  infoFuncOL(info) {
+    let func;
+    if ("sandbox" in window) {
+      console.log("[infoFuncOL] info:", info);
+    }
+    const str = get.pureFunctionStr(info.slice(13), true);
+    if ("sandbox" in window) {
+      console.log("[infoFuncOL] pured:", str);
+    }
+    try {
+      if (/\{\s*\[native code\]\s*\}/.test(str)) {
+        return function() {
+        };
+      }
+      if (security.isSandboxRequired()) {
+        const loadStr = `return (${str});`;
+        const box = security.currentSandbox();
+        if (!box) {
+          throw new ReferenceError("没有找到当前沙盒");
+        }
+        func = box.exec(loadStr);
+        ErrorManager.setCodeSnippet(func, new CodeSnippet(str, 5));
+      } else {
+        func = security.exec(`return (${str});`);
+        ErrorManager.setCodeSnippet(func, new CodeSnippet(str, 3));
+      }
+    } catch (e) {
+      console.error(`${e} in 
+${str}`);
+      return function() {
+      };
+    }
+    if (Array.isArray(func)) {
+      func = get.filter.apply(this, get.parsedResult(func));
+    }
+    return func;
+  }
+  eventInfoOL(item, level, noMore) {
+    return get.itemtype(item) == "event" ? `_noname_event:${JSON.stringify(
+      Object.entries(item).reduce((stringifying, entry) => {
+        const key = entry[0];
+        if (key == "_trigger") {
+          if (noMore !== false) {
+            stringifying[key] = get.eventInfoOL(entry[1], null, false);
+          }
+        } else if (!lib.element.GameEvent.prototype[key] && key != "content" && get.itemtype(entry[1]) != "event") {
+          stringifying[key] = get.stringifiedResult(entry[1], null, false);
+        }
+        return stringifying;
+      }, {})
+    )}` : "";
+  }
+  /**
+   * @param {string} item
+   */
+  infoEventOL(item) {
+    const evt = new lib.element.GameEvent();
+    try {
+      Object.entries(JSON.parse(item.slice(14))).forEach((entry) => {
+        const key = entry[0];
+        if (typeof evt[key] != "function") {
+          evt[key] = get.parsedResult(entry[1]);
+        }
+      });
+    } catch (error) {
+      console.log(error);
+    }
+    return evt || item;
+  }
+  vcardInfoOL(item) {
+    return "_noname_vcard:" + JSON.stringify(
+      Object.entries(item).reduce((stringifying, entry) => {
+        const key = entry[0];
+        stringifying[key] = get.stringifiedResult(entry[1]);
+        return stringifying;
+      }, {})
+    );
+  }
+  vcardsInfoOL(cards) {
+    return Array.from(cards || []).map(get.vcardInfoOL);
+  }
+  infoVCardOL(item) {
+    const rawCard = JSON.parse(item.slice(14));
+    const datas = Object.entries(rawCard).reduce((vcard, entry) => {
+      const key = entry[0];
+      vcard[key] = get.parsedResult(entry[1]);
+      return vcard;
+    }, {});
+    const vid = datas.vcardID;
+    if (!vid || !lib.vcardOL) {
+      return new lib.element.VCard(datas);
+    }
+    if (vid in lib.vcardOL) {
+      const vcard = lib.vcardOL[vid];
+      Object.keys(vcard).forEach((entry) => {
+        delete vcard[entry];
+      });
+      Object.keys(datas).forEach((key) => {
+        const value = datas[key];
+        if (Array.isArray(value)) {
+          vcard[key] = value.slice();
+        }
+        vcard[key] = value;
+      });
+      return vcard;
+    } else {
+      const card = new lib.element.VCard(datas);
+      lib.vcardOL[vid] = card;
+      return card;
+    }
+  }
+  infoVCardsOL(infos) {
+    return Array.from(infos || []).map(get.infoVCardOL);
+  }
+  /**
+   * @param {Map} map 要序列化的Map
+   * @param {number} [level] 最大的序列化嵌套层级
+   * @param {false | null} [nomore] 传递false取消内部事件的序列化
+   */
+  mapInfoOL(map, level, nomore) {
+    const info = {};
+    for (const [key, value] of map.entries()) {
+      Array.prototype.push.call(info, [get.stringifiedResult(key, level, nomore), get.stringifiedResult(value, level, nomore)]);
+    }
+    info[TYPE_KEY] = "map";
+    return info;
+  }
+  /**
+   * @param {Set} set 要序列化的Set
+   * @param {number} [level] 最大的序列化嵌套层级
+   * @param {false | null} [nomore] 传递false取消内部事件的序列化
+   */
+  setInfoOL(set, level, nomore) {
+    const info = {};
+    for (const value of set) {
+      Array.prototype.push.call(info, get.stringifiedResult(value, level, nomore));
+    }
+    info[TYPE_KEY] = "set";
+    return info;
+  }
+  infoMapOL(item) {
+    const map = /* @__PURE__ */ new Map();
+    for (const index in item) {
+      if (!isFinite(Number(index))) {
+        break;
+      }
+      const pair = item[index];
+      if (!Array.isArray(pair) || pair.length !== 2) {
+        continue;
+      }
+      map.set(get.parsedResult(pair[0]), get.parsedResult(pair[1]));
+    }
+    return map;
+  }
+  infoSetOL(item) {
+    const set = /* @__PURE__ */ new Set();
+    for (const index in item) {
+      if (!isFinite(Number(index))) {
+        break;
+      }
+      set.add(get.parsedResult(item[index]));
+    }
+    return set;
+  }
+  stringifiedResult(item, level, nomore) {
+    if (!item) {
+      return item;
+    }
+    if (typeof item == "function") {
+      return get.funcInfoOL(item);
+    } else if (typeof item == "object") {
+      switch (get.itemtype(item)) {
+        case "card":
+          return get.cardInfoOL(item);
+        case "cards":
+          return get.cardsInfoOL(item);
+        case "vcard":
+          return get.vcardInfoOL(item);
+        case "vcards":
+          return get.vcardsInfoOL(item);
+        case "player":
+          return get.playerInfoOL(item);
+        case "players":
+          return get.playersInfoOL(item);
+        case "event":
+          if (nomore === false) {
+            return "";
+          }
+          return get.eventInfoOL(item);
+        default:
+          if (typeof level != "number") {
+            level = 8;
+          }
+          if (Array.isArray(item)) {
+            if (level == 0) {
+              return [];
+            }
+            const result = [];
+            for (let i = 0; i < item.length; i++) {
+              result.push(get.stringifiedResult(item[i], level - 1, nomore));
+            }
+            return result;
+          } else {
+            if (level == 0) {
+              return {};
+            }
+            const type = Object.prototype.toString.call(item).slice(8, -1);
+            switch (type) {
+              case "Map":
+                return get.mapInfoOL(item, level - 1, nomore);
+              case "Set":
+                return get.setInfoOL(item, level - 1, nomore);
+              case "Object": {
+                const result = {};
+                for (const i in item) {
+                  result[i] = get.stringifiedResult(item[i], level - 1, nomore);
+                }
+                return result;
+              }
+              default:
+                return {};
+            }
+          }
+      }
+    } else if (item === Infinity) {
+      return "_noname_infinity";
+    } else {
+      return item;
+    }
+  }
+  parsedResult(item) {
+    if (!item) {
+      return item;
+    }
+    if (typeof item == "string") {
+      if (item.startsWith("_noname_func:")) {
+        return get.infoFuncOL(item);
+      } else if (item.startsWith("_noname_card:")) {
+        return get.infoCardOL(item);
+      } else if (item.startsWith("_noname_vcard:")) {
+        return get.infoVCardOL(item);
+      } else if (item.startsWith("_noname_player:")) {
+        return get.infoPlayerOL(item);
+      } else if (item.startsWith("_noname_event:")) {
+        return get.infoEventOL(item);
+      } else if (item == "_noname_infinity") {
+        return Infinity;
+      } else {
+        return item;
+      }
+    } else if (Array.isArray(item)) {
+      const result = [];
+      for (let i = 0; i < item.length; i++) {
+        result.push(get.parsedResult(item[i]));
+      }
+      return result;
+    } else if (typeof item == "object") {
+      if (TYPE_KEY in item) {
+        switch (item[TYPE_KEY]) {
+          case "map":
+            return get.infoMapOL(item);
+          case "set":
+            return get.infoSetOL(item);
+        }
+      }
+      const result = {};
+      for (const i in item) {
+        result[i] = get.parsedResult(item[i]);
+      }
+      return result;
+    } else {
+      return item;
+    }
+  }
+  verticalStr(str, sp) {
+    if (typeof str != "string") {
+      return "";
+    }
+    return Array.from(str).filter((value) => value != "`").join("");
+  }
+  numStr(num, method) {
+    if (num == Infinity) {
+      if (method == "card") {
+        return get.selectableCards().length + ui.selected.cards.length;
+      }
+      if (method == "target") {
+        return get.selectableTargets().length + ui.selected.targets.length;
+      }
+      return "∞";
+    }
+    return num.toString();
+  }
+  rawName(str, noab = false) {
+    let str2 = lib.translate[str];
+    if (noab !== true && lib.translate[str + "_ab"]) {
+      str2 = lib.translate[str + "_ab"];
+    }
+    if (str2) {
+      if (lib.translate[str + "_prefix"]) {
+        let prefixList = lib.translate[str + "_prefix"].split("|");
+        while (prefixList.length) {
+          const prefix = prefixList.shift();
+          if (str2.startsWith(prefix)) {
+            str2 = str2.slice(prefix.length);
+            continue;
+          }
+          break;
+        }
+      }
+      return str2;
+    }
+    return "";
+  }
+  /**
+   * 作用修改：只读前缀 不读_ab
+   */
+  rawName2(str) {
+    return get.rawName(str, true);
+  }
+  slimNameHorizontal(str) {
+    let slimName = lib.translate[`${str}_ab`] || lib.translate[str];
+    if (slimName) {
+      if (lib.translate[`${str}_prefix`]) {
+        let prefixList = lib.translate[str + "_prefix"].split("|");
+        let setPrefix = [];
+        while (prefixList.length) {
+          const prefix = prefixList.shift();
+          if (slimName.startsWith(prefix)) {
+            setPrefix.push(prefix);
+            slimName = slimName.slice(prefix.length);
+            continue;
+          }
+          break;
+        }
+        if (setPrefix.length) {
+          return `${setPrefix.map((prefix) => get.prefixSpan(prefix, str), "").join("")}<span>${slimName}</span>`;
+        }
+      }
+      return slimName;
+    }
+    return "";
+  }
+  /**
+   * @param {string} prefix
+   * @param {string} name
+   * @returns {string}
+   */
+  prefixSpan(prefix, name) {
+    const config = lib.config.buttoncharacter_prefix;
+    if (config == "off") {
+      return "";
+    }
+    if (config == "simple") {
+      const span2 = document.createElement("span");
+      span2.innerHTML = prefix;
+      return span2.outerHTML;
+    }
+    const namePrefix = lib.namePrefix.get(prefix), exists = Boolean(namePrefix);
+    if (exists && "getSpan" in namePrefix) {
+      return namePrefix.getSpan(prefix, name);
+    }
+    const span = document.createElement("span");
+    if (exists) {
+      if ("color" in namePrefix) {
+        span.style.color = namePrefix.color;
+      }
+      if ("nature" in namePrefix) {
+        span.dataset.nature = namePrefix.nature;
+      }
+      if ("showName" in namePrefix) {
+        prefix = namePrefix.showName;
+      }
+    } else {
+      span.style.color = "#ffffff";
+    }
+    span.innerHTML = prefix;
+    return span.outerHTML;
+  }
+  slimName(str) {
+    return get.verticalStr(get.slimNameHorizontal(str), true);
+  }
+  time() {
+    if (lib.status.dateDelaying) {
+      return lib.getUTC(lib.status.dateDelaying) - lib.getUTC(lib.status.date) - lib.status.dateDelayed;
+    } else {
+      return lib.getUTC(/* @__PURE__ */ new Date()) - lib.getUTC(lib.status.date) - lib.status.dateDelayed;
+    }
+  }
+  utc() {
+    return (/* @__PURE__ */ new Date()).getTime();
+  }
+  evtDistance(e1, e2) {
+    var dx = (e1.clientX - e2.clientX) / game.documentZoom;
+    var dy = (e1.clientY - e2.clientY) / game.documentZoom;
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+  xyDistance(from, to) {
+    return Math.sqrt((from[0] - to[0]) * (from[0] - to[0]) + (from[1] - to[1]) * (from[1] - to[1]));
+  }
+  /**
+   * @overload
+   * @param { any } obj
+   * @returns { 'position' | 'natures' | 'nature' | 'players' | 'cards' | 'select' | 'divposition' | 'button' | 'card' | 'vcard' | 'player' | 'dialog' | 'event' | void }
+   *
+   * @overload
+   * @param { string } obj
+   * @returns { 'position' | 'natures' | 'nature' }
+   *
+   * @overload
+   * @param { Player[] } obj
+   * @returns { 'players' }
+   *
+   * @overload
+   * @param { Card[] } obj
+   * @returns { 'cards' }
+   *
+   * @overload
+   * @param { [number, number] } obj
+   * @returns { 'select' }
+   *
+   * @overload
+   * @param { [number, number, number, number] } obj
+   * @returns { 'divposition' }
+   *
+   * @overload
+   * @param { Button } obj
+   * @returns { 'button' }
+   *
+   * @overload
+   * @param { Card } obj
+   * @returns { 'card' }
+   *
+   * @overload
+   * @param { VCard } obj
+   * @returns { 'vcard' }
+   *
+   * @overload
+   * @param { Player } obj
+   * @returns { 'player' }
+   *
+   * @overload
+   * @param { Dialog } obj
+   * @returns { 'dialog' }
+   *
+   * @overload
+   * @param { GameEvent } obj
+   * @returns { 'event' }
+   */
+  itemtype(obj) {
+    if (typeof obj == "string") {
+      if (obj.length <= 5) {
+        let bool = true;
+        for (let i = 0; i < obj.length; i++) {
+          if (/h|e|j|s|x/.test(obj[i]) == false) {
+            bool = false;
+            break;
+          }
+        }
+        if (bool) {
+          return "position";
+        }
+      }
+      if (obj.includes(lib.natureSeparator) && obj.split(lib.natureSeparator).every((n) => lib.nature.has(n))) {
+        return "natures";
+      }
+      if (lib.nature.has(obj)) {
+        return "nature";
+      }
+    }
+    if (Array.isArray(obj) && obj.length > 0) {
+      if (obj.every((p) => p instanceof lib.element.Player)) {
+        return "players";
+      }
+      if (obj.every((p) => p instanceof lib.element.Card)) {
+        return "cards";
+      }
+      if (obj.every((p) => p instanceof lib.element.VCard || get.is.object(p) && p.name && p.name in lib.card)) {
+        return "vcards";
+      }
+      if (obj.length == 2) {
+        if (typeof obj[0] == "number" && typeof obj[1] == "number") {
+          if (obj[0] <= obj[1] || obj[1] <= -1) {
+            return "select";
+          }
+        }
+      }
+      if (obj.length == 4) {
+        if (obj.every((p) => typeof p == "number")) {
+          return "divposition";
+        }
+      }
+    }
+    if (obj instanceof lib.element.Button || obj instanceof HTMLDivElement && obj.classList.contains("button")) {
+      return "button";
+    }
+    if (obj instanceof lib.element.Card) {
+      return "card";
+    }
+    if (obj instanceof lib.element.VCard || get.is.object(obj) && obj.name && obj.name in lib.card) {
+      return "vcard";
+    }
+    if (obj instanceof lib.element.Player) {
+      return "player";
+    }
+    if (obj instanceof lib.element.Dialog) {
+      return "dialog";
+    }
+    if (obj instanceof lib.element.GameEvent) {
+      return "event";
+    }
+    if (typeof obj !== "object" || obj === null) {
+      return;
+    }
+    if (lib.experimental.symbol.itemType in obj) {
+      return obj[lib.experimental.symbol.itemType];
+    }
+  }
+  equipNum(card) {
+    const subtypes = get.subtypes(card);
+    if (subtypes.length) {
+      return parseInt(subtypes[0].slice(5));
+    }
+    return 0;
+  }
+  /**
+   * 返回对象的实际类型
+   * @overload
+   * @param { Array } obj
+   * @returns { 'array' }
+   *
+   * @overload
+   * @param { Object } obj
+   * @returns { 'object' }
+   *
+   * @overload
+   * @param { HTMLDivElement } obj
+   * @returns { 'div' }
+   *
+   * @overload
+   * @param { HTMLTableElement } obj
+   * @returns { 'table' }
+   *
+   * @overload
+   * @param { HTMLTableRowElement } obj
+   * @returns { 'tr' }
+   *
+   * @overload
+   * @param { HTMLTableCellElement } obj
+   * @returns { 'td' }
+   *
+   * @overload
+   * @param { HTMLBodyElement } obj
+   * @returns { 'td' }
+   *
+   * @overload
+   * @param { DocumentFragment } obj
+   * @returns { 'fragment' }
+   */
+  objtype(obj) {
+    if (Object.prototype.toString.call(obj) === "[object Array]") {
+      return "array";
+    }
+    if (Object.prototype.toString.call(obj) === "[object Object]") {
+      return "object";
+    }
+    if (Object.prototype.toString.call(obj) === "[object HTMLDivElement]") {
+      return "div";
+    }
+    if (Object.prototype.toString.call(obj) === "[object HTMLTableElement]") {
+      return "table";
+    }
+    if (Object.prototype.toString.call(obj) === "[object HTMLTableRowElement]") {
+      return "tr";
+    }
+    if (Object.prototype.toString.call(obj) === "[object HTMLTableCellElement]") {
+      return "td";
+    }
+    if (Object.prototype.toString.call(obj) === "[object HTMLBodyElement]") {
+      return "td";
+    }
+    if (Object.prototype.toString.call(obj) === "[object DocumentFragment]") {
+      return "fragment";
+    }
+  }
+  /**
+   * 返回牌的类型
+   * @overload
+   * @param { Card | VCard | string } obj
+   * @param { 'trick' | null} [method]
+   * @param { Player | false } [player]
+   * @returns { string }
+   */
+  type(obj, method, player) {
+    if (typeof obj == "string") {
+      obj = { name: obj };
+    }
+    if (typeof obj != "object") {
+      return;
+    }
+    var name = get.name(obj, player);
+    if (!lib.card[name]) {
+      if (!name?.startsWith("sha_")) {
+        return;
+      }
+      if (name.slice(4).split("_").every((n) => lib.nature.has(n))) {
+        return lib.card["sha"].type;
+      }
+    }
+    if (method == "trick" && lib.card[name].type == "delay") {
+      return "trick";
+    }
+    return lib.card[name].type;
+  }
+  type2(card, player) {
+    return get.type(card, "trick", player);
+  }
+  /**
+   * 返回牌的副类型
+   * @param { string | Card | VCard | CardBaseUIData } obj
+   * @param { false | Player } [player]
+   * @returns { string | undefined }
+   */
+  subtype(obj, player) {
+    if (typeof obj == "string") {
+      obj = { name: obj };
+    }
+    if (typeof obj != "object") {
+      return;
+    }
+    const name = get.name(obj, player);
+    if (!lib.card[name]) {
+      return;
+    }
+    let subtype = lib.card[name].subtype;
+    return subtype;
+  }
+  equiptype(card, player) {
+    var subtype = get.subtype(card, player);
+    if (subtype.startsWith("equip")) {
+      return parseInt(subtype[5]);
+    }
+    return 0;
+  }
+  /**
+   * 返回牌的牌名
+   * @param { Card | VCard | CardBaseUIData } card
+   * @param { false | Player } [player]
+   * @returns { string | undefined }
+   */
+  name(card, player) {
+    if (get.itemtype(player) == "player" || player !== false && get.position(card) == "h") {
+      var owner = player || get.owner(card);
+      if (owner) {
+        return game.checkMod(card, owner, card.name, "cardname", owner);
+      }
+    }
+    return card.name;
+  }
+  /**
+   * 返回牌的花色
+   * @param {Card | VCard | Card[] | VCard[]} card
+   * @param {false | Player} [player]
+   * @returns {string | undefined }
+   */
+  suit(card, player) {
+    if (typeof card !== "object") {
+      return;
+    }
+    if (Array.isArray(card)) {
+      if (card.length == 1) {
+        return get.suit(card[0], player);
+      }
+      return "none";
+    } else if (!("suit" in card) && Array.isArray(card.cards)) {
+      return get.suit(card.cards, player);
+    } else {
+      if (player !== false) {
+        const owner = player || get.owner(card);
+        if (owner) {
+          return game.checkMod(card, owner, game.checkMod(card, card.suit, "suit", owner), "cardsuit", owner);
+        }
+      }
+      if (card.suit === "unsure" || lib.suits.includes(card.suit)) {
+        return card.suit;
+      }
+      return "none";
+    }
+  }
+  /**
+   * 返回牌的颜色
+   * @param {Card | VCard | Card[] | VCard[]} card
+   * @param {false | Player} [player]
+   * @returns {string | undefined }
+   */
+  color(card, player) {
+    if (typeof card !== "object") {
+      return;
+    }
+    if (Array.isArray(card)) {
+      if (!card.length) {
+        return "none";
+      }
+      const cards = card.slice(), color = get.color(cards.shift(), player);
+      for (const anotherCard of cards) {
+        if (get.color(anotherCard, player) != color) {
+          return "none";
+        }
+      }
+      return color;
+    } else if (card.color === "unsure" || Object.keys(lib.color).includes(card.color)) {
+      return card.color;
+    } else if (Array.isArray(card.cards) && !lib.suit.includes(card.suit)) {
+      return get.color(card.cards, player);
+    } else {
+      const suit = get.suit(card, player);
+      for (const entry of Object.entries(lib.color)) {
+        if (entry[1].includes(suit)) {
+          return entry[0];
+        }
+      }
+      return "none";
+    }
+  }
+  /**
+   * 返回牌的点数
+   * @param {Card | VCard} card
+   * @param {false | Player} [player]
+   * @returns {number | undefined | "unsure" | null}
+   */
+  number(card, player) {
+    if (typeof card !== "object") {
+      return;
+    }
+    if (Array.isArray(card)) {
+      if (card.length == 1) {
+        return get.number(card[0], player);
+      }
+      return null;
+    }
+    var number = null;
+    if ("number" in card) {
+      number = card.number;
+      if (number === "unsure") {
+        return number;
+      } else if (typeof number != "number") {
+        number = null;
+      }
+    } else {
+      if (card.cards && card.cards.length == 1) {
+        number = get.number(card.cards[0], false);
+      }
+    }
+    if (player !== false) {
+      var owner = player || get.owner(card);
+      if (owner) {
+        return game.checkMod(card, owner, number, "cardnumber", owner);
+      }
+    }
+    return number;
+  }
+  /**
+   * 返回一张杀的属性。如有多种属性则用`lib.natureSeparator`分割开来。例：火雷【杀】的返回值为`fire|thunder`
+   * @param {string | string[] | Card | VCard} card
+   * @param {false | Player} [player]
+   * @returns {string}
+   */
+  nature(card, player) {
+    if (typeof card == "string") {
+      return card.split(lib.natureSeparator).sort(lib.sort.nature).join(lib.natureSeparator);
+    }
+    if (Array.isArray(card)) {
+      return card.sort(lib.sort.nature).join(lib.natureSeparator);
+    }
+    var nature = card.nature;
+    if (get.itemtype(player) == "player" || player !== false && get.position(card) == "h") {
+      var owner = get.owner(card);
+      if (owner) {
+        return game.checkMod(card, owner, nature, "cardnature", owner);
+      }
+    }
+    return nature;
+  }
+  /**
+   * 返回包含所有属性的数组
+   * @param {string[] | string} card
+   * @param {false | Player} [player]
+   * @returns {string[]}
+   */
+  natureList(card, player) {
+    if (!card) {
+      return [];
+    }
+    if (get.itemtype(card) == "natures") {
+      return card.split(lib.natureSeparator);
+    }
+    if (get.itemtype(card) == "nature") {
+      return [card];
+    }
+    const natures = get.nature(card, player);
+    if (typeof natures != "string") {
+      return [];
+    }
+    return natures.split(lib.natureSeparator);
+  }
+  /**
+   * 返回如何响应此牌的一个数组，其中包含字符串或者函数，具体用法可见player.canRespond
+   * @param {string | Card | VCard | object } card（也支持一些标签，如trick，damage和all）
+   * @param {false | Player} [player]
+   * @returns {string[]}
+   */
+  canRespond(card, player) {
+    let name;
+    if (typeof card == "object") {
+      name = get.name(card, player);
+    } else {
+      name = card;
+    }
+    if (typeof name != "string") {
+      return [];
+    }
+    const filter = lib.respondMap[name];
+    if (Array.isArray(filter)) {
+      return filter;
+    }
+    if (typeof filter == "function") {
+      return [filter];
+    }
+    return [];
+  }
+  /**
+   * 获取一名角色的勾玉颜色（构思玩意）
+   * @param {import("@/library/index.js").Player | { hp: number, maxHp: number}} player
+   * @return {string}
+   */
+  hpColor(player) {
+    let color;
+    const { hp, maxHp } = player;
+    if (hp > Math.round(maxHp / 2) || hp === maxHp) {
+      color = "green";
+    } else if (hp > Math.floor(maxHp / 3)) {
+      color = "yellow";
+    } else {
+      color = "red";
+    }
+    return color;
+  }
+  /**
+   * 返回牌堆顶的牌
+   * @param { number } [num = 1] 默认为1
+   * @param { boolean } [putBack] 是否放回牌堆顶
+   * @returns { Card[] }
+   */
+  cards(num, putBack) {
+    if (_status.waitingForCards) {
+      ui.create.cards.apply(ui.create, _status.waitingForCards);
+      delete _status.waitingForCards;
+    }
+    var list = [];
+    if (typeof num != "number") {
+      num = 1;
+    }
+    if (num <= 0) {
+      return [];
+    }
+    while (num--) {
+      if (ui.cardPile.hasChildNodes() == false) {
+        game.washCard();
+      }
+      if (ui.cardPile.hasChildNodes() == false) {
+        game.over("平局");
+        return [];
+      }
+      var cardx = ui.cardPile.removeChild(ui.cardPile.firstChild);
+      cardx.original = "c";
+      list.push(cardx);
+    }
+    if (putBack) {
+      for (let i = list.length - 1; i >= 0; i--) {
+        ui.cardPile.insertBefore(list[i], ui.cardPile.firstChild);
+      }
+    }
+    game.updateRoundNumber();
+    return list;
+  }
+  judge(card) {
+    const cardInfo = card.viewAs ? lib.card[card.viewAs] : get.info(card);
+    return cardInfo && cardInfo.judge ? cardInfo.judge : () => 0;
+  }
+  judge2(card) {
+    return card.viewAs ? lib.card[card.viewAs].judge2 : get.info(card).judge2;
+  }
+  distance(from, to, method) {
+    if (from == to) {
+      return 0;
+    }
+    if (!game.players.includes(from) && !game.dead.includes(from)) {
+      return Infinity;
+    }
+    if (!game.players.includes(to) && !game.dead.includes(to)) {
+      return Infinity;
+    }
+    let n = 1;
+    if (game.chess) {
+      let fxy = from.getXY(), txy = to.getXY();
+      n = Math.abs(fxy[0] - txy[0]) + Math.abs(fxy[1] - txy[1]);
+      if (method == "raw" || method == "pure" || method == "absolute") {
+        return n;
+      }
+    } else if (to.isMin(true) || from.isMin(true)) {
+      if (method == "raw" || method == "pure" || method == "absolute") {
+        return n;
+      }
+    } else {
+      let player = from, length = game.players.length;
+      const totalPopulation = game.players.length + game.dead.length + 1;
+      for (let iwhile = 0; iwhile < totalPopulation; iwhile++) {
+        if (player.nextSeat != to) {
+          player = player.nextSeat;
+          if (player.isAlive() && !player.isOut() && !player.hasSkill("undist") && !player.isMin(true)) {
+            n++;
+          }
+        } else {
+          break;
+        }
+      }
+      for (let i = 0; i < game.players.length; i++) {
+        if (game.players[i].isOut() || game.players[i].hasSkill("undist") || game.players[i].isMin(true)) {
+          length--;
+        }
+      }
+      if (method == "absolute") {
+        return n;
+      }
+      if (from.isDead()) {
+        length++;
+      }
+      if (to.isDead()) {
+        length++;
+      }
+      const left = from.hasSkillTag("left_hand"), right = from.hasSkillTag("right_hand");
+      if (left === right) {
+        n = Math.min(n, length - n);
+      } else if (left == true) {
+        n = length - n;
+      }
+      if (method == "raw" || method == "pure") {
+        return n;
+      }
+    }
+    n = game.checkMod(from, to, n, "globalFrom", from);
+    n = game.checkMod(from, to, n, "globalTo", to);
+    const equips1 = from.getVCards("e", function(card) {
+      return !card.cards?.some((card2) => {
+        return ui.selected.cards?.includes(card2);
+      });
+    }), equips2 = to.getVCards("e", function(card) {
+      return !card.cards?.some((card2) => {
+        return ui.selected.cards?.includes(card2);
+      });
+    });
+    for (let i = 0; i < equips1.length; i++) {
+      let info = get.info(equips1[i]).distance;
+      if (!info) {
+        continue;
+      }
+      if (info.globalFrom) {
+        n += info.globalFrom;
+      }
+    }
+    for (let i = 0; i < equips2.length; i++) {
+      let info = get.info(equips2[i]).distance;
+      if (!info) {
+        continue;
+      }
+      if (info.globalTo) {
+        n += info.globalTo;
+      }
+      if (info.attackTo) {
+        m += info.attackTo;
+      }
+    }
+    if (method == "attack") {
+      let m2 = n;
+      m2 = game.checkMod(from, to, m2, "attackFrom", from);
+      m2 = game.checkMod(from, to, m2, "attackTo", to);
+      return m2;
+    } else if (method == "unchecked") {
+      return n;
+    }
+    return Math.max(1, n);
+  }
+  /**
+   * @overload
+   * @param { string | Symbol } item
+   * @returns { Skill }
+   */
+  /**
+   * @overload
+   * @param { Card | VCard | CardBaseUIData } item
+   * @param { Player | false } [player]
+   * @returns { CardInfo | void }
+   */
+  info(item, player) {
+    if (typeof item == "string" || typeof item == "symbol") {
+      const info = Reflect.get(lib.skill, item);
+      if (!info) {
+        const str = typeof item == "string" ? item : `[${item.toString()}]`;
+        console.warn(`孩子，你的技能${str}是不是忘写了什么？！`);
+        return {};
+      }
+      return info;
+    }
+    if (typeof item == "object") {
+      var name = item.name;
+      if (player !== false) {
+        name = get.name(item, player);
+      }
+      return lib.card[name];
+    }
+  }
+  /**
+   * @param { number | Select | (()=>Select) } [select]
+   * @returns { Select }
+   */
+  select(select) {
+    if (typeof select == "function") {
+      let result = get.select(select());
+      if (typeof result == "number") {
+        return [result, result];
+      }
+      return result;
+    } else if (typeof select == "number") {
+      return [select, select];
+    } else if (select && get.itemtype(select) == "select") {
+      return select;
+    }
+    return [1, 1];
+  }
+  card(original) {
+    if (_status.event.skill) {
+      const info = get.info(_status.event.skill);
+      let card2 = info.viewAs;
+      if (typeof card2 == "function") {
+        card2 = card2(ui.selected.cards, _status.event.player);
+      }
+      if (card2) {
+        if (!ui.selected.cards.length) {
+          return get.autoViewAs(card2, card2.cards);
+        }
+        return get.autoViewAs(card2, ui.selected.cards);
+      }
+    }
+    if (_status.event._get_card) {
+      return _status.event._get_card;
+    }
+    var card = ui.selected.cards[0];
+    if (original) {
+      return card;
+    }
+    if (card) {
+      card = get.autoViewAs(card, ui.selected.cards);
+    }
+    return card;
+  }
+  /**
+   * @returns {GameEvent}
+   */
+  event() {
+    return _status.event;
+  }
+  player() {
+    return _status.event.player;
+  }
+  /**
+   * 返回玩家的数组
+   * @param {*} [sort]
+   * @param { boolean } [dead] 包含死人
+   * @param { boolean } [out] 包含移除游戏的人
+   * @returns { Player[] }
+   */
+  players(sort, dead, out) {
+    var players = game.players.slice(0);
+    if (sort != false) {
+      if (typeof sort == "function") {
+        players.sort(sort);
+      } else {
+        players.sortBySeat(get.itemtype(sort) == "player" ? sort : _status.event.player);
+      }
+    }
+    if (dead) {
+      players = players.concat(game.dead);
+    }
+    if (!out) {
+      players = players.filter((current) => !current.isOut());
+    }
+    return players;
+  }
+  /**
+   * 返回指定角色所有的id，用于统一双将和单将的检查
+   *
+   * @author tangXins
+   * @param {Player} player
+   * @returns {string[]}
+   */
+  nameList(player) {
+    let type;
+    if (typeof player == "undefined" || (type = typeof player, type != "object") || (type = get.itemtype(player), type != "player")) {
+      throw new Error(`函数接受了一个不是Player的东西: ${type}: ${player}`);
+    }
+    return ["name", "name1", "name2"].filter((prop) => player[prop]).map((prop) => player[prop]).toUniqued();
+  }
+  position(card, ordering) {
+    if (get.itemtype(card) == "player") {
+      return parseInt(card.dataset.position);
+    }
+    if (!card) {
+      return null;
+    }
+    if (get.itemtype(card) == "vcard") {
+      if (card.cards) {
+        return get.position(card.cards[0], ordering);
+      }
+      return null;
+    }
+    if (card.timeout && card.destiny && card.destiny.classList) {
+      if (card.destiny.classList.contains("equips")) {
+        return "e";
+      }
+      if (card.destiny.classList.contains("judges")) {
+        return "j";
+      }
+      if (card.destiny.classList.contains("expansions")) {
+        return "x";
+      }
+      if (card.destiny.classList.contains("handcards")) {
+        return card.classList.contains("glows") ? "s" : "h";
+      }
+      if (card.destiny.id == "cardPile") {
+        return "c";
+      }
+      if (card.destiny.id == "discardPile") {
+        return "d";
+      }
+      if (card.destiny.id == "special") {
+        return "s";
+      }
+      if (card.destiny.id == "ordering") {
+        return ordering ? "o" : "d";
+      }
+      return null;
+    }
+    if (!card.parentNode || !card.parentNode.classList) {
+      return;
+    }
+    if (card.parentNode.classList.contains("equips")) {
+      return "e";
+    }
+    if (card.parentNode.classList.contains("judges")) {
+      return "j";
+    }
+    if (card.parentNode.classList.contains("expansions")) {
+      return "x";
+    }
+    if (card.parentNode.classList.contains("handcards")) {
+      return card.classList.contains("glows") ? "s" : "h";
+    }
+    if (card.parentNode.id == "cardPile") {
+      return "c";
+    }
+    if (card.parentNode.id == "discardPile") {
+      return "d";
+    }
+    if (card.parentNode.id == "special") {
+      return "s";
+    }
+    if (card.parentNode.id == "ordering") {
+      return ordering ? "o" : "d";
+    }
+    return null;
+  }
+  /**
+   *
+   * @param { string } str
+   * @param { Player } [player]
+   * @param { boolean } prefix 是否考虑重复技能前缀，默认为false
+   * @returns { string }
+   */
+  skillTranslation(str, player, prefix = false) {
+    let str2;
+    if (get.itemtype(player) !== "player" || prefix === false) {
+      return get.translation(str);
+    }
+    const name = lib.translate[str];
+    if (!player?.getSkills("invisible", null, false).some((skill) => {
+      if (!get.skillInfoTranslation(skill, player).length || lib.translate[skill] !== name) {
+        return false;
+      }
+      return skill != str && get.sourceSkillFor(skill) != get.sourceSkillFor(str);
+    })) {
+      return get.translation(str);
+    }
+    const info = get.info(str);
+    if (info?.duplicatePrefix !== void 0) {
+      const prefix2 = info.duplicatePrefix;
+      if (typeof prefix2 == "function") {
+        return `${prefix2(player, str)}${name}`;
+      }
+      return `${prefix2}${name}`;
+    }
+    const map = lib.duplicatePrefix;
+    for (let key in map) {
+      if (str.startsWith(key) && lib.skill[str.slice(key.length)]) {
+        return `${map[key]}${name}`;
+      }
+      let key2 = `${key}_`;
+      if (str.startsWith(key2)) {
+        return `${map[key]}${name}`;
+      }
+    }
+    if (_status.skillOwner?.[str] !== void 0) {
+      return `${get.translation(str)}（${get.translation(_status.skillOwner[str])}）`;
+    }
+    return get.translation(str);
+  }
+  skillInfoTranslation(name, player, noHTML = true) {
+    let str = (() => {
+      if (player && lib.dynamicTranslate[name]) {
+        return lib.dynamicTranslate[name](player, name);
+      }
+      const str2 = lib.translate[name + "_info"];
+      if (!str2) {
+        return "";
+      }
+      return str2;
+    })();
+    if (typeof str === "string") {
+      if (noHTML === true) {
+        str = get.plainText(str);
+      }
+      return str;
+    } else {
+      console.warn(`孩子，你${name}的翻译传的是什么？！`);
+      return "";
+    }
+  }
+  /**
+   * @returns {string}
+   */
+  translation(str, arg) {
+    if (str && typeof str == "object" && (str.name || str._tempTranslate)) {
+      if (str._tempTranslate) {
+        return str._tempTranslate;
+      }
+      var str2;
+      if (arg == "viewAs" && str.viewAs) {
+        str2 = get.translation(str.viewAs);
+      } else {
+        str2 = get.translation(str.name);
+      }
+      if (str2 == "杀") {
+        str2 = "";
+        if (typeof str.nature == "string") {
+          let natures = str.nature.split(lib.natureSeparator).sort(lib.sort.nature);
+          for (let nature2 of natures) {
+            str2 += lib.translate["nature_" + nature2] || lib.translate[nature2] || "";
+          }
+        }
+        str2 += "杀";
+      }
+      if (get.itemtype(str) == "card" || str.isCard) {
+        if (_status.cardtag && str.cardid) {
+          var tagstr = "";
+          for (var i in _status.cardtag) {
+            if (_status.cardtag[i].includes(str.cardid)) {
+              tagstr += lib.translate[i + "_tag"];
+            }
+          }
+          if (tagstr) {
+            str2 += "·" + tagstr;
+          }
+        }
+        if (str.suit && str.number || str.isCard) {
+          var cardnum = get.strNumber(get.number(str, false), true) || "";
+          if (arg == "viewAs" && str.viewAs != str.name && str.viewAs) {
+            str2 += "（" + get.translation(str) + "）";
+          } else {
+            str2 += "【" + get.translation(get.suit(str, false)) + cardnum + "】";
+          }
+        }
+      }
+      return str2;
+    }
+    if (Array.isArray(str)) {
+      var str2 = get.translation(str[0], arg);
+      for (var i = 1; i < str.length; i++) {
+        str2 += "、" + get.translation(str[i], arg);
+      }
+      return str2;
+    }
+    if (get.itemtype(str) == "natures") {
+      let natures = str.split(lib.natureSeparator).sort(lib.sort.nature);
+      var str2 = "";
+      for (var nature of natures) {
+        str2 += lib.translate["nature_" + nature] || lib.translate[nature] || "";
+      }
+      return str2;
+    }
+    if (arg == "skill") {
+      if (lib.translate[str + "_ab"]) {
+        return lib.translate[str + "_ab"];
+      }
+      if (lib.translate[str]) {
+        return lib.translate[str].slice(0, 2);
+      }
+      return str;
+    } else if (arg == "info") {
+      if (lib.translate[str + "_info"]) {
+        return lib.translate[str + "_info"];
+      }
+      var str2 = str.slice(0, str.length - 1);
+      if (lib.translate[str2 + "_info"]) {
+        return lib.translate[str2 + "_info"];
+      }
+      if (str.lastIndexOf("_") > 0) {
+        str2 = str.slice(0, str.lastIndexOf("_"));
+        if (lib.translate[str2 + "_info"]) {
+          return lib.translate[str2 + "_info"];
+        }
+      }
+      str2 = str.slice(0, str.length - 2);
+      if (lib.translate[str2 + "_info"]) {
+        return lib.translate[str2 + "_info"];
+      }
+      if (lib.skill[str] && lib.skill[str].prompt) {
+        return lib.skill[str].prompt;
+      }
+    }
+    if (lib.translate[str]) {
+      return lib.translate[str];
+    }
+    if (typeof str == "string") {
+      if (lib.translate["nature_" + str]) {
+        return lib.translate["nature_" + str];
+      }
+      return str;
+    }
+    if (typeof str == "number" || typeof str == "boolean") {
+      return str.toString();
+    }
+    if (str && str.toString) {
+      return str.toString();
+    }
+    return "";
+  }
+  menuZoom() {
+    if (game.menuZoom === void 0 || game.menuZoom === null) {
+      return game.documentZoom;
+    }
+    return game.menuZoom;
+  }
+  /**
+   * 返回数字在扑克牌中的表示形式
+   * @param { number } num
+   * @param { boolean } [forced] 未获取点数字母对应元素时，若此参数不为false，则返回字符串格式
+   * @returns { string }
+   */
+  strNumber(num, forced) {
+    if (typeof num !== "number") {
+      return;
+    }
+    let result = lib.numstrList.get(num);
+    if (result === void 0 && forced !== false) {
+      result = num.toString();
+    }
+    return result;
+  }
+  /**
+   * 返回扑克牌中的表示形式对应的数字
+   * @param { string } str
+   * @param { boolean } [forced] 未获取字母点数对应元素时，若此参数不为false，则返回数字格式
+   * @returns { number }
+   */
+  numString(str, forced) {
+    if (typeof str !== "string") {
+      return;
+    }
+    let result = lib.numstrList.entries().reduce((map, list) => {
+      map[list[1]] = list[0];
+      return map;
+    }, {})[str];
+    if (result === void 0 && forced !== false) {
+      result = parseInt(str);
+    }
+    return result;
+  }
+  /**
+   * 将阿拉伯数字转换为中文的表达形式
+   * @param { number } num
+   * @param { boolean } [ordinal]
+   * @returns { string }
+   */
+  cnNumber(num, ordinal) {
+    if (isNaN(num)) {
+      return "";
+    }
+    let numStr = "" + num;
+    if (numStr === "Infinity") {
+      return "∞";
+    }
+    if (numStr === "-Infinity") {
+      return "-∞";
+    }
+    if (!/^\d+$/.test(numStr)) {
+      return num;
+    }
+    const chars = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
+    const units = ["", "十", "百", "千"];
+    if (numStr.length <= 2) {
+      if (numStr.length === 1) {
+        return !ordinal && num === 2 ? "两" : chars[num];
+      }
+      return `${numStr[0] === "1" ? "" : chars[numStr[0]]}十${numStr[1] === "0" ? "" : chars[numStr[1]]}`;
+    }
+    numStr = numStr.replace(/(?=(\d{4})+$)/g, ",").split(",").filter(Boolean);
+    const handleZero = (str) => {
+      let result2 = str.replace(/零{2,}/g, "零");
+      if (result2.length > 1) {
+        result2 = result2.replace(/零+$/g, "");
+      }
+      return result2;
+    };
+    const _transform = (str) => {
+      if (str === "2" && !ordinal) {
+        return "两";
+      }
+      let result2 = "";
+      for (let i = 0; i < str.length; i++) {
+        const part = str[str.length - 1 - i];
+        let char = chars[+part];
+        let unit = units[i];
+        if (char === "零") {
+          unit = "";
+        } else if (char === "一" && i === 1 && str.length === 2) {
+          char = "";
+        } else if (char === "二" && i > 1 && !ordinal) {
+          char = "两";
+        }
+        result2 = char + unit + result2;
+      }
+      result2 = handleZero(result2);
+      return result2;
+    };
+    let result = "";
+    let tempYi = "";
+    for (let i = 0; i < numStr.length; i++) {
+      const part = numStr[numStr.length - 1 - i];
+      let char = _transform(part);
+      let unit = "";
+      if (i % 2) {
+        [unit, tempYi] = ["万" + tempYi, ""];
+        if (char === "零") {
+          unit = "";
+        }
+      } else {
+        unit = "亿".repeat(i / 2);
+        if (char === "零") {
+          [unit, tempYi] = ["", unit];
+        }
+      }
+      result = char + unit + result;
+    }
+    result = handleZero(result);
+    return result;
+  }
+  /**
+   * 遍历子元素
+   * @param {...HTMLElement} elements
+   * @returns {Iterable<HTMLElement>} 迭代器
+   */
+  *iterableChildNodes(...elements) {
+    for (const element of elements) {
+      for (const child of element.children) {
+        yield child;
+      }
+    }
+  }
+  /**
+   * 返回可以选择的按钮
+   * @param {((a: Button, b: Button) => number)} [sort] 排序函数
+   * @returns { Button[] }
+   */
+  selectableButtons(sort) {
+    if (!_status.event.player) {
+      return [];
+    }
+    var buttons = _status.event.dialog.buttons;
+    var selectable = [];
+    for (var i = 0; i < buttons.length; i++) {
+      if (buttons[i].classList.contains("selectable") && buttons[i].classList.contains("selected") == false) {
+        selectable.push(buttons[i]);
+      }
+    }
+    if (sort) {
+      selectable.sort(sort);
+    }
+    return selectable;
+  }
+  /**
+   * 返回可以选择的牌
+   * @param {((a: Card, b: Card) => number)} [sort] 排序函数
+   * @returns { Card[] }
+   */
+  selectableCards(sort) {
+    if (!_status.event.player) {
+      return [];
+    }
+    var cards = _status.event.player.getCards("hes");
+    var selectable = [];
+    for (var i = 0; i < cards.length; i++) {
+      if (cards[i].classList.contains("selectable") && cards[i].classList.contains("selected") == false) {
+        selectable.push(cards[i]);
+      }
+    }
+    if (sort) {
+      selectable.sort(sort);
+    }
+    return selectable;
+  }
+  /**
+   * @returns { string[] } 技能名数组
+   */
+  skills() {
+    var skills = [];
+    if (ui.skills) {
+      skills = skills.concat(ui.skills.skills);
+    }
+    if (ui.skills2) {
+      skills = skills.concat(ui.skills2.skills);
+    }
+    if (ui.skills3) {
+      skills = skills.concat(ui.skills3.skills);
+    }
+    return skills;
+  }
+  /**
+   * 返回所有可获得的技能列表（遍历所有武将并排除禁将、Boss、隐藏等特殊武将，同时支持自定义筛选和combo技能前置校验）
+   *
+   * @param { ((info: object, skill: string, character: string) => boolean) } [func] - 自定义筛选函数，返回falsy则排除该技能
+   * @param { Player } [player] - 当前玩家，用于校验combo技能的前置条件
+   * @returns { string[] } 可获得的技能名数组
+   */
+  gainableSkills(func, player) {
+    const list = [];
+    for (const i in lib.character) {
+      if (lib.filter.characterDisabled(i)) {
+        continue;
+      }
+      if (lib.filter.characterDisabled2(i)) {
+        continue;
+      }
+      const character = lib.character[i];
+      if (character.isBoss) {
+        continue;
+      }
+      if (character.isHiddenBoss) {
+        continue;
+      }
+      if (character.isMinskin) {
+        continue;
+      }
+      if (character.isUnseen) {
+        continue;
+      }
+      for (const skill of character.skills) {
+        const info = lib.skill[skill];
+        if (lib.filter.skillDisabled(skill)) {
+          continue;
+        }
+        if (func && !func(info, skill, i)) {
+          continue;
+        }
+        if (player?.hasSkill && info?.ai?.combo) {
+          let skills = info.ai.combo;
+          if (!Array.isArray(skills)) {
+            skills = [skills];
+          }
+          if (!skills.every((comboSkill) => player.hasSkill(comboSkill, null, null, false))) {
+            continue;
+          }
+        }
+        list.add(skill);
+      }
+    }
+    return list;
+  }
+  /**
+   * 返回指定武将的所有可获得技能（排除Boss、隐藏等特殊判定，同时支持自定义筛选）
+   *
+   * @param { string } name - 武将名
+   * @param { ((info: object, skill: string, character: string) => boolean) } [func] - 自定义筛选函数，返回falsy则排除该技能
+   * @returns { string[] } 该武将可获得的技能名数组；武将不存在时返回空数组
+   */
+  gainableSkillsName(name, func) {
+    const list = [];
+    if (!name || !lib.character[name]) {
+      return list;
+    }
+    const character = lib.character[name];
+    if (character.isBoss) {
+      return list;
+    }
+    if (character.isHiddenBoss) {
+      return list;
+    }
+    if (character.isMinskin) {
+      return list;
+    }
+    if (character.isUnseen) {
+      return list;
+    }
+    for (const skill of character.skills) {
+      const info = lib.skill[skill];
+      if (lib.filter.skillDisabled(skill)) {
+        continue;
+      }
+      if (func && !func(info, skill, name)) {
+        continue;
+      }
+      list.add(skill);
+    }
+    return list;
+  }
+  /**
+   * 返回所有可获得技能的武将列表（排除禁将等不可选武将，同时支持自定义筛选和排除场上已有武将）
+   *
+   * @param { ((info: object, name: string) => boolean) | true } [func] - 自定义筛选函数（返回falsy则排除该武将），或传入`true`以额外排除场上（含已死亡）玩家的武将
+   * @returns { string[] } 可获得的武将名数组
+   */
+  gainableCharacters(func) {
+    const list = [];
+    for (const i in lib.character) {
+      const info = lib.character[i];
+      if (!info) {
+        continue;
+      }
+      if (typeof func === "function" && !func(info, i)) {
+        continue;
+      }
+      if (lib.filter.characterDisabled(i)) {
+        continue;
+      }
+      if (lib.filter.characterDisabled2(i)) {
+        continue;
+      }
+      list.push(i);
+    }
+    if (func === true) {
+      const players = game.players.concat(game.dead);
+      for (const player of players) {
+        list.remove(player.name);
+        list.remove(player.name1);
+        list.remove(player.name2);
+      }
+    }
+    return list;
+  }
+  /**
+   * 返回可以选择的目标
+   * @param {((a: Player, b: Player) => number)} [sort] 排序函数
+   * @returns { Player[] }
+   */
+  selectableTargets(sort) {
+    var selectable = [];
+    var players = game.players.slice(0);
+    if (_status.event.deadTarget || _status.event.skill && get.info(_status.event.skill)?.deadTarget || get.card() && get.info(get.card())?.deadTarget) {
+      players.addArray(game.dead);
+    }
+    for (var i = 0; i < players.length; i++) {
+      if (players[i].classList.contains("selectable") && players[i].classList.contains("selected") == false) {
+        selectable.push(players[i]);
+      }
+    }
+    selectable.randomSort();
+    if (sort) {
+      selectable.sort(sort);
+    }
+    return selectable;
+  }
+  static #cardProperFunctions = /* @__PURE__ */ new Set(["name", "type", "subtype", "color", "suit", "number"]);
+  /**
+   * 将过滤函数或对象条件标准化为过滤函数。
+   *
+   * 传入对象条件时，会检查返回函数调用参数中第 `index` 个对象是否匹配该条件。
+   * 若被检查对象是牌，`name`、`type`、`subtype`、`color`、`suit`、`number` 会通过对应的 get 方法取值。
+   *
+   * @param { ((...args: any[]) => boolean) | Record<string, any> } [filter] 过滤函数或对象条件
+   * @param { number } [index=0] 要检查的参数下标
+   * @returns { (...args: any[]) => boolean } 标准化后的过滤函数
+   */
+  filter(filter, index) {
+    if (typeof filter === "function") {
+      return filter;
+    }
+    if (index == null) {
+      index = 0;
+    }
+    const result = (...args) => {
+      const item = args[index];
+      if (filter == null) {
+        return true;
+      }
+      if (filter == item) {
+        return true;
+      }
+      const isCard = get.itemtype(item) === "card";
+      for (const key in filter) {
+        if (!Object.prototype.hasOwnProperty.call(filter, key)) {
+          continue;
+        }
+        const value = filter[key];
+        if (isCard) {
+          const proper = Get.#cardProperFunctions.has(key);
+          const target = proper ? get[key](item) : item[key];
+          if (!matches(value, target)) {
+            return false;
+          }
+        } else if (item[key] != value) {
+          return false;
+        }
+      }
+      return true;
+    };
+    result._filter_args = [filter, index];
+    return result;
+    function matches(value, target) {
+      if (Array.isArray(value)) {
+        return value.includes(target);
+      }
+      return target == value;
+    }
+  }
+  /**
+   * 返回玩家本回合牌的使用次数
+   * @overload
+   * @param { true } card
+   * @param { Player } [player = _status.event.player]
+   * @returns { number }
+   *
+   * @overload
+   * @param { Card } card
+   * @param { Player } [player = _status.event.player]
+   * @returns { number }
+   *
+   * @overload
+   * @param { string } card 牌名
+   * @param { Player } [player = _status.event.player]
+   * @returns { number }
+   */
+  cardCount(card, player) {
+    var num;
+    if (player == void 0) {
+      player = _status.event.player;
+    }
+    if (card == true) {
+      num = 0;
+      var stat = player.getStat("card");
+      for (var i in stat) {
+        if (typeof stat[i] == "number") {
+          num += stat[i];
+        }
+      }
+      return num;
+    }
+    if (typeof card == "object") {
+      card = card.name;
+    }
+    num = player.getStat("card")[card];
+    if (num == void 0) {
+      return 0;
+    }
+    return num;
+  }
+  /**
+   * 返回玩家本回合某个主动技的使用次数
+   * @param { string } skill 技能ID
+   * @param { Player } [player = _status.event.player]
+   * @returns { number }
+   */
+  skillCount(skill, player) {
+    if (player == void 0) {
+      player = _status.event.player;
+    }
+    var num = player.getStat("skill")[skill];
+    if (num == void 0) {
+      return 0;
+    }
+    return num;
+  }
+  /**
+   * 返回牌的所有者
+   * @param { Card } card
+   * @param { 'judge' } [method]
+   * @returns { Player | undefined }
+   */
+  owner(card, method) {
+    return game.players.concat(game.dead).find((current) => {
+      if (current.judging[0] == card && method != "judge") {
+        return true;
+      }
+      if (card.timeout && card.destiny) {
+        const destiny = card.destiny;
+        if (destiny == current.node.handcards1 || destiny == current.node.handcards2) {
+          return !card.classList.contains("removing");
+        } else if (destiny == current.node.equips) {
+          return !card.classListContains("removing", "feichu", "emptyequip");
+        } else if (destiny == current.node.judges) {
+          return !card.classListContains("removing", "feichu");
+        } else if (destiny == current.node.expansions) {
+          return !card.classListContains("removing");
+        }
+      }
+      let parent = card.parentNode;
+      if (parent == current.node.handcards1 || parent == current.node.handcards2) {
+        return !card.classList.contains("removing");
+      } else if (parent == current.node.equips) {
+        return !card.classListContains("removing", "feichu", "emptyequip");
+      } else if (parent == current.node.judges) {
+        return !card.classListContains("removing", "feichu");
+      } else if (parent == current.node.expansions) {
+        return !card.classListContains("removing");
+      }
+      return false;
+    });
+  }
+  noSelected() {
+    return ui.selected.buttons.length + ui.selected.cards.length + ui.selected.targets.length == 0;
+  }
+  population(identity) {
+    return identity == void 0 ? game.players.length + game.dead.length : game.players.filter((current) => current.identity == identity).length;
+  }
+  totalPopulation(identity) {
+    return identity == void 0 ? game.players.length + game.dead.length : game.players.concat(game.dead).filter((current) => current.identity == identity).length;
+  }
+  /**
+   * @param { Card | VCard } item
+   * @param { string } tag
+   */
+  cardtag(item, tag) {
+    return item.cardid && (get.itemtype(item) == "card" || !item.cards || !item.cards.length || item.name == item.cards[0].name) && _status.cardtag && _status.cardtag[tag] && _status.cardtag[tag].includes(item.cardid) || item.cardtags && item.cardtags.includes(tag);
+  }
+  tag(item, tag, item2, bool) {
+    var result;
+    if (get.info(item, bool) && get.info(item, bool).ai && get.info(item, bool).ai.tag) {
+      result = get.info(item, bool).ai.tag[tag];
+    }
+    if (typeof result == "function") {
+      return result(item, item2);
+    }
+    return result;
+  }
+  sortCard(sort) {
+    var func;
+    if (sort == "type_sort") {
+      func = function(card) {
+        var type = get.type(card, null, false);
+        var subtype = get.subtype(card, false);
+        if (lib.cardType[subtype]) {
+          return lib.cardType[subtype];
+        }
+        if (lib.cardType[type]) {
+          return lib.cardType[type];
+        }
+        switch (type) {
+          case "basic":
+            return 2;
+          case "chess":
+            return 1.5;
+          case "trick":
+            return -1;
+          case "delay":
+            return -2;
+          case "equip":
+            return -3;
+          default:
+            return -4;
+        }
+      };
+    } else if (sort == "suit_sort") {
+      func = function(card) {
+        if (get.suit(card) == "heart") {
+          return 2;
+        }
+        if (get.suit(card) == "diamond") {
+          return 1;
+        }
+        if (get.suit(card) == "spade") {
+          return -1;
+        }
+        if (get.suit(card) == "club") {
+          return -2;
+        }
+      };
+    } else if (sort == "number_sort") {
+      func = function(card) {
+        return get.number(card) - 7 + 0.5;
+      };
+    }
+    return func;
+  }
+  difficulty() {
+    switch (get.config("difficulty")) {
+      case "easy":
+        return 1;
+      case "normal":
+        return 2;
+      case "hard":
+        return 3;
+      default:
+        return 1;
+    }
+  }
+  /**
+   * 从指定区域获得一张牌
+   *
+   * @param { string | true | Record<string, any> | ((card: Card) => boolean) } pattern - 筛选条件，可以是牌名、属性对象或过滤函数；若为`true`，则表示任意一张牌
+   * @param { boolean | "cardPile" | "discardPile" | "field" } [position] - 筛选区域，默认牌堆+弃牌堆：
+   *
+   * - cardPile: 仅牌堆
+   * - discardPile: 仅弃牌堆
+   * - field: 牌堆+弃牌堆+场上
+   *
+   * > 若为true且name为`string | VCard`类型，则在筛选区域内没有找到卡牌时创建一张`name`条件的牌
+   *
+   * @param { "top" | "bottom" | "random" } [start] - 遍历方式。默认top
+   *
+   * - top: 从牌堆/弃牌堆顶自顶向下遍历
+   * - bottom: 从牌堆/弃牌堆底自底向上遍历
+   * - random: 随机位置遍历
+   *
+   * @returns { Card | null }
+   */
+  cardPile(pattern, position, start = "top") {
+    let filter;
+    let create = false;
+    let filtering = true;
+    if (pattern === true) {
+      filtering = false;
+    } else if (typeof pattern === "function") {
+      filter = pattern;
+    } else if (pattern) {
+      if (typeof pattern === "string") {
+        filter = (card) => card.name === pattern;
+      } else {
+        const entries = [];
+        for (const key in pattern) {
+          const filterVal = pattern[key];
+          entries.push({
+            key,
+            filterVal,
+            isArray: Array.isArray(filterVal)
+          });
+        }
+        filter = (card) => {
+          for (const { key, filterVal, isArray } of entries) {
+            const value = card[key];
+            if (!value) {
+              continue;
+            }
+            if (!isArray && value !== filterVal || isArray && !filterVal.includes(value)) {
+              return false;
+            }
+          }
+          return true;
+        };
+      }
+      if (position === true) {
+        create = true;
+      }
+    } else {
+      console.error("调用get.cardPile()时未传入符合条件的参数name！");
+      return null;
+    }
+    const matches = (card) => !filtering || filter(card);
+    const findInPile = (pile, reverse = false) => {
+      const nodes = pile.childNodes;
+      const length = nodes.length;
+      if (!length) {
+        return null;
+      }
+      if (reverse) {
+        let index2 = length;
+        while (index2--) {
+          const card = nodes[index2];
+          if (matches(card)) {
+            return card;
+          }
+        }
+        return null;
+      }
+      let index = start === "random" ? get.rand(0, length - 1) : 0;
+      let count = 0;
+      while (count < length) {
+        const card = nodes[index];
+        if (matches(card)) {
+          return card;
+        }
+        count++;
+        index++;
+        if (index === length) {
+          index = 0;
+        }
+      }
+      return null;
+    };
+    if (start === "bottom") {
+      if (position !== "cardPile") {
+        const card = findInPile(ui.discardPile, true);
+        if (card) {
+          return card;
+        }
+      }
+      if (position !== "discardPile") {
+        const card = findInPile(ui.cardPile, true);
+        if (card) {
+          return card;
+        }
+      }
+      if (position === "field") {
+        for (const current of game.filterPlayer().reverse()) {
+          for (const card of reversedFieldCards(current)) {
+            if (matches(card)) {
+              return card;
+            }
+          }
+        }
+      }
+      if (create) {
+        return game.createCard(pattern);
+      }
+      return null;
+    }
+    if (position !== "discardPile") {
+      const card = findInPile(ui.cardPile);
+      if (card) {
+        return card;
+      }
+    }
+    if (position !== "cardPile") {
+      const card = findInPile(ui.discardPile);
+      if (card) {
+        return card;
+      }
+    }
+    if (position === "field") {
+      for (const current of game.filterPlayer()) {
+        for (const card of current.iterableGetCards("ej")) {
+          if (matches(card)) {
+            return card;
+          }
+        }
+      }
+    }
+    if (create) {
+      return game.createCard(pattern);
+    }
+    return null;
+    function* reversedFieldCards(player) {
+      const judges = player.node.judges.childNodes;
+      let index = judges.length;
+      while (index--) {
+        const card = judges[index];
+        if (card.classList.contains("removing") || card.classList.contains("feichu")) {
+          continue;
+        }
+        yield card;
+      }
+      const equips = player.node.equips.childNodes;
+      index = equips.length;
+      while (index--) {
+        const card = equips[index];
+        if (card.classList.contains("removing") || card.classList.contains("feichu") || card.classList.contains("emptyequip")) {
+          continue;
+        }
+        yield card;
+      }
+    }
+  }
+  /**
+   * 从牌堆获得一张牌
+   *
+   * @param { string | true | Record<string, any> | ((card: Card) => boolean) } pattern - 筛选条件，可以是牌名、属性对象或过滤函数；若为`true`，则表示任意一张牌
+   * @param { "top" | "bottom" | "random" } [start] - 遍历方式。默认top
+   *
+   * - top: 从牌堆/弃牌堆顶自顶向下遍历
+   * - bottom: 从牌堆/弃牌堆底自底向上遍历
+   * - random: 随机位置遍历
+   *
+   * @returns { Card | null }
+   */
+  cardPile2(pattern, start) {
+    return get.cardPile(pattern, "cardPile", start || "top");
+  }
+  /**
+   * 从弃牌堆获得一张牌
+   *
+   * @param { string | true | Record<string, any> | ((card: Card) => boolean) } pattern - 筛选条件，可以是牌名、属性对象或过滤函数；若为`true`，则表示任意一张牌
+   * @param { "top" | "bottom" | "random" } [start] - 遍历方式。默认top
+   *
+   * - top: 从牌堆/弃牌堆顶自顶向下遍历
+   * - bottom: 从牌堆/弃牌堆底自底向上遍历
+   * - random: 随机位置遍历
+   *
+   * @returns { Card | null }
+   */
+  discardPile(pattern, start) {
+    return get.cardPile(pattern, "discardPile", start || "top");
+  }
+  aiStrategy() {
+    switch (get.config("ai_strategy")) {
+      case "ai_strategy_1":
+        return 1;
+      case "ai_strategy_2":
+        return 2;
+      case "ai_strategy_3":
+        return 3;
+      case "ai_strategy_4":
+        return 4;
+      case "ai_strategy_5":
+        return 5;
+      case "ai_strategy_6":
+        return 6;
+      default:
+        return 1;
+    }
+  }
+  skillintro(name, learn, learn2) {
+    var str = "";
+    var skills = get.character(name, 3);
+    var opacity;
+    for (var i = 0; i < skills.length; i++) {
+      if (lib.translate[skills[i]] && lib.translate[skills[i] + "_info"] && lib.skill[skills[i]]) {
+        if (learn && lib.skill[skills[i]].unique && (learn2 || !lib.skill[skills[i]].gainable)) {
+          opacity = "opacity:0.5";
+        } else {
+          opacity = "";
+        }
+        var skilltrans = get.translation(skills[i]).slice(0, 2);
+        str += '<div class="skill" style="' + opacity + '">【' + skilltrans + '】</div><div style="' + opacity + '">' + get.skillInfoTranslation(skills[i], null, false) + '</div><div style="display:block;height:10px"></div>';
+      }
+    }
+    return str;
+  }
+  intro(name) {
+    var info = lib.character[name];
+    var str = "性别：" + get.translation(info[0]) + "<br/>";
+    str += "势力：" + get.translation(info[1]) + "<br/>";
+    str += "体力：" + get.translation(info[2]) + "<br/>";
+    str += "技能：";
+    if (info[3].length) {
+      str += get.translation(info[3][0]);
+      for (var i = 1; i < info[3].length; i++) {
+        str += "、" + get.translation(info[3][i]);
+      }
+    }
+    return str;
+  }
+  storageintro(type, content, player, dialog, skill) {
+    switch (type) {
+      case "mark": {
+        if (content > 0) {
+          return "共有" + content + "个标记";
+        }
+        return false;
+      }
+      case "turn": {
+        if (content > 0) {
+          return "剩余" + content + "个回合";
+        }
+        return false;
+      }
+      case "time": {
+        if (content > 0) {
+          return "剩余" + content + "次";
+        }
+        return false;
+      }
+      case "limited": {
+        if (content) {
+          return "已发动";
+        }
+        return "未发动";
+      }
+      case "qidingSkill": {
+        if (content) {
+          return "此事已成";
+        }
+        return "契约未定";
+      }
+      case "info": {
+        return lib.translate[skill + "_info"];
+      }
+      case "cardCount": {
+        if (Array.isArray(content)) {
+          return "共有" + get.cnNumber(content.length) + "张牌";
+        }
+        return false;
+      }
+      case "expansion": {
+        content = player.getCards("x", function(card) {
+          return card.hasGaintag(skill);
+        });
+        if (dialog && content.length) {
+          dialog.addAuto(content);
+        } else {
+          return "没有卡牌";
+        }
+        return false;
+      }
+      case "card":
+      case "cards": {
+        if (get.itemtype(content) == "card") {
+          content = [content];
+        }
+        if (dialog && get.itemtype(content) == "cards") {
+          dialog.addAuto(content);
+        } else {
+          if (content && content.length) {
+            return get.translation(content);
+          }
+        }
+        if (Array.isArray(content) && !content.length) {
+          return "没有卡牌";
+        }
+        return false;
+      }
+      case "player":
+      case "players": {
+        if (get.itemtype(content) == "player") {
+          content = [content];
+        }
+        if (dialog && get.itemtype(content) == "players") {
+          dialog.addAuto(content);
+          return false;
+        } else {
+          if (content && content.length) {
+            return get.translation(content);
+          }
+          return false;
+        }
+      }
+      case "character":
+      case "characters": {
+        if (typeof content == "string") {
+          content = [content];
+        }
+        if (dialog && Array.isArray(content)) {
+          dialog.addAuto([content, "character"]);
+          return false;
+        } else {
+          if (content && content.length) {
+            return get.translation(content);
+          }
+          return false;
+        }
+      }
+      default: {
+        if (typeof type == "string") {
+          type = type.replace(/#/g, content);
+          type = type.replace(/&/g, get.cnNumber(content));
+          type = type.replace(/\$/g, get.translation(content));
+          return type;
+        } else if (typeof type == "function") {
+          return type(content, player, skill);
+        }
+        return false;
+      }
+    }
+  }
+  nodeintro(node, simple, evt, uiintro) {
+    uiintro ??= ui.create.dialog("hidden", "notouchscroll");
+    uiintro.setAttribute("id", "nodeintro");
+    if (node.classList.contains("player") && !node.name) {
+      return uiintro;
+    }
+    var i, translation, intro, str;
+    if (node._nointro) {
+      return;
+    }
+    let created = false;
+    const createButtons = function(nameskin, avatarSetter) {
+      const srcBase = get.skinPath(nameskin);
+      if (!srcBase) {
+        return;
+      }
+      game.getFileList(
+        srcBase,
+        (folders, files) => {
+          if (!files.length) {
+            return;
+          }
+          if (!created) {
+            created = true;
+            uiintro.add('<div class="text center">更改皮肤</div>');
+          }
+          const avatars = ui.create.div(".buttons.smallzoom.scrollbuttons");
+          lib.setMousewheel(avatars);
+          uiintro.add(avatars);
+          const originButton = ui.create.div(".button.character.pointerdiv", avatars, function() {
+            delete lib.config.skin[nameskin];
+            if (lib.characterSubstitute[nameskin]) {
+              for (const list2 of lib.characterSubstitute[nameskin]) delete lib.config.skin[list2[0]];
+            }
+            avatarSetter("origin");
+            game.saveConfig("skin", lib.config.skin);
+          });
+          originButton.setBackground(nameskin, "character", "noskin");
+          const originSkin = ui.create.caption(`<div class="text" data-nature=shenmm style="font-size: 12px">经典形象</div>`, originButton);
+          originSkin.style.left = "1px";
+          originSkin.style.bottom = "-1px";
+          files.forEach((file) => {
+            const src = `${srcBase}${file}`, skinname = file;
+            const button = ui.create.div(".button.character.pointerdiv", avatars, function() {
+              lib.config.skin[nameskin] = [skinname, src];
+              if (lib.characterSubstitute[nameskin]) {
+                for (const list2 of lib.characterSubstitute[nameskin]) {
+                  const sub = list2[0], [fold, prefix] = skinname.split(".");
+                  lib.config.skin[sub] = [skinname, `${srcBase}${fold}/${sub}.${prefix}`];
+                }
+              }
+              avatarSetter(src);
+              game.saveConfig("skin", lib.config.skin);
+            });
+            button.setBackgroundImage(src);
+            const skinCaption = ui.create.caption(`<div class="text" data-nature=shenmm style="font-size: 12px">${get.translation(skinname.slice(0, -4))}</div>`, button);
+            skinCaption.style.left = "1px";
+            skinCaption.style.bottom = "-1px";
+          });
+        },
+        () => {
+        }
+      );
+    };
+    if (typeof node._customintro == "function") {
+      if (node._customintro(uiintro, evt) === false) {
+        return;
+      }
+      if (evt) {
+        lib.placePoppedDialog(uiintro, evt);
+      }
+    } else if (Array.isArray(node._customintro)) {
+      var caption = node._customintro[0];
+      var content = node._customintro[1];
+      if (typeof caption == "function") {
+        caption = caption(node);
+      }
+      if (typeof content == "function") {
+        content = content(node);
+      }
+      uiintro.add(caption);
+      uiintro.add('<div class="text center" style="padding-bottom:5px">' + content + "</div>");
+    } else if (node.classList.contains("player") || node.linkplayer) {
+      if (node.linkplayer) {
+        node = node.link;
+      }
+      let capt = get.translation(node.name);
+      const characterInfo = get.character(node.name), sex = node.sex || characterInfo[0];
+      if (sex && sex != "unknown" && lib.config.show_sex) {
+        capt += `&nbsp;&nbsp;${sex == "none" ? "无" : get.translation(sex)}`;
+      }
+      const group = node.group;
+      if (group && group != "unknown" && lib.config.show_group) {
+        capt += `&nbsp;&nbsp;${get.translation(group)}`;
+      }
+      uiintro.add(capt);
+      if (lib.characterTitle[node.name]) {
+        uiintro.addText(get.colorspan(lib.characterTitle[node.name]));
+      }
+      if (lib.characterAppend[node.name]) {
+        uiintro.addText(get.colorspan(lib.characterAppend[node.name]));
+      }
+      if (lib.config.show_sortPack) {
+        for (let packname in lib.characterPack) {
+          if (node.name in lib.characterPack[packname]) {
+            let pack = lib.translate[packname + "_character_config"], sort;
+            if (lib.characterSort[packname]) {
+              let sorted = lib.characterSort[packname];
+              for (let sortname in sorted) {
+                if (sorted[sortname].includes(node.name)) {
+                  sort = `<span style = "font-size:small">${lib.translate[sortname]}</span>`;
+                  break;
+                }
+              }
+            }
+            const sortPack = document.createElement("div");
+            sortPack.innerHTML = `${pack}${sort ? `<br>[${sort}]` : ""}`;
+            sortPack.appendChild(document.createElement("hr"));
+            sortPack.insertBefore(document.createElement("hr"), sortPack.firstChild);
+            uiintro.add(sortPack);
+            break;
+          }
+        }
+      }
+      if (get.characterInitFilter(node.name)) {
+        const initFilters = get.characterInitFilter(node.name).filter((tag) => {
+          if (!lib.characterInitFilter[node.name]) {
+            return true;
+          }
+          return lib.characterInitFilter[node.name](tag) !== false;
+        });
+        if (initFilters.length) {
+          const str2 = initFilters.reduce((strx, stry) => strx + lib.InitFilter[stry] + "<br>", "").slice(0, -4);
+          uiintro.addText(str2);
+        }
+      }
+      var skills = node.getSkills(null, false, false).slice(0);
+      var skills2 = game.filterSkills(skills, node);
+      if (node == game.me && node.hiddenSkills.length) {
+        skills.addArray(node.hiddenSkills);
+      }
+      for (var i in node.disabledSkills) {
+        if (node.disabledSkills[i].length == 1 && node.disabledSkills[i][0] == i + "_awake" && !node.hiddenSkills.includes(i)) {
+          skills.add(i);
+        }
+      }
+      for (i = 0; i < skills.length; i++) {
+        if (lib.skill[skills[i]] && (lib.skill[skills[i]].nopop || lib.skill[skills[i]].equipSkill)) {
+          continue;
+        }
+        if (lib.translate[skills[i] + "_info"]) {
+          if (lib.translate[skills[i] + "_ab"]) {
+            translation = lib.translate[skills[i] + "_ab"];
+          } else {
+            translation = get.translation(skills[i]);
+            if (!lib.skill[skills[i]].nobracket) {
+              translation = `【${translation.slice(0, 2)}】`;
+            }
+          }
+          if (node.forbiddenSkills[skills[i]]) {
+            var forbidstr = '<div style="opacity:0.5"><div class="skill">' + translation + "</div><div>";
+            if (node.forbiddenSkills[skills[i]].length) {
+              forbidstr += "（与" + get.translation(node.forbiddenSkills[skills[i]]) + "冲突）<br>";
+            } else {
+              forbidstr += "（双将禁用）<br>";
+            }
+            forbidstr += get.skillInfoTranslation(skills[i], node, false) + "</div></div>";
+            uiintro.add(forbidstr);
+          } else if (!skills2.includes(skills[i])) {
+            if (lib.skill[skills[i]].preHidden && get.mode() == "guozhan") {
+              uiintro.add('<div><div class="skill" style="opacity:0.5">' + translation + '</div><div><span style="opacity:0.5">' + get.skillInfoTranslation(skills[i], node, false) + '</span><br><div class="underlinenode on gray" style="position:relative;padding-left:0;padding-top:7px">预亮技能</div></div></div>');
+              var underlinenode = uiintro.content.lastChild.querySelector(".underlinenode");
+              if (_status.prehidden_skills.includes(skills[i])) {
+                underlinenode.classList.remove("on");
+              }
+              underlinenode.link = skills[i];
+              underlinenode.listen(ui.click.hiddenskill);
+            } else {
+              uiintro.add('<div style="opacity:0.5"><div class="skill">' + translation + "</div><div>" + get.skillInfoTranslation(skills[i], node, false) + "</div></div>");
+            }
+          } else if (lib.skill[skills[i]].temp || !node.skills.includes(skills[i]) || lib.skill[skills[i]].thundertext) {
+            if (lib.skill[skills[i]].frequent || lib.skill[skills[i]].subfrequent) {
+              uiintro.add('<div><div class="skill thundertext thunderauto">' + translation + '</div><div class="thundertext thunderauto">' + get.skillInfoTranslation(skills[i], node, false) + '<br><div class="underlinenode on gray" style="position:relative;padding-left:0;padding-top:7px">自动发动</div></div></div>');
+              var underlinenode = uiintro.content.lastChild.querySelector(".underlinenode");
+              if (lib.skill[skills[i]].frequent) {
+                if (lib.config.autoskilllist.includes(skills[i])) {
+                  underlinenode.classList.remove("on");
+                }
+              }
+              if (lib.skill[skills[i]].subfrequent) {
+                for (var j = 0; j < lib.skill[skills[i]].subfrequent.length; j++) {
+                  if (lib.config.autoskilllist.includes(skills[i] + "_" + lib.skill[skills[i]].subfrequent[j])) {
+                    underlinenode.classList.remove("on");
+                  }
+                }
+              }
+              if (lib.config.autoskilllist.includes(skills[i])) {
+                underlinenode.classList.remove("on");
+              }
+              underlinenode.link = skills[i];
+              underlinenode.listen(ui.click.autoskill2);
+            } else {
+              uiintro.add('<div><div class="skill thundertext thunderauto">' + translation + '</div><div class="thundertext thunderauto">' + get.skillInfoTranslation(skills[i], node, false) + "</div></div>");
+            }
+          } else if (lib.skill[skills[i]].frequent || lib.skill[skills[i]].subfrequent) {
+            uiintro.add('<div><div class="skill">' + translation + "</div><div>" + get.skillInfoTranslation(skills[i], node, false) + '<br><div class="underlinenode on gray" style="position:relative;padding-left:0;padding-top:7px">自动发动</div></div></div>');
+            var underlinenode = uiintro.content.lastChild.querySelector(".underlinenode");
+            if (lib.skill[skills[i]].frequent) {
+              if (lib.config.autoskilllist.includes(skills[i])) {
+                underlinenode.classList.remove("on");
+              }
+            }
+            if (lib.skill[skills[i]].subfrequent) {
+              for (var j = 0; j < lib.skill[skills[i]].subfrequent.length; j++) {
+                if (lib.config.autoskilllist.includes(skills[i] + "_" + lib.skill[skills[i]].subfrequent[j])) {
+                  underlinenode.classList.remove("on");
+                }
+              }
+            }
+            if (lib.config.autoskilllist.includes(skills[i])) {
+              underlinenode.classList.remove("on");
+            }
+            underlinenode.link = skills[i];
+            underlinenode.listen(ui.click.autoskill2);
+          } else if (lib.skill[skills[i]].clickable && node.isIn() && node.isUnderControl(true)) {
+            var intronode = uiintro.add('<div><div class="skill">' + translation + "</div><div>" + get.skillInfoTranslation(skills[i], node, false) + '<br><div class="menubutton skillbutton" style="position:relative;margin-top:5px">点击发动</div></div></div>').querySelector(".skillbutton");
+            if (!_status.gameStarted || lib.skill[skills[i]].clickableFilter && !lib.skill[skills[i]].clickableFilter(node)) {
+              intronode.classList.add("disabled");
+              intronode.style.opacity = 0.5;
+            } else {
+              intronode.link = node;
+              intronode.func = lib.skill[skills[i]].clickable;
+              intronode.classList.add("pointerdiv");
+              intronode.listen(() => uiintro.close());
+              intronode.listen(ui.click.skillbutton);
+            }
+          } else {
+            uiintro.add('<div><div class="skill">' + translation + "</div><div>" + get.skillInfoTranslation(skills[i], node, false) + "</div></div>");
+          }
+          if (lib.translate[skills[i] + "_append"]) {
+            uiintro._place_text = uiintro.add('<div class="text">' + lib.translate[skills[i] + "_append"] + "</div>");
+          }
+        }
+      }
+      if (lib.config.right_range && _status.gameStarted) {
+        uiintro.add(ui.create.div(".placeholder"));
+        var table, tr, td;
+        table = document.createElement("table");
+        tr = document.createElement("tr");
+        table.appendChild(tr);
+        td = document.createElement("td");
+        td.innerHTML = "距离";
+        tr.appendChild(td);
+        td = document.createElement("td");
+        td.innerHTML = "手牌";
+        tr.appendChild(td);
+        td = document.createElement("td");
+        td.innerHTML = "行动";
+        tr.appendChild(td);
+        td = document.createElement("td");
+        td.innerHTML = "伤害";
+        tr.appendChild(td);
+        tr = document.createElement("tr");
+        table.appendChild(tr);
+        td = document.createElement("td");
+        if (node == game.me || !game.me || !game.me.isIn()) {
+          td.innerHTML = "-";
+        } else {
+          var dist1 = get.numStr(Math.max(1, game.me.distanceTo(node)));
+          var dist2 = get.numStr(Math.max(1, node.distanceTo(game.me)));
+          if (dist1 == dist2) {
+            td.innerHTML = dist1;
+          } else {
+            td.innerHTML = dist1 + "/" + dist2;
+          }
+        }
+        tr.appendChild(td);
+        td = document.createElement("td");
+        let handcardLimit = node.getHandcardLimit();
+        td.innerHTML = `${node.countCards("h")}/${handcardLimit >= 114514 ? "∞" : handcardLimit}`;
+        tr.appendChild(td);
+        td = document.createElement("td");
+        td.innerHTML = node.phaseNumber;
+        tr.appendChild(td);
+        td = document.createElement("td");
+        (function() {
+          let num = 0;
+          for (var j2 = 0; j2 < node.stat.length; j2++) {
+            if (typeof node.stat[j2].damage == "number") {
+              num += node.stat[j2].damage;
+            }
+          }
+          td.innerHTML = num;
+        })();
+        tr.appendChild(td);
+        table.style.width = "calc(100% - 20px)";
+        table.style.marginLeft = "10px";
+        uiintro.content.appendChild(table);
+        if (!lib.config.show_favourite) {
+          table.style.paddingBottom = "5px";
+        }
+      }
+      if (!simple || get.is.phoneLayout()) {
+        var es = node.getCards("e");
+        for (var i = 0; i < es.length; i++) {
+          const special = [es[i]].concat(es[i].cards || []).find((j2) => j2.name == es[i].name && lib.card[j2.name]?.cardPrompt);
+          var str = special ? lib.card[special.name].cardPrompt(special, node) : lib.translate[es[i].name + "_info"];
+          uiintro.add('<div><div class="skill">' + es[i].outerHTML + "</div><div>" + str + "</div></div>");
+          uiintro.content.lastChild.querySelector(".skill>.card").style.transform = "";
+          if (lib.translate[es[i].name + "_append"]) {
+            uiintro.add('<div class="text">' + lib.translate[es[i].name + "_append"] + "</div>");
+          }
+        }
+        var js = node.getCards("j");
+        for (var i = 0; i < js.length; i++) {
+          const Vcard2 = js[i][js[i].cardSymbol];
+          if (js[i].viewAs && Vcard2.cards.length == 1 && js[i].viewAs != Vcard2.cards[0].name) {
+            let html = Vcard2.cards[0].outerHTML;
+            let cardInfo2 = lib.card[js[i].viewAs], showCardIntro2 = true;
+            if (cardInfo2.blankCard) {
+              var cardOwner = get.owner(js[i]);
+              if (cardOwner && !cardOwner.isUnderControl(true)) {
+                showCardIntro2 = false;
+              }
+            }
+            if (!showCardIntro2) {
+              html = ui.create.button(js[i], "blank").outerHTML;
+            }
+            uiintro.add(`<div><div class="skill">${html}</div><div>${lib.translate[js[i].viewAs]}：${lib.card[js[i].viewAs]?.cardPrompt?.(js[i], node) || lib.translate[`${js[i].viewAs}_info`]}</div></div>`);
+          } else {
+            uiintro.add(`<div><div class="skill">${js[i].outerHTML}</div><div>${lib.translate[js[i].name]}：${lib.card[js[i].name]?.cardPrompt?.(js[i], node) || lib.translate[`${js[i].name}_info`]}</div></div>`);
+          }
+          uiintro.content.lastChild.querySelector(".skill>.card").style.transform = "";
+        }
+        if (get.is.phoneLayout()) {
+          var markCoutainer = ui.create.div(".mark-container.marks");
+          for (var i in node.marks) {
+            var nodemark = node.marks[i].cloneNode(true);
+            nodemark.classList.add("pointerdiv");
+            nodemark.link = node.marks[i];
+            nodemark.style.transform = "";
+            markCoutainer.appendChild(nodemark);
+            nodemark.listen(function() {
+              uiintro.noresume = true;
+              var rect = this.link.getBoundingClientRect();
+              ui.click.intro.call(this.link, {
+                clientX: rect.left + rect.width,
+                clientY: rect.top + rect.height / 2
+              });
+              if (lib.config.touchscreen) {
+                uiintro._close();
+              }
+            });
+          }
+          if (markCoutainer.childElementCount) {
+            uiintro.addText("标记");
+            uiintro.add(markCoutainer);
+          }
+        }
+      }
+      if (!game.observe && _status.gameStarted && game.me && node != game.me) {
+        ui.throwEmotion = [];
+        uiintro.addText("发送交互表情");
+        var click = function() {
+          if (_status.dragged) {
+            return;
+          }
+          if (_status.justdragged) {
+            return;
+          }
+          if (_status.throwEmotionWait) {
+            return;
+          }
+          var emotion = this.link;
+          if (game.online) {
+            game.send("throwEmotion", node, emotion);
+          } else {
+            game.me.throwEmotion(node, emotion);
+          }
+          uiintro._close();
+          _status.throwEmotionWait = true;
+          setTimeout(
+            function() {
+              _status.throwEmotionWait = false;
+              if (ui.throwEmotion) {
+                for (var i2 of ui.throwEmotion) {
+                  i2.classList.remove("exclude");
+                }
+              }
+            },
+            emotion == "flower" || emotion == "egg" ? 500 : 5e3
+          );
+        };
+        var td;
+        var table = document.createElement("div");
+        table.classList.add("add-setting");
+        table.style.margin = "0";
+        table.style.width = "100%";
+        table.style.position = "relative";
+        var listi = ["flower", "egg"];
+        for (var i = 0; i < listi.length; i++) {
+          td = ui.create.div(".menubutton.reduce_radius.pointerdiv.tdnode");
+          ui.throwEmotion.add(td);
+          if (_status.throwEmotionWait) {
+            td.classList.add("exclude");
+          }
+          td.link = listi[i];
+          table.appendChild(td);
+          td.innerHTML = "<span>" + get.translation(listi[i]) + "</span>";
+          td.addEventListener(lib.config.touchscreen ? "touchend" : "click", click);
+        }
+        uiintro.content.appendChild(table);
+        table = document.createElement("div");
+        table.classList.add("add-setting");
+        table.style.margin = "0";
+        table.style.width = "100%";
+        table.style.position = "relative";
+        var listi = ["wine", "shoe"];
+        if (game.me.storage.zhuSkill_shanli) {
+          listi = ["yuxisx", "jiasuo"];
+        }
+        for (var i = 0; i < listi.length; i++) {
+          td = ui.create.div(".menubutton.reduce_radius.pointerdiv.tdnode");
+          ui.throwEmotion.add(td);
+          if (_status.throwEmotionWait) {
+            td.classList.add("exclude");
+          }
+          td.link = listi[i];
+          table.appendChild(td);
+          td.innerHTML = "<span>" + get.translation(listi[i]) + "</span>";
+          td.addEventListener(lib.config.touchscreen ? "touchend" : "click", click);
+        }
+        uiintro.content.appendChild(table);
+      }
+      var modepack = lib.characterPack["mode_" + get.mode()];
+      if (lib.config.show_favourite && lib.character[node.name] && game.players.includes(node) && (!modepack || !modepack[node.name]) && (!simple || get.is.phoneLayout())) {
+        var addFavourite = ui.create.div(".text.center.pointerdiv");
+        addFavourite.link = node.name;
+        addFavourite.style.marginRight = "15px";
+        if (lib.config.favouriteCharacter.includes(node.name)) {
+          addFavourite.innerHTML = "移除收藏";
+        } else {
+          addFavourite.innerHTML = "添加收藏";
+        }
+        addFavourite.listen(ui.click.favouriteCharacter);
+        uiintro.add(addFavourite);
+      }
+      if (!simple || get.is.phoneLayout()) {
+        if (!node.name.startsWith("unknown")) {
+          let viewInfo = ui.create.div(".text.center.pointerdiv");
+          viewInfo.link = node;
+          viewInfo.innerHTML = "查看资料";
+          viewInfo.listen(function() {
+            let player2 = this.link;
+            let audioName = player2.skin.name || player2.name1 || player2.name;
+            ui.click.charactercard(player2.name1 || player2.name, null, null, true, player2.node.avatar, audioName);
+          });
+          uiintro.add(viewInfo);
+        }
+      }
+      if ((lib.config.change_skin || lib.skin) && (!simple || get.is.phoneLayout())) {
+        [node.name1, node.name2].forEach((nameskin, index) => {
+          if (nameskin) {
+            createButtons(nameskin, (src) => {
+              const avatar = node.node[index ? "avatar2" : "avatar"];
+              if (src === "origin") avatar.setBackground(nameskin, "character");
+              else avatar.style.backgroundImage = `url('${src}')`;
+            });
+          }
+        });
+      }
+      uiintro.add(ui.create.div(".placeholder.slim"));
+    } else if (node.classList.contains("mark") && node.info && node.parentNode && node.parentNode.parentNode && node.parentNode.parentNode.classList.contains("player")) {
+      var info = node.info;
+      var player = node.parentNode.parentNode;
+      if (info.name) {
+        if (typeof info.name == "function") {
+          var named = info.name(player.storage[node.skill], player);
+          if (named) {
+            uiintro.add(named);
+          }
+        } else {
+          uiintro.add(info.name);
+        }
+      } else if (info.name !== false) {
+        uiintro.add(get.translation(node.skill));
+      }
+      if (typeof info.id == "string" && info.id.startsWith("subplayer") && player.isUnderControl(true) && player.storage[info.id] && !_status.video) {
+        var storage = player.storage[info.id];
+        uiintro.addText("当前体力：" + storage.hp + "/" + storage.maxHp);
+        if (storage.hs.length) {
+          uiintro.addText("手牌区");
+          uiintro.addSmall(storage.hs);
+        }
+        if (storage.es.length) {
+          uiintro.addText("装备区");
+          uiintro.addSmall(storage.es);
+        }
+      }
+      if (typeof info.mark == "function") {
+        var stint = info.mark(uiintro, player.storage[node.skill], player, evt, node.skill);
+        if (stint instanceof Promise) {
+          uiintro.hide();
+          stint.then(() => {
+            uiintro.show();
+            if (evt) {
+              lib.placePoppedDialog(uiintro, evt);
+            }
+          });
+        } else if (stint) {
+          var placetext = uiintro.add('<div class="text" style="display:inline">' + stint + "</div>");
+          if (!stint.startsWith('<div class="skill"')) {
+            uiintro._place_text = placetext;
+          }
+        }
+      } else {
+        var stint = get.storageintro(info.content, player.storage[node.skill], player, uiintro, node.skill);
+        if (stint) {
+          if (stint[0] == "@") {
+            uiintro.add('<div class="caption">' + stint.slice(1) + "</div>");
+          } else {
+            var placetext = uiintro.add('<div class="text" style="display:inline">' + stint + "</div>");
+            if (!stint.startsWith('<div class="skill"')) {
+              uiintro._place_text = placetext;
+            }
+          }
+        }
+      }
+      uiintro.add(ui.create.div(".placeholder.slim"));
+    } else if (node.classList.contains("card")) {
+      if (ui.arena.classList.contains("observe") && node.parentNode.classList.contains("handcards")) {
+        return;
+      }
+      var name = node.name, Vcard = node[node.cardSymbol] || false, trueCard = node;
+      if (node.parentNode.cardMod) {
+        var moded = false;
+        for (var i in node.parentNode.cardMod) {
+          var item = node.parentNode.cardMod[i](node);
+          if (Array.isArray(item)) {
+            moded = true;
+            uiintro.add(item[0]);
+            uiintro._place_text = uiintro.add('<div class="text" style="display:inline">' + item[1] + "</div>");
+          }
+        }
+        if (moded) {
+          return uiintro;
+        }
+      }
+      if (node.link?.name && lib.card[node.link.name]) {
+        name = node.link.name;
+        Vcard = node.link[node.link.cardSymbol] || false;
+        trueCard = node.link;
+      }
+      var cardPosition = get.position(trueCard);
+      if ((cardPosition === "e" || cardPosition === "j") && trueCard.viewAs && trueCard.viewAs != name || Vcard && (Vcard.cards.length != 1 || Vcard.cards[0].name != name)) {
+        uiintro.add(get.translation(trueCard.viewAs));
+        var cardInfo = lib.card[trueCard.viewAs], showCardIntro = true;
+        var cardOwner = get.owner(trueCard);
+        if (cardInfo.blankCard) {
+          if (cardOwner && !cardOwner.isUnderControl(true)) {
+            showCardIntro = false;
+          }
+        }
+        if (cardOwner && showCardIntro) {
+          uiintro.isNotCard = true;
+        }
+        name = trueCard.viewAs;
+      } else {
+        if (node.extraEquip) {
+          name = node.extraEquip[1];
+          uiintro.add(`${get.translation(node.extraEquip[0])} ${get.translation(node.extraEquip[1])}`);
+        } else {
+          uiintro.add(get.translation(node));
+        }
+      }
+      if (node._banning) {
+        var clickBanned = function() {
+          var banned2 = lib.config[this.bannedname] || [];
+          if (banned2.includes(name)) {
+            banned2.remove(name);
+          } else {
+            banned2.push(name);
+          }
+          game.saveConfig(this.bannedname, banned2);
+          this.classList.toggle("on");
+          if (node.updateBanned) {
+            node.updateBanned();
+          }
+        };
+        var modeorder = lib.config.modeorder || [];
+        for (var i in lib.mode) {
+          modeorder.add(i);
+        }
+        var list = [];
+        uiintro.contentContainer.listen(function(e) {
+          ui.click.touchpop();
+          e.stopPropagation();
+        });
+        for (var i = 0; i < modeorder.length; i++) {
+          if (node._banning == "online") {
+            if (!lib.mode[modeorder[i]].connect) {
+              continue;
+            }
+          } else if (modeorder[i] == "connect" || modeorder[i] == "brawl") {
+            continue;
+          }
+          if (lib.config.all.mode.includes(modeorder[i])) {
+            list.push(modeorder[i]);
+          }
+        }
+        if (lib.card[name] && lib.card[name].type == "trick") {
+          list.push("zhinang_tricks");
+        }
+        var page = ui.create.div(".menu-buttons.configpopped", uiintro.content);
+        var banall = false;
+        for (var i = 0; i < list.length; i++) {
+          var cfg = ui.create.div(".config", list[i] == "zhinang_tricks" ? "设为智囊" : lib.translate[list[i]] + "模式", page);
+          cfg.classList.add("toggle");
+          if (list[i] == "zhinang_tricks") {
+            cfg.bannedname = (node._banning == "offline" ? "" : "connect_") + "zhinang_tricks";
+          } else if (node._banning == "offline") {
+            cfg.bannedname = list[i] + "_bannedcards";
+          } else {
+            cfg.bannedname = "connect_" + list[i] + "_bannedcards";
+          }
+          cfg.listen(clickBanned);
+          ui.create.div(ui.create.div(cfg));
+          var banned = lib.config[cfg.bannedname] || [];
+          if (banned.includes(name) == (list[i] == "zhinang_tricks")) {
+            cfg.classList.add("on");
+            banall = true;
+          }
+        }
+        ui.create.div(".menubutton.pointerdiv", banall ? "全部禁用" : "全部启用", uiintro.content, function() {
+          if (this.innerHTML == "全部禁用") {
+            for (var i2 = 0; i2 < page.childElementCount; i2++) {
+              if (page.childNodes[i2].bannedname.indexOf("zhinang_tricks") == -1 && page.childNodes[i2].bannedname && page.childNodes[i2].classList.contains("on")) {
+                clickBanned.call(page.childNodes[i2]);
+              }
+            }
+            this.innerHTML = "全部启用";
+          } else {
+            for (var i2 = 0; i2 < page.childElementCount; i2++) {
+              if (page.childNodes[i2].bannedname.indexOf("zhinang_tricks") == -1 && page.childNodes[i2].bannedname && !page.childNodes[i2].classList.contains("on")) {
+                clickBanned.call(page.childNodes[i2]);
+              }
+            }
+            this.innerHTML = "全部禁用";
+          }
+        }).style.marginTop = "-10px";
+        ui.create.div(".placeholder.slim", uiintro.content);
+      } else {
+        if (lib.translate[name + "_info"]) {
+          if (!uiintro.nosub) {
+            if (lib.card[name] && lib.card[name].derivation) {
+              if (typeof lib.card[name].derivation == "string") {
+                uiintro.add('<div class="text center">来源：' + get.translation(lib.card[name].derivation) + "</div>");
+              } else if (lib.card[name].derivationpack) {
+                uiintro.add('<div class="text center">来源：' + get.translation(lib.card[name].derivationpack + "_card_config") + "包</div>");
+              }
+            }
+            let typeinfo = "";
+            if (lib.card[name] && lib.card[name].unique) {
+              typeinfo += "特殊" + get.translation(lib.card[name].type) + "牌";
+            } else if (lib.card[name] && lib.card[name].type && lib.translate[lib.card[name].type]) {
+              typeinfo += get.translation(lib.card[name].type) + "牌";
+            }
+            let vcard = get.owner(node)?.getVCards(get.position(node))?.find((card) => card.cards?.includes(node));
+            if (get.subtypes(vcard || node, get.owner(node))?.length) {
+              typeinfo += "-" + get.subtypes(vcard || node, get.owner(node)).map((type) => get.translation(type)).join("/");
+            }
+            if (typeinfo) {
+              uiintro.add('<div class="text center">' + typeinfo + "</div>");
+            }
+            if (lib.card[name].unique && lib.card[name].type == "equip") {
+              if (lib.cardPile.guozhan && lib.cardPack.guozhan.includes(name)) {
+                uiintro.add('<div class="text center">专属装备</div>').style.marginTop = "-5px";
+              } else {
+                uiintro.add('<div class="text center">特殊装备</div>').style.marginTop = "-5px";
+              }
+            }
+            if (lib.card[name] && lib.card[name].addinfomenu) {
+              uiintro.add('<div class="text center">' + lib.card[name].addinfomenu + "</div>");
+            }
+            if (get.subtype(name, false) == "equip1") {
+              var added = false;
+              if (lib.card[name] && lib.card[name].distance) {
+                var dist = lib.card[name].distance;
+                if (dist.attackFrom) {
+                  added = true;
+                  const rangeCard = Vcard || trueCard[trueCard.cardSymbol] || (!trueCard.classList.contains("emptyequip") && lib.card[trueCard.name] ? trueCard : false);
+                  const owner = get.owner(node);
+                  const range = owner && rangeCard ? owner.getEquipRange([rangeCard]) : -dist.attackFrom + 1;
+                  uiintro.add('<div class="text center">攻击范围：' + range + "</div>");
+                }
+              }
+              if (!added) {
+                uiintro.add('<div class="text center">攻击范围：1</div>');
+              }
+            }
+          }
+          if (lib.card[name].cardPrompt) {
+            var str = lib.card[name].cardPrompt(node.link || node, get.owner(node)), placetext = uiintro.add('<div class="text" style="display:inline">' + str + "</div>");
+            if (!str.startsWith('<div class="skill"')) {
+              uiintro._place_text = placetext;
+            }
+          } else if (lib.translate[name + "_info"]) {
+            var placetext = uiintro.add('<div class="text" style="display:inline">' + lib.translate[name + "_info"] + "</div>");
+            if (!lib.translate[name + "_info"].startsWith('<div class="skill"')) {
+              uiintro._place_text = placetext;
+            }
+          }
+          if (get.is.yingbianConditional(node.link || node)) {
+            const yingbianEffects = get.yingbianEffects(node.link || node);
+            if (!yingbianEffects.length) {
+              const defaultYingbianEffect = get.defaultYingbianEffect(node.link || node);
+              if (lib.yingbian.prompt.has(defaultYingbianEffect)) {
+                yingbianEffects.push(defaultYingbianEffect);
+              }
+            }
+            if (yingbianEffects.length && showCardIntro) {
+              uiintro.add(`<div class="text" style="font-family: yuanli">应变：${yingbianEffects.map((value) => lib.yingbian.prompt.get(value)).join("；")}</div>`);
+            }
+          }
+          if (lib.translate[name + "_append"]) {
+            uiintro.add('<div class="text" style="display:inline">' + lib.translate[name + "_append"] + "</div>");
+          }
+          if (uiintro.isNotCard) {
+            if (Vcard?.cards?.length) {
+              uiintro.add('<div class="text center">—— 对应实体牌 ——</div>');
+              uiintro.addSmall(Vcard.cards);
+            } else {
+              uiintro.add('<div class="text center">（这是一张虚拟牌）</div>');
+            }
+          }
+          if (node.gaintag?.length) {
+            let gaintag = node.gaintag.map((tag) => {
+              let translate = get.translation(tag);
+              if (translate === tag && tag.startsWith("eternal_")) {
+                translate = get.translation(tag.slice(8));
+              }
+              if (translate === "invisible") {
+                return "";
+              }
+              return translate;
+            }).filter((tag) => tag.length);
+            if (gaintag?.length) {
+              uiintro.add(" ");
+              uiintro.add(`<div class="text" style="display:inline">此牌标签：${gaintag}</div>`);
+            }
+          }
+        }
+        uiintro.add(ui.create.div(".placeholder.slim"));
+      }
+    } else if (node.classList.contains("character")) {
+      const character = node.link, characterInfo = get.character(node.link);
+      let capt = get.translation(character);
+      if (characterInfo) {
+        const infoSex = characterInfo[0];
+        if (infoSex && lib.config.show_sex) {
+          capt += `&nbsp;&nbsp;${infoSex == "none" ? "无" : lib.translate[infoSex]}`;
+        }
+        const infoGroup = characterInfo[1];
+        if (infoGroup && lib.config.show_group) {
+          const group = get.is.double(character, true);
+          if (group) {
+            capt += `&nbsp;&nbsp;${group.map((value) => get.translation(value)).join("/")}`;
+          } else {
+            capt += `&nbsp;&nbsp;${lib.translate[infoGroup]}`;
+          }
+        }
+      }
+      uiintro.add(capt);
+      if (lib.characterTitle[node.link]) {
+        uiintro.addText(get.colorspan(lib.characterTitle[node.link]));
+      }
+      if (lib.characterAppend[node.link]) {
+        uiintro.addText(get.colorspan(lib.characterAppend[node.link]));
+      }
+      if (lib.config.show_sortPack) {
+        for (let packname in lib.characterPack) {
+          if (node.link in lib.characterPack[packname]) {
+            let pack = lib.translate[packname + "_character_config"], sort;
+            if (lib.characterSort[packname]) {
+              let sorted = lib.characterSort[packname];
+              for (let sortname in sorted) {
+                if (sorted[sortname].includes(node.link)) {
+                  sort = `<span style = "font-size:small">[${lib.translate[sortname]}]</span>`;
+                  break;
+                }
+              }
+            }
+            const sortPack = document.createElement("div");
+            sortPack.innerHTML = `${pack}${sort ? `<br>${sort}` : ""}`;
+            sortPack.appendChild(document.createElement("hr"));
+            sortPack.insertBefore(document.createElement("hr"), sortPack.firstChild);
+            uiintro.add(sortPack);
+            break;
+          }
+        }
+      }
+      if (get.characterInitFilter(node.link)) {
+        const initFilters = get.characterInitFilter(node.link).filter((tag) => {
+          if (!lib.characterInitFilter[node.link]) {
+            return true;
+          }
+          return lib.characterInitFilter[node.link](tag) !== false;
+        });
+        if (initFilters.length) {
+          const str2 = initFilters.reduce((strx, stry) => strx + lib.InitFilter[stry] + "<br>", "").slice(0, -4);
+          uiintro.addText(str2);
+        }
+      }
+      if (node._banning) {
+        var clickBanned = function() {
+          var banned2 = lib.config[this.bannedname] || [];
+          if (banned2.includes(character)) {
+            banned2.remove(character);
+          } else {
+            banned2.push(character);
+          }
+          game.saveConfig(this.bannedname, banned2);
+          this.classList.toggle("on");
+          if (node.updateBanned) {
+            node.updateBanned();
+          }
+        };
+        var modeorder = lib.config.modeorder || [];
+        for (var i in lib.mode) {
+          modeorder.add(i);
+        }
+        var list = [];
+        uiintro.contentContainer.listen(function(e) {
+          ui.click.touchpop();
+          e.stopPropagation();
+        });
+        for (var i = 0; i < modeorder.length; i++) {
+          if (node._banning == "online") {
+            if (!lib.mode[modeorder[i]].connect) {
+              continue;
+            }
+            if (!lib.config["connect_" + modeorder[i] + "_banned"]) {
+              lib.config["connect_" + modeorder[i] + "_banned"] = [];
+            }
+          } else if (modeorder[i] == "connect" || modeorder[i] == "brawl") {
+            continue;
+          }
+          if (lib.config.all.mode.includes(modeorder[i])) {
+            list.push(modeorder[i]);
+          }
+        }
+        var page = ui.create.div(".menu-buttons.configpopped", uiintro.content);
+        var banall = false;
+        for (var i = 0; i < list.length; i++) {
+          var cfg = ui.create.div(".config", lib.translate[list[i]] + "模式", page);
+          cfg.classList.add("toggle");
+          if (node._banning == "offline") {
+            cfg.bannedname = list[i] + "_banned";
+          } else {
+            cfg.bannedname = "connect_" + list[i] + "_banned";
+          }
+          cfg.listen(clickBanned);
+          ui.create.div(ui.create.div(cfg));
+          var banned = lib.config[cfg.bannedname] || [];
+          if (!banned.includes(character)) {
+            cfg.classList.add("on");
+            banall = true;
+          }
+        }
+        if (node._banning == "offline") {
+          var cfg = ui.create.div(".config", "随机选将可用", page);
+          cfg.classList.add("toggle");
+          cfg.listen(function() {
+            this.classList.toggle("on");
+            if (this.classList.contains("on")) {
+              lib.config.forbidai_user.remove(character);
+            } else {
+              lib.config.forbidai_user.add(character);
+            }
+            game.saveConfig("forbidai_user", lib.config.forbidai_user);
+          });
+          ui.create.div(ui.create.div(cfg));
+          if (!lib.config.forbidai_user.includes(character)) {
+            cfg.classList.add("on");
+          }
+        }
+        ui.create.div(".menubutton.pointerdiv", banall ? "全部禁用" : "全部启用", uiintro.content, function() {
+          if (this.innerHTML == "全部禁用") {
+            for (var i2 = 0; i2 < page.childElementCount; i2++) {
+              if (page.childNodes[i2].bannedname && page.childNodes[i2].classList.contains("on")) {
+                clickBanned.call(page.childNodes[i2]);
+              }
+            }
+            this.innerHTML = "全部启用";
+          } else {
+            for (var i2 = 0; i2 < page.childElementCount; i2++) {
+              if (page.childNodes[i2].bannedname && !page.childNodes[i2].classList.contains("on")) {
+                clickBanned.call(page.childNodes[i2]);
+              }
+            }
+            this.innerHTML = "全部禁用";
+          }
+        }).style.marginTop = "-10px";
+        ui.create.div(".placeholder.slim", uiintro.content);
+      } else {
+        var skills = get.character(character, 3);
+        for (i = 0; i < skills.length; i++) {
+          if (lib.translate[skills[i] + "_info"]) {
+            if (lib.translate[skills[i] + "_ab"]) {
+              translation = lib.translate[skills[i] + "_ab"];
+            } else {
+              translation = get.translation(skills[i]);
+              if (!lib.skill[skills[i]].nobracket) {
+                translation = `【${translation.slice(0, 2)}】`;
+              }
+            }
+            uiintro.add('<div><div class="skill">' + translation + "</div><div>" + get.skillInfoTranslation(skills[i], null, false) + "</div></div>");
+            if (lib.translate[skills[i] + "_append"]) {
+              uiintro._place_text = uiintro.add('<div class="text">' + lib.translate[skills[i] + "_append"] + "</div>");
+            }
+          }
+        }
+        var modepack = lib.characterPack["mode_" + get.mode()];
+        if (lib.config.show_favourite && lib.character[node.link] && (!modepack || !modepack[node.link]) && (!simple || get.is.phoneLayout())) {
+          var addFavourite = ui.create.div(".text.center.pointerdiv");
+          addFavourite.link = node.link;
+          addFavourite.style.marginBottom = "15px";
+          addFavourite.style.marginRight = "15px";
+          if (lib.config.favouriteCharacter.includes(node.link)) {
+            addFavourite.innerHTML = "移除收藏";
+          } else {
+            addFavourite.innerHTML = "添加收藏";
+          }
+          addFavourite.listen(ui.click.favouriteCharacter);
+          uiintro.add(addFavourite);
+        } else {
+          uiintro.add(ui.create.div(".placeholder.slim"));
+        }
+        if (!simple || get.is.phoneLayout()) {
+          let viewInfo = ui.create.div(".text.center.pointerdiv");
+          viewInfo.link = node.link;
+          viewInfo.innerHTML = "查看资料";
+          viewInfo.style.marginBottom = "15px";
+          viewInfo.listen(function() {
+            return ui.click.charactercard(this.link, node);
+          });
+          uiintro.add(viewInfo);
+        }
+        if ((lib.config.change_skin || lib.skin) && (!simple || get.is.phoneLayout())) {
+          const nameskin = node.link;
+          if (nameskin) {
+            createButtons(nameskin, (src) => {
+              if (src === "origin") node.setBackground(nameskin, "character");
+              else node.style.backgroundImage = `url('${src}')`;
+            });
+          }
+        }
+      }
+    } else if (node.classList.contains("equips") && ui.arena.classList.contains("selecting")) {
+      (function() {
+        uiintro.add("选择装备");
+        uiintro.addSmall(
+          Array.from(node.childNodes).filter((node2) => !node2.classList.contains("emptyequip") && !node2.classList.contains("feichu")),
+          true
+        );
+        uiintro.clickintro = true;
+        ui.control.hide();
+        uiintro._onclose = function() {
+          ui.control.show();
+        };
+        var confirmbutton;
+        for (var i2 = 0; i2 < uiintro.buttons.length; i2++) {
+          var button = uiintro.buttons[i2];
+          button.classList.add("pointerdiv");
+          if (button.link.classList.contains("selected")) {
+            button.classList.add("selected");
+          }
+          button.listen(function(e) {
+            ui.click.card.call(this.link, "popequip");
+            ui.click.window.call(ui.window, e);
+            if (this.link.classList.contains("selected")) {
+              this.classList.add("selected");
+            } else {
+              this.classList.remove("selected");
+            }
+            if (ui.confirm && ui.confirm.str && ui.confirm.str.includes("o")) {
+              confirmbutton.classList.remove("disabled");
+            } else {
+              confirmbutton.classList.add("disabled");
+            }
+          });
+        }
+        var buttoncontainer = uiintro.add(ui.create.div());
+        buttoncontainer.style.display = "block";
+        confirmbutton = ui.create.div(
+          ".menubutton.large.pointerdiv",
+          "确定",
+          function() {
+            if (ui.confirm && ui.confirm.str && ui.confirm.str.includes("o")) {
+              uiintro._clickintro();
+              ui.click.ok(ui.confirm.firstChild);
+            }
+          },
+          buttoncontainer
+        );
+        confirmbutton.style.position = "relative";
+        setTimeout(function() {
+          if (ui.confirm && ui.confirm.str && ui.confirm.str.includes("o")) {
+            confirmbutton.classList.remove("disabled");
+          } else {
+            confirmbutton.classList.add("disabled");
+          }
+        }, 300);
+      })();
+    } else if (node.classList.contains("identity") && node.dataset.career) {
+      var career = node.dataset.career;
+      uiintro.add(get.translation(career));
+      uiintro.add('<div class="text center" style="padding-bottom:5px">' + lib.translate["_" + career + "_skill_info"] + "</div>");
+    } else if (node.classList.contains("skillbar")) {
+      if (node == ui.friendBar) {
+        uiintro.add("友方怒气值");
+        uiintro.add('<div class="text center" style="padding-bottom:5px">' + _status.friendRage + "/100</div>");
+      } else if (node == ui.enemyBar) {
+        uiintro.add("敌方怒气值");
+        uiintro.add('<div class="text center" style="padding-bottom:5px">' + _status.enemyRage + "/100</div>");
+      }
+    } else if (node.parentNode == ui.historybar) {
+      if (node.dead) {
+        if (!node.source || node.source == node.player) {
+          uiintro.add('<div class="text center">' + get.translation(node.player) + "阵亡</div>");
+          uiintro.addSmall([node.player]);
+        } else {
+          uiintro.add('<div class="text center">' + get.translation(node.player) + "被" + get.translation(node.source) + "杀害</div>");
+          uiintro.addSmall([node.source]);
+        }
+      }
+      if (node.skill) {
+        uiintro.add('<div class="text center">' + get.translation(node.skill) + "</div>");
+        uiintro._place_text = uiintro.add('<div class="text" style="display:inline">' + get.translation(node.skill, "info") + "</div>");
+      }
+      if (node.targets && get.itemtype(node.targets) == "players") {
+        uiintro.add('<div class="text center">目标</div>');
+        uiintro.addSmall(node.targets);
+      }
+      if (node.players && node.players.length > 1) {
+        uiintro.add('<div class="text center">使用者</div>');
+        uiintro.addSmall(node.players);
+      }
+      if (node.cards && node.cards.length) {
+        uiintro.add('<div class="text center">卡牌</div>');
+        uiintro.addSmall(node.cards);
+      }
+      for (var i = 0; i < node.added.length; i++) {
+        uiintro.add(node.added[i]);
+      }
+      if (node.added.length) {
+        uiintro.add(ui.create.div(".placeholder.slim"));
+      }
+      if (uiintro.content.firstChild) {
+        uiintro.content.firstChild.style.paddingTop = "3px";
+      }
+    } else if (node.classList.contains("nodeintro")) {
+      if (node.nodeTitle) {
+        uiintro.add(node.nodeTitle);
+      }
+      uiintro._place_text = uiintro.add('<div class="text">' + node.nodeContent + "</div>");
+    }
+    if (lib.config.touchscreen) {
+      lib.setScroll(uiintro.contentContainer);
+    }
+    return uiintro;
+  }
+  linkintro(dialog, content, player) {
+    dialog.content.firstChild.remove();
+    dialog.add('<div class="text center">已横置</div>');
+    var list = [];
+    for (var i = 0; i < game.players.length; i++) {
+      if (game.players[i].isLinked() && game.players[i].name && !game.players[i].name.startsWith("unknown")) {
+        list.push(game.players[i]);
+      }
+    }
+    if (list.length) {
+      dialog.add(list, true, true);
+    }
+  }
+  /**
+   *
+   * 弹出特殊名词的解释窗口
+   * @param {string | Function} info 对应解释在lib.poptip的值
+   * @param {string} poptip 此名词的对应id
+   * @param {PointerEvent|TouchEvent} event 点击事件
+   */
+  poptipIntro(info, poptip, event) {
+    const uiintro = ui.create.dialog("hidden", "notouchscroll");
+    uiintro.style.zIndex = "21";
+    uiintro.setAttribute("id", "poptip");
+    if (typeof info == "string") {
+      uiintro._place_text = uiintro.add(`<div class = "text">${info}</div>`);
+    } else {
+      info(uiintro, poptip);
+    }
+    uiintro.classList.add("popped");
+    uiintro.classList.add("static");
+    ui.window.appendChild(uiintro);
+    if (lib.config.touchscreen) {
+      lib.setScroll(uiintro.contentContainer);
+    }
+    lib.placePoppedDialog(uiintro, event);
+    const layer = ui.create.div(".poplayer", ui.window);
+    _status.poptip = [uiintro, layer];
+    const clicklayer = function(e) {
+      uiintro.delete();
+      this.remove();
+      delete _status.poptip;
+      if (e?.stopPropagation) {
+        e.stopPropagation();
+      }
+      if (uiintro._onclose) {
+        uiintro._onclose();
+      }
+    };
+    layer.addEventListener(lib.config.touchscreen ? "touchend" : "click", clicklayer);
+    const clickintro = function(e) {
+      layer.remove();
+      this.delete();
+      if (uiintro._onclose) {
+        uiintro._onclose();
+      }
+    };
+    if (uiintro.clickintro) {
+      uiintro.listen(function() {
+        _status.clicked = true;
+      });
+      uiintro._clickintro = clicklayer;
+    } else if (!lib.config.touchscreen) {
+      uiintro.addEventListener("mouseleave", clickintro);
+      uiintro.addEventListener("click", clickintro);
+    } else if (uiintro.touchclose) {
+      uiintro.listen(clickintro);
+    }
+    uiintro._close = clicklayer;
+    const adjust = function() {
+      const margin = 8;
+      uiintro.style.maxHeight = "none";
+      uiintro.style.overflowY = "";
+      if (uiintro._poptipOriginalTransform === void 0) {
+        uiintro._poptipOriginalTransform = uiintro.style.transform || "";
+      }
+      const rect = uiintro.getBoundingClientRect();
+      const top = rect.top;
+      const naturalHeight = uiintro.scrollHeight;
+      const winH = window.innerHeight;
+      const availableBelow = winH - top - margin;
+      const allowedFull = winH - margin * 2;
+      if (naturalHeight <= availableBelow) {
+        uiintro.style.transform = uiintro._poptipOriginalTransform || "";
+        uiintro.style.maxHeight = "none";
+        uiintro.style.overflowY = "";
+        uiintro._poptipTranslate = 0;
+        return;
+      }
+      const desiredTop = Math.max(margin, Math.min(top, winH - margin - naturalHeight));
+      const lift = top - desiredTop;
+      const baseTransform = uiintro._poptipOriginalTransform || "";
+      uiintro._poptipTranslate = lift;
+      uiintro.style.transform = baseTransform + ` translateY(${-lift}px)`;
+      if (naturalHeight > allowedFull) {
+        uiintro.style.maxHeight = allowedFull + "px";
+        uiintro.style.overflowY = "auto";
+      } else {
+        uiintro.style.maxHeight = "none";
+        uiintro.style.overflowY = "";
+      }
+    };
+    if (uiintro._poptipAdjust) {
+      window.removeEventListener("resize", uiintro._poptipAdjust);
+      if (uiintro._poptipObserver) {
+        uiintro._poptipObserver.disconnect();
+      }
+      if (uiintro._poptipRemoveObserver) {
+        uiintro._poptipRemoveObserver.disconnect();
+      }
+    }
+    uiintro._poptipAdjust = adjust;
+    window.addEventListener("resize", adjust);
+    const mo = new MutationObserver(adjust);
+    mo.observe(uiintro, { childList: true, subtree: true, characterData: true });
+    uiintro._poptipObserver = mo;
+    const removeObserver = new MutationObserver((mutations) => {
+      for (const m2 of mutations) {
+        for (const node of m2.removedNodes) {
+          if (node === uiintro) {
+            window.removeEventListener("resize", adjust);
+            mo.disconnect();
+            removeObserver.disconnect();
+            return;
+          }
+        }
+      }
+    });
+    removeObserver.observe(document.body, { childList: true, subtree: true });
+    uiintro._poptipRemoveObserver = removeObserver;
+    requestAnimationFrame(adjust);
+    return uiintro;
+  }
+  groups() {
+    return ["wei", "shu", "wu", "qun", "jin", "western", "key"];
+  }
+  selectGroup(name, type) {
+    if (get.itemtype(name) == "player") {
+      name = name.name || name.name1;
+    }
+    const info = get.character(name);
+    if (info.skills?.length) {
+      const groups = [];
+      for (const skill of info.skills) {
+        const skillInfo = get.info(skill);
+        if (typeof skillInfo.initGroup === "string") {
+          groups.add(skillInfo.initGroup);
+        }
+      }
+      if (groups.length) {
+        if (type === true) {
+          return "double";
+        }
+        return groups;
+      }
+    }
+    if (Array.isArray(info.doubleGroup) && info.doubleGroup.length) {
+      if (type === true) {
+        return "double";
+      }
+      return info.doubleGroup.slice(0);
+    }
+    if (lib.selectGroup.includes(info.group) && get.config("choose_group") && !info.hasHiddenSkill) {
+      if (type === true) {
+        return "kami";
+      }
+      return lib.group.filter((group) => !lib.selectGroup.includes(group));
+    }
+    if (type === true) {
+      return "default";
+    }
+    return [info.group];
+  }
+  types() {
+    var types = [];
+    for (var i in lib.card) {
+      if (lib.card[i].mode && lib.card[i].mode.includes(lib.config.mode) == false) {
+        continue;
+      }
+      if (lib.card[i].forbid && lib.card[i].forbid.includes(lib.config.mode)) {
+        continue;
+      }
+      if (lib.card[i].type) {
+        if (lib.card[i].type == "delay") {
+          types.add("trick");
+        } else {
+          types.add(lib.card[i].type);
+        }
+      }
+    }
+    return types;
+  }
+  links(buttons) {
+    var links = [];
+    for (var i = 0; i < buttons.length; i++) {
+      if (buttons[i].link != void 0) {
+        links.push(buttons[i].link);
+      }
+    }
+    return links;
+  }
+  threaten(target, player, hp) {
+    var threaten = 1;
+    var skills = target.getSkills();
+    if (!player && player !== false) {
+      player = _status.event.player;
+    }
+    for (var i = 0; i < skills.length; i++) {
+      var info = get.info(skills[i]);
+      if (info && info.ai && info.ai.threaten) {
+        if (typeof info.ai.threaten == "function" && player) {
+          var tmp = info.ai.threaten(player, target);
+          if (typeof tmp == "number") {
+            threaten *= tmp;
+          }
+        } else if (typeof info.ai.threaten == "number") {
+          threaten *= info.ai.threaten;
+        }
+      }
+    }
+    if (hp) {
+      switch (target.hp) {
+        case 0:
+          threaten *= 1.5;
+          break;
+        case 1:
+          threaten *= 1.2;
+          break;
+      }
+      switch (target.countCards("h")) {
+        case 0:
+          threaten *= 1.5;
+          break;
+        case 1:
+          threaten *= 1.2;
+          break;
+      }
+    }
+    return threaten;
+  }
+  condition(player) {
+    var num = player.hp;
+    if (num > 4) {
+      num = 4 + Math.sqrt(num - 4);
+    } else {
+      if (player.isHealthy()) {
+        if (player.hp == 3) {
+          num += 0.5;
+        } else if (player.hp < 3) {
+          num++;
+        }
+      }
+    }
+    num += player.countCards("h") / 2;
+    var es = player.getCards("e");
+    for (var i = 0; i < es.length; i++) {
+      var val = get.equipValueNumber(es[i]);
+      if (val >= 7) {
+        num += 0.8;
+      }
+      if (val >= 5) {
+        num += 0.5;
+      }
+      if (val >= 3) {
+        num += 0.2;
+      }
+    }
+    return num;
+  }
+  attitude(from, to) {
+    if (!from || !to) {
+      return 0;
+    }
+    from = from._trueMe || from;
+    arguments[0] = from;
+    var att = CacheContext.requireCacheContext().get.rawAttitude.apply(this, arguments);
+    if (from.isMad()) {
+      att = -att;
+    }
+    if (to.isMad() && att > 0) {
+      if (to.identity == "zhu") {
+        att = 1;
+      } else {
+        att = 0;
+      }
+    }
+    if (!_status.tempnofake) {
+      _status.tempnofake = true;
+      if (from.ai.modAttitudeFrom) {
+        att = from.ai.modAttitudeFrom(from, to, att);
+      }
+      if (to.ai.modAttitudeTo) {
+        att = to.ai.modAttitudeTo(from, to, att);
+      }
+      delete _status.tempnofake;
+    }
+    if (get.smartAttitudeAdjust) {
+      const smartBase = att;
+      att = get.smartAttitudeAdjust(from, to, att);
+      if (att !== smartBase && get.smartLogAttitude) get.smartLogAttitude(from, to, smartBase, att);
+    }
+    return att;
+  }
+  sgnAttitude() {
+    return get.sgn(get.attitude.apply(this, arguments));
+  }
+  useful_raw(card, player) {
+    if (get.position(card) == "j") {
+      return -1;
+    }
+    if (get.position(card) == "e") {
+      return get.equipValue(card);
+    }
+    if (card._modUseful) {
+      return card._modUseful();
+    }
+    var i = 0;
+    if (!player) {
+      player = _status.event.player;
+    }
+    if (player) {
+      if (_status.event.useCache) {
+        i = game.callFuncUseStepCache(
+          "player.getCardsInUseful",
+          function(player2, position, cardname) {
+            return player2.getCards(position, cardname);
+          },
+          [player, "h", card.name]
+        ).indexOf(card);
+      } else {
+        i = player.getCards("h", card.name).indexOf(card);
+      }
+      if (i < 0) {
+        i = 0;
+      }
+    }
+    var aii = get.info(card).ai;
+    var useful;
+    if (aii && aii.useful) {
+      useful = aii.useful;
+    } else if (aii && aii.basic) {
+      useful = aii.basic.useful;
+    }
+    var result;
+    if (useful == void 0) {
+      result = -1;
+    } else if (typeof useful == "function") {
+      result = useful(card, i);
+    } else if (typeof useful == "number") {
+      result = useful;
+    } else if (i < useful.length) {
+      result = useful[i];
+    } else {
+      result = useful[useful.length - 1];
+    }
+    if (typeof result === "number") {
+      result += get.smartKeepBonus(card, player);
+    }
+    result = game.checkMod(player, card, result, "aiUseful", player);
+    return result;
+  }
+  useful(card, player) {
+    if (_status.event.useCache) {
+      return game.callFuncUseStepCache("get.useful_raw", get.useful_raw, [card, player]);
+    }
+    return get.useful_raw(card, player);
+  }
+  unuseful(card) {
+    return -get.useful(card);
+  }
+  unuseful2(card) {
+    return 10 - get.useful(card);
+  }
+  unuseful3(card) {
+    if (card.name == "du") {
+      return 20;
+    }
+    return 10 - get.useful(card);
+  }
+  value(card, player, method) {
+    var result = 0;
+    var value;
+    if (Array.isArray(card)) {
+      if (!card.length) {
+        return 0;
+      }
+      value = 0;
+      for (var i = 0; i < card.length; i++) {
+        value += get.value(card[i], player, method);
+      }
+      return value / Math.sqrt(card.length);
+    }
+    if (card._modValue) {
+      return card._modValue(player, method);
+    }
+    var aii = get.info(card).ai;
+    if (aii && aii.value) {
+      value = aii.value;
+    } else if (aii && aii.basic) {
+      value = aii.basic.value;
+    }
+    if (player == void 0 || get.itemtype(player) != "player") {
+      player = _status.event.player;
+    }
+    var geti = function() {
+      return player.getCardIndex("hs", card.name, card, 5);
+    };
+    if (typeof value == "function") {
+      result = value(card, player, geti(), method);
+    }
+    if (typeof value == "number") {
+      result = value;
+    }
+    if (Array.isArray(value)) {
+      if (method == "raw") {
+        result = value[0];
+      }
+      var num = geti();
+      if (num < value.length) {
+        result = value[Math.max(0, num)];
+      } else {
+        result = value[value.length - 1];
+      }
+    }
+    result = game.checkMod(player, card, result, "aiValue", player);
+    return result;
+  }
+  equipResult(player, target, name) {
+    let card = name;
+    if (typeof name === "string") {
+      card = { name };
+    } else {
+      const itemtype = get.itemtype(card);
+      if (itemtype !== "card" && itemtype !== "vcard") {
+        card = get.card();
+      }
+    }
+    let value1 = get.equipValue(card, target), value2 = 0;
+    if (!target.canEquip(card)) {
+      if (!target.canEquip(card, true)) {
+        return 0;
+      }
+      let current = target.getVEquip(card);
+      if (current && current != card) {
+        value2 = get.equipValue(current, target);
+        if (value2 > 0 && !target.needsToDiscard() && !get.tag(card, "valueswap")) {
+          return 0;
+        }
+      }
+    }
+    return Math.max(0, value1 - value2) / 5;
+  }
+  equipValue(card, player) {
+    player = player ?? get.owner(card) ?? get.player();
+    if (get.itemtype(card) === "card") {
+      card = player.getVCards("e").find((vcard) => vcard.cards?.includes(card)) ?? card;
+    }
+    var info = get.info(card, false);
+    if (!info.ai) {
+      return 0;
+    }
+    var value = info.ai.equipValue;
+    if (value == void 0) {
+      if (info.ai.basic && info.ai.basic.equipValue != void 0) {
+        value = info.ai.basic.equipValue;
+      } else {
+        return 0;
+      }
+    }
+    if (typeof value == "number") {
+      return value;
+    }
+    if (typeof value == "function") {
+      return value(card, player, null, "raw2");
+    }
+    return 0;
+  }
+  equipValueNumber(card) {
+    var info = get.info(card);
+    if (info.ai) {
+      if (typeof info.ai.equipValue == "number") {
+        return info.ai.equipValue;
+      }
+      if (info.ai.basic && typeof info.ai.basic.equipValue == "number") {
+        return info.ai.basic.equipValue;
+      }
+    }
+    return 0;
+  }
+  disvalue(card, player) {
+    return -get.value(card, player);
+  }
+  disvalue2(card, player) {
+    return -get.value(card, player, "raw");
+  }
+  skillthreaten(skill, player, target) {
+    if (!lib.skill[skill]) {
+      return 1;
+    }
+    if (!lib.skill[skill].ai) {
+      return 1;
+    }
+    var threaten = lib.skill[skill].ai.threaten;
+    if (typeof threaten == "number") {
+      return threaten;
+    }
+    if (typeof threaten == "function") {
+      player = player || _status.event.player;
+      target = target || player;
+      return threaten(player, target);
+    }
+    return 1;
+  }
+  cacheOrder(item) {
+    let cache = CacheContext.requireCacheContext();
+    return cache.get.order(item);
+  }
+  /**
+   * @returns { number }
+   */
+  /**
+   * 明牌记忆：记录所有"公开出现过"的牌，并归到它当时所属的玩家。
+   * 数据来源：showCards（火攻等展示）、公开获得（gain 的 visible/give/gain2）、五谷丰登的公开拿牌。
+   * 只在查询时用"牌是否还在该玩家手里"做清理，避免牌被打出后残留。
+   */
+  smartMemory = /* @__PURE__ */ new WeakMap();
+  smartRemember(player, cards, kind) {
+    if (lib.smartAI === false || !player || !cards) return;
+    if (get.itemtype(cards) === "card") cards = [cards];
+    if (get.itemtype(cards) !== "cards" || !cards.length) return;
+    let rec = get.smartMemory.get(player);
+    if (!rec) {
+      rec = [];
+      get.smartMemory.set(player, rec);
+    }
+    for (const card of cards) {
+      if (typeof card !== "object" || !card.name) continue;
+      if (rec.some((r) => r.card === card)) continue;
+      rec.push({ card, kind, turn: _status.turn ?? 0 });
+    }
+    if (rec.length > 40) rec.splice(0, rec.length - 40);
+  }
+  /**
+   * 返回该玩家"目前仍握在手里且已被公开过"的牌。
+   */
+  smartKnownCards(player, viewer) {
+    if (lib.smartAI === false || !game || !game.players || !player || typeof player.getCards !== "function") return [];
+    get.smartCountUse("knownQuery");
+    let hand;
+    try {
+      hand = player.getCards("h");
+    } catch (e) {
+      return [];
+    }
+    if (!Array.isArray(hand)) return [];
+    const rec = [];
+    const addRec = (card, kind) => {
+      if (!card || rec.some((r) => r.card === card)) return;
+      rec.push({ card, kind });
+    };
+    try {
+      if (viewer && typeof player.getKnownCards === "function") {
+        for (const card of player.getKnownCards(viewer)) addRec(card, "viewer");
+      }
+    } catch (e) {
+    }
+    for (const item of get.smartMemory.get(player) || []) addRec(item && item.card, item && item.kind);
+    try {
+      const history = player.getHistory("gain") || [];
+      for (const evt of history) {
+        if (!evt || !evt.visible) continue;
+        const cards = get.itemtype(evt.cards) === "card" ? [evt.cards] : evt.cards;
+        if (get.itemtype(cards) !== "cards") continue;
+        for (const card of cards) if (!rec.some((r) => r.card === card)) rec.push({ card, kind: "gain" });
+      }
+    } catch (e) {
+    }
+    const result = [];
+    const alive = [];
+    for (const item of rec) {
+      const card = item && item.card;
+      if (!card) continue;
+      alive.push(item);
+      if (hand.includes(card)) result.push(card);
+    }
+    if (result.length) get.smartCountUse("knownHit");
+    return result;
+  }
+  /**
+   * 明牌统计：牌名/花色分布、已知张数占总手牌比例。
+   */
+  smartKnownInfo(player, viewer) {
+    const empty = { cards: [], count: 0, size: 0, names: {}, suits: {}, cover: 0 };
+    if (lib.smartAI === false || !player || typeof player.countCards !== "function") return empty;
+    const cards = get.smartKnownCards(player, viewer);
+    if (!cards.length) {
+      let size2 = 0;
+      try {
+        size2 = player.countCards("h");
+      } catch (e) {
+      }
+      return { cards: [], count: 0, size: size2, names: {}, suits: {}, cover: 0 };
+    }
+    const names = {};
+    const suits = {};
+    for (const card of cards) {
+      if (!card) continue;
+      if (card.name) names[card.name] = (names[card.name] || 0) + 1;
+      const suit = get.suit(card);
+      if (suit) suits[suit] = (suits[suit] || 0) + 1;
+    }
+    let size = cards.length;
+    try {
+      size = Math.max(cards.length, player.countCards("h"));
+    } catch (e) {
+    }
+    return { cards, count: cards.length, size, names, suits, cover: size ? cards.length / size : 0 };
+  }
+  /**
+   * 修17：估计"target 手里至少有一张 name"的概率（0~1）。
+   * 已公开的牌直接算确定；没公开的牌按牌堆里该牌的密度估，并考虑"手牌已被看透一大半"的情况。
+   * 用途：所有"猜对方有没有闪/杀/桃"的技能都走这里，不再用 countCards("h","shan") 硬猜。
+   */
+  /** 修19：记牌调用计数（按当前事件/技能归类），1 小时长跑统计"技能到底有没有用记牌" */
+  smartCountUse(kind) {
+    try {
+      if (typeof _status === "undefined") return;
+      const u = _status.smartCardUse || (_status.smartCardUse = { total: 0, odds: 0, estimate: 0, forcedSha: 0, ctx: {} });
+      u.total++;
+      u[kind] = (u[kind] || 0) + 1;
+      let k = "?";
+      const GENERIC = ["phase", "chooseToUse", "chooseToRespond", "chooseToDiscard", "chooseToTarget", "game", "damage", "useCard", "gain", "lose", "draw", "discard", "chooseToPlayBeatmap"];
+      let ev = _status.event, depth = 0;
+      while (ev && depth < 6) {
+        const sk = ev.skill, nm = ev.name;
+        let cand = "";
+        if (typeof sk === "string") cand = sk;
+        else if (sk && typeof sk.name === "string") cand = sk.name;
+        else if (typeof nm === "string") cand = nm;
+        if (cand && GENERIC.indexOf(cand) < 0) {
+          k = cand;
+          break;
+        }
+        ev = ev.parent;
+        depth++;
+      }
+      if (k.length > 24) k = k.slice(0, 24);
+      u.ctx[k] = (u.ctx[k] || 0) + 1;
+    } catch (e) {
+    }
+  }
+  smartIsFoe(viewer, target) {
+    if (!viewer || !target) return false;
+    let att = 0;
+    try {
+      att = get.attitude(viewer, target) || 0;
+    } catch (e) {
+      att = 0;
+    }
+    return att <= -0.5;
+  }
+  smartPublicRoleCount(viewer, role) {
+    if (!viewer || !role || !game || !game.players) return 0;
+    let n = 0;
+    for (const p of game.players) {
+      if (!p) continue;
+      if (p === viewer) {
+        if (p.identity === role) n++;
+        continue;
+      }
+      if (get.smartKnowId(viewer, p) === role) n++;
+    }
+    return n;
+  }
+  smartHyperAtLeast(N, K, n) {
+    N = Math.floor(N);
+    K = Math.floor(K);
+    n = Math.floor(n);
+    if (N <= 0 || K <= 0 || n <= 0) return 0;
+    K = Math.min(K, N);
+    n = Math.min(n, N);
+    if (N - K < n) return 1;
+    let miss = 1;
+    for (let i = 0; i < n; i++) miss *= (N - K - i) / (N - i);
+    return 1 - miss;
+  }
+  smartUnknownPool(viewer) {
+    const empty = { total: 0, counts: {} };
+    if (typeof ui === "undefined" || !game || !game.players || !viewer) return empty;
+    const known = new Set();
+    try {
+      for (const p of game.players) {
+        if (!p) continue;
+        for (const c of get.smartKnownCards(p, viewer)) known.add(c);
+      }
+    } catch (e) {
+    }
+    const counts = {};
+    let total = 0;
+    const add = (c) => {
+      if (!c || !c.name || known.has(c)) return;
+      total++;
+      counts[c.name] = (counts[c.name] || 0) + 1;
+    };
+    const pileCards = Array.from(ui.cardPile.childNodes);
+    pileCards.forEach(add);
+    for (const p of game.players) {
+      if (!p || typeof p.getCards !== "function") continue;
+      const hand = p.getCards("h") || [];
+      hand.forEach(add);
+    }
+    if (!pileCards.length && ui.discardPile) Array.from(ui.discardPile.childNodes).forEach(add);
+    return { total, counts };
+  }
+  smartOddsStore() {
+    const key = get.smartBeliefKey(game.me);
+    let store = get._smartOddsCache;
+    if (!store || store.key !== key) {
+      store = get._smartOddsCache = { key, map: new Map() };
+    }
+    return store;
+  }
+  smartCardOdds(target, name, viewer) {
+    if (lib.smartAI === false || !target || !name) return 0;
+    if (typeof target.countCards !== "function") return 0;
+    let store;
+    let ck = "";
+    try {
+      store = get.smartOddsStore();
+      ck = "o|" + (target.playerid || target.name) + "|" + name + "|" + ((viewer || target).playerid || "");
+      if (store.map.has(ck)) return store.map.get(ck);
+    } catch (e) {
+      store = null;
+    }
+    const value = get.smartCardOddsRaw(target, name, viewer);
+    if (store) {
+      if (store.map.size > 4000) store.map.clear();
+      store.map.set(ck, value);
+    }
+    return value;
+  }
+  smartCardOddsRaw(target, name, viewer) {
+    if (lib.smartAI === false || !target || !name) return 0;
+    if (typeof target.countCards !== "function") return 0;
+    get.smartCountUse("odds");
+    let known = 0, knownAll = 0, size = 0;
+    try {
+      const info = get.smartKnownInfo(target, viewer);
+      known = info.names && info.names[name] || 0;
+      knownAll = info.count || 0;
+      size = info.size || 0;
+    } catch (e) {
+    }
+    if (known > 0) return 1;
+    try {
+      size = Math.max(size, target.countCards("h"));
+    } catch (e) {
+    }
+    if (size <= 0) return 0;
+    const unknown = Math.max(0, size - knownAll);
+    if (unknown <= 0) return 0;
+    const pool = get.smartUnknownPool(viewer || target);
+    const poolN = pool.total || 0;
+    const poolK = pool.counts && pool.counts[name] || 0;
+    if (poolN > 0 && poolK > 0) {
+      return Math.min(0.95, get.smartHyperAtLeast(poolN, poolK, unknown));
+    }
+    const density = {
+      sha: 0.16,
+      shan: 0.13,
+      tao: 0.055,
+      jiu: 0.03,
+      wuxie: 0.045,
+      juedou: 0.02,
+      wuzhong: 0.02,
+      shunshou: 0.018,
+      guohe: 0.018
+    };
+    const p = density[name] || 0.03;
+    if (knownAll >= 2 && unknown <= 1 && known === 0) return 0.05;
+    return Math.min(0.95, 1 - Math.pow(1 - p, unknown));
+  }
+  /**
+   * 修17：估计 target 手里 name 的期望张数（已知张数 + 未知牌按密度估）。
+   */
+  smartCountEstimate(target, name, viewer) {
+    if (lib.smartAI === false || !target || !name || typeof target.countCards !== "function") return 0;
+    let store;
+    let ck = "";
+    try {
+      store = get.smartOddsStore();
+      ck = "e|" + (target.playerid || target.name) + "|" + name + "|" + ((viewer || target).playerid || "");
+      if (store.map.has(ck)) return store.map.get(ck);
+    } catch (e) {
+      store = null;
+    }
+    const value = get.smartCountEstimateRaw(target, name, viewer);
+    if (store) {
+      if (store.map.size > 4000) store.map.clear();
+      store.map.set(ck, value);
+    }
+    return value;
+  }
+  smartCountEstimateRaw(target, name, viewer) {
+    if (lib.smartAI === false || !target || !name || typeof target.countCards !== "function") return 0;
+    get.smartCountUse("estimate");
+    let known = 0, knownAll = 0, size = 0;
+    try {
+      const info = get.smartKnownInfo(target, viewer);
+      known = info.names && info.names[name] || 0;
+      knownAll = info.count || 0;
+      size = info.size || 0;
+    } catch (e) {
+    }
+    try {
+      size = Math.max(size, target.countCards("h"));
+    } catch (e) {
+    }
+    const unknown = Math.max(0, size - knownAll);
+    const pool = get.smartUnknownPool(viewer || target);
+    if (pool.total > 0) {
+      const k = pool.counts && pool.counts[name] || 0;
+      return known + unknown * k / pool.total;
+    }
+    const density = { sha: 0.16, shan: 0.13, tao: 0.055, jiu: 0.03, wuxie: 0.045 };
+    return known + unknown * (density[name] || 0.03);
+  }
+  /**
+   * 修17：挑衅 / 引裾 / 止戈 这类"逼对手出杀，否则他掉一张牌"的技能估值。
+   * 统一按"对手出杀的概率"和"自己挨这一刀的代价"来算，残血没闪直接否决。
+   * @param { object } [opts] { base: 正常收益, noSha: 对手空手/不能出杀时的返回值 }
+   */
+  smartForcedShaScore(player, target, opts) {
+    opts = opts || {};
+    const base = typeof opts.base === "number" ? opts.base : 0.9;
+    const noSha = typeof opts.noSha === "number" ? opts.noSha : 0;
+    if (!player || !target) return noSha;
+    get.smartCountUse("forcedSha");
+    let h = 0;
+    try {
+      h = target.countCards("h");
+    } catch (e) {
+      h = 0;
+    }
+    if (h <= 0) return noSha;
+    if (typeof target.canUse === "function" && !target.canUse("sha", player)) return noSha;
+    let knownSha = 0, knownAll = 0;
+    try {
+      const info = get.smartKnownInfo(target);
+      knownSha = info.names && info.names.sha || 0;
+      knownAll = info.count || 0;
+    } catch (e) {
+    }
+    let recentSha = 0;
+    try {
+      const hist = (_status.globalHistory || []).slice(-2);
+      for (const r2 of hist) {
+        for (const evt of r2 && r2.useCard || []) {
+          if (!evt || evt.player !== target) continue;
+          if (!evt.card || evt.card.name !== "sha") continue;
+          if ((evt.targets || []).indexOf(player) >= 0) recentSha++;
+        }
+      }
+    } catch (e) {
+    }
+    const unknown = Math.max(0, h - knownAll);
+    const pSha = Math.min(0.95, knownSha > 0 ? 1 : 1 - Math.pow(1 - 0.16, unknown) + recentSha * 0.25);
+    const shan = player.countCards("h", "shan");
+    const hp = player.hp;
+    if (shan === 0 && hp <= 1) return opts.dangerLow !== void 0 ? opts.dangerLow : -20;
+    if (shan === 0 && hp <= 2) return opts.danger !== void 0 ? opts.danger : -12;
+    const cost = shan > 0 ? 0.35 : hp <= 2 ? 2.5 : 1.2;
+    let r = base + (h >= 2 ? 0.15 : 0) - pSha * cost;
+    if (shan === 0 && pSha >= 0.5) r -= 1.2;
+    if (knownAll >= 2 && unknown <= 1 && knownSha === 0 && recentSha === 0) r += 0.6;
+    return Math.max(-6, Math.min(1.6, r));
+  }
+  /**
+   * 用明牌信息修正"这张牌打到这个人身上"的收益。
+   * 已知对方有闪/杀，强攻价值下降；已知对方手牌几乎全被看透且没有闪，强攻价值上升；残血且已知有桃/酒，斩杀价值下降。
+   */
+  smartMemoryEffect(target, card, viewer) {
+    if (lib.smartAI === false || !target || !viewer || !card || typeof card !== "object" || !card.name) return 0;
+    const info = get.smartKnownInfo(target);
+    if (!info.count) return 0;
+    if (get.attitude(viewer, target) > 0) return 0;
+    const dir = 1;
+    const name = card.name;
+    let x = 0;
+    if (name === "sha" || name === "wanjian" || name === "juedou" || name === "nanman" || get.tag(card, "damage")) {
+      if (name === "juedou") {
+        let mySha = 0;
+        try {
+          mySha = viewer.countCards("h", "sha") || 0;
+        } catch (e) {
+          mySha = 0;
+        }
+        const knownSha = info.names.sha || 0;
+        const hidden = Math.max(0, (info.size || 0) - (info.count || 0));
+        const estSha = knownSha + hidden * 0.2;
+        const edge = mySha - estSha;
+        x += Math.max(-1.4, Math.min(1.4, edge * 0.55));
+      } else if (name === "nanman") {
+        if (info.names.sha) x -= 0.9;
+        else if (info.cover >= 0.5) x += 0.8 + info.cover * 0.8;
+      } else if (name === "sha" || name === "wanjian") {
+        if (info.names.shan) x -= 0.9;
+        else if (info.cover >= 0.5) x += 0.8 + info.cover * 0.8;
+      } else if (info.cover >= 0.6) {
+        x += 0.4;
+      }
+      if (target.hp <= 2 && (info.names.tao || info.names.jiu)) x -= 0.7;
+    } else if (get.tag(card, "recover") && info.names.tao) {
+      x -= 0.8;
+    } else if (name === "shunshou" || name === "guohe") {
+      if (info.cards.some((c) => get.value(c, target) >= 8)) x += 0.6;
+    }
+    if (!x) return 0;
+    const scale = Math.min(1.2, Math.max(0.35, info.cover * 1.2 + 0.2));
+    return dir * x * scale;
+  }
+  /**
+   * 集智型武将（使用锦囊就摸一张，例如黄月英【集智】）的锦囊溢价。
+   * 原版给决斗的估值在"对方手里大概只有一张牌"时直接返回 0，AI 就当成不值得出；
+   * 但对集智武将来说这张锦囊本身就白送一张牌，"用不用"要按多一张牌来算。
+   */
+  smartTrickDrawBonus(player, card, target) {
+    if (lib.smartAI === false || !player || !card || typeof card !== "object" || !card.name) return 0;
+    if (target === player || !target) return 0;
+    if (typeof player.hasSkill !== "function" || !player.hasSkill("jizhi")) return 0;
+    let type = "";
+    try {
+      type = get.type(card);
+    } catch (e) {
+      type = "";
+    }
+    if (type !== "trick") return 0;
+    const drawTrick = ["juedou", "huogong", "jiedao", "shunshou", "guohe", "lebu", "bingliang", "qizha", "jinglei", "tiesuo"];
+    if (drawTrick.indexOf(card.name) < 0) return 0;
+    let att = 0;
+    try {
+      att = get.attitude(player, target);
+    } catch (e) {
+      att = 0;
+    }
+    if (att >= 0) return 0;
+    let add = card.name === "juedou" ? 2.6 : 2.2;
+    try {
+      if (player.hp <= 2) add += 0.4;
+    } catch (e) {
+    }
+    return add;
+  }
+  /**
+   * 调试日志：记录 AI 把人从“友”改成“敌”（或反过来）的时刻，供导出排查。
+   * 同一轮内同一对 (from,to) 只保留最后一条，控制体积。
+   */
+  smartLogAttitude(from, to, base, result) {
+    if (typeof _status !== "undefined" && _status.smartLogQuiet) return;
+    if (typeof _status === "undefined" || !game) return;
+    const dbg = _status.smartDebug || (_status.smartDebug = { items: [], keys: {}, events: [] });
+    if (!dbg.items) dbg.items = [];
+    if (!dbg.keys) dbg.keys = {};
+    if (dbg.items.length >= 6e3) return;
+    const round = game.roundNumber || 0;
+    const key = `${round}|${from && from.name}|${to && to.name}`;
+    let score = 0, helper = 0, sit = 0;
+    try {
+      score = get.smartTraitorScore(to);
+    } catch (e) {
+    }
+    try {
+      helper = get.smartHelperScore(to);
+    } catch (e) {
+    }
+    try {
+      sit = get.smartSituation(game.me);
+    } catch (e) {
+    }
+    const item = {
+      round,
+      from: from && (get.translation(from) || from.name) || "?",
+      fromId: from && from.identity || "-",
+      to: to && (get.translation(to) || to.name) || "?",
+      toId: to && to.identity || "-",
+      base: Math.round(base * 100) / 100,
+      result: Math.round(result * 100) / 100,
+      sit: Math.round(sit * 100) / 100,
+      score,
+      helper
+    };
+    const i = dbg.keys[key];
+    if (i !== void 0) dbg.items[i] = item;
+    else {
+      dbg.keys[key] = dbg.items.length;
+      dbg.items.push(item);
+    }
+  }
+  /**
+   * 调试日志：记录“弃掉好牌”“出牌阶段空过”这类摆烂行为。
+   */
+  /**
+   * 采集无名杀原版“出牌流水”（右键面板 ui.arenalog 的同一份文本）。
+   * 由 smartHookLog 包装 game.log 后调用，能拿到系统自己的完整描述。
+   */
+  smartLogFlow(args) {
+    if (typeof _status === "undefined") return;
+    const d = _status.smartDebug || (_status.smartDebug = { items: [], events: [] });
+    if (!d.flow) d.flow = [];
+    let text = "";
+    let actor = null;
+    let cardName = "";
+    for (const v of args || []) {
+      if (typeof v === "string") {
+        text += v;
+      } else if (v && typeof v === "object" && typeof v.identity === "string") {
+        if (!actor) actor = v;
+        text += get.translation(v) || v.name || "?";
+      } else if (v && typeof v === "object" && typeof v.name === "string") {
+        if (!cardName) cardName = v.name;
+        text += get.translation(v) || v.name;
+      } else if (v !== void 0 && v !== null) {
+        text += get.translation(v) || String(v);
+      }
+    }
+    text = text.trim();
+    if (!text) return;
+    const round = game && game.roundNumber || 0;
+    d.flow.push({ round, text });
+    try {
+      if (actor && text.indexOf("弃置了") >= 0) {
+        const HARMFUL = ["juedou", "huogong", "nanman", "wanjian"];
+        const pool = [];
+        for (const v of args || []) {
+          if (Array.isArray(v)) pool.push(...v);
+          else pool.push(v);
+        }
+        for (const v of pool) {
+          if (v && typeof v === "object" && typeof v.name === "string" && HARMFUL.indexOf(v.name) >= 0) {
+            get.smartRecordLoyalMark(actor, "pro", v.name, 0.6);
+            break;
+          }
+        }
+      }
+      if (actor && text.indexOf("发动了【") >= 0) {
+        // 修19：技能使用方向统计（技能 × 施放方阵营 → 目标阵营），用来查"技能用反"
+        try {
+          const mm = text.match(/发动了【(.+?)】/);
+          if (mm && game) {
+            const camp = (id) => id === "zhu" || id === "zhong" ? "M" : id === "fan" ? "F" : id === "nei" ? "N" : "?";
+            const t = game._smartSkillUse || (game._smartSkillUse = {});
+            const rec = t[mm[1]] || (t[mm[1]] = { n: 0, by: {}, tn: {} });
+            rec.n++;
+            rec.by[actor.identity || "?"] = (rec.by[actor.identity || "?"] || 0) + 1;
+            let names = [];
+            const plain = text.replace(/<[^>]+>/g, "").replace(/#b/g, "");
+            const tm = plain.match(/^(.+?)对(.+?)发动了【/);
+            if (tm) names = tm[2].split("、").filter(Boolean);
+            if (!names.length) names = ["<自己>"];
+            for (const nm of names) rec.tn[nm] = (rec.tn[nm] || 0) + 1;
+          }
+        } catch (e) {
+        }
+        const SKILLS = ["骁果", "反间", "离间", "驱虎", "强袭"];
+        let hit = null;
+        for (const sn of SKILLS) {
+          if (text.indexOf(sn) >= 0) {
+            hit = sn;
+            break;
+          }
+        }
+        if (hit) {
+          let tgt = null;
+          for (const v of args || []) {
+            if (v && typeof v === "object" && typeof v.identity === "string" && v !== actor) {
+              tgt = v;
+              break;
+            }
+          }
+          if (tgt) {
+            const knownId = get.smartKnowId(actor, tgt);
+            if (knownId === "zhu") get.smartRecordLoyalMark(actor, "anti", hit, 2);
+            else if (knownId) get.smartRecordLoyalMark(actor, "pro", hit, 0.7);
+          }
+        }
+      }
+    } catch (e) {
+    }
+    const seen = ["sha", "juedou", "huogong", "guohe", "shunshou", "jiedao", "nanman", "wanjian", "luanwu"];
+    if (actor && cardName && seen.indexOf(cardName) >= 0 && game && game.players) {
+      const list = [];
+      for (const p of game.players) {
+        if (!p || p === actor) continue;
+        if (typeof p.isAlive === "function" && !p.isAlive()) continue;
+        let a = 0;
+        _status.smartLogQuiet = true;
+        try {
+          a = get.attitude(actor, p);
+        } catch (e) {
+          a = 0;
+        }
+        _status.smartLogQuiet = false;
+        list.push((get.translation(p) || p.name || "?") + "(" + (p.identity || "-") + ")=" + (typeof a === "number" ? a.toFixed(2) : a));
+      }
+      d.flow.push({ round, text: "[判定] " + (get.translation(actor) || actor.name || "?") + " 对存活者态度：" + list.join("　") });
+    }
+    if (d.flow.length > 2e4) d.flow.splice(0, d.flow.length - 2e4);
+  }
+  /** 幂等安装 game.log 钩子（每局只装一次）。 */
+  smartHookLog() {
+    if (!game || game._smartLogHooked) return;
+    game._smartLogHooked = true;
+    const orig = game.log;
+    game.log = function() {
+      try {
+        if (get.smartLogFlow) get.smartLogFlow(Array.from(arguments));
+      } catch (e) {
+      }
+      return orig.apply(this, arguments);
+    };
+  }
+  smartLogEvent(type, player, detail) {
+    if (typeof _status === "undefined" || !game) return;
+    const dbg = _status.smartDebug || (_status.smartDebug = { items: [], keys: {}, events: [] });
+    if (!dbg.events) dbg.events = [];
+    if (dbg.events.length >= 2e3) return;
+    const cleanName = (p2) => {
+      let nm = "";
+      try {
+        nm = String(get.translation(p2) || p2 && p2.name || "?");
+      } catch (e) {
+        nm = "?";
+      }
+      nm = nm.replace(/<[^>]+>/g, "").replace(/\[object [^\]]*\]/g, "").trim();
+      return nm || p2 && p2.name || "?";
+    };
+    dbg.events.push({
+      round: game.roundNumber || 0,
+      type,
+      who: player ? cleanName(player) : "?",
+      id: player && player.identity || "-",
+      detail: String(detail || "")
+    });
+  }
+  /* ================= 3.0.5 热更：不重装 APK 也能换 AI 文件 ================= */
+  /** 会随热更替换的文件（相对 APK 内 assets/public 的路径） */
+  smartHotFiles() {
+    return ["noname/get/index.js", "card/standard.js", "character/standard.js"];
+  }
+  smartHotDefaultSources() {
+    // 依次尝试：GitHub 原始文件 → jsDelivr CDN → ghproxy 镜像（国内哪个通就用哪个）
+    return [
+      "https://raw.githubusercontent.com/bluecross/noname-hot/main",
+      "https://cdn.jsdelivr.net/gh/bluecross/noname-hot@main",
+      "https://ghproxy.net/https://raw.githubusercontent.com/bluecross/noname-hot/main"
+    ];
+  }
+  smartHotSources() {
+    try {
+      const s = localStorage.getItem("noname_hot_source");
+      if (s) {
+        return [String(s).replace(/\/+$/, "")];
+      }
+    } catch (e) {
+    }
+    return get.smartHotDefaultSources();
+  }
+  smartHotSource() {
+    return get.smartHotSources()[0];
+  }
+  smartHotVersion() {
+    try {
+      return localStorage.getItem("noname_hot_ver") || "";
+    } catch (e) {
+      return "";
+    }
+  }
+  smartHotSha(buf) {
+    return new Promise((resolve) => {
+      try {
+        crypto.subtle.digest("SHA-256", buf).then((d) => {
+          resolve(Array.from(new Uint8Array(d)).map((b) => b.toString(16).padStart(2, "0")).join(""));
+        }, () => resolve(""));
+      } catch (e) {
+        resolve("");
+      }
+    });
+  }
+  /** 把若干文件写进 Cache Storage（service-worker 会优先从这里取） */
+  async smartHotWrite(entries, ver, note) {
+    if (typeof caches === "undefined") throw new Error("当前环境不支持 caches（PC 版请直接替换文件）");
+    const cache = await caches.open("noname-hot");
+    const done = [];
+    for (const it of entries) {
+      const body = new TextEncoder().encode(it.text);
+      const sha = await get.smartHotSha(body);
+      if (it.sha256 && sha && sha.toLowerCase() !== String(it.sha256).toLowerCase()) {
+        throw new Error(it.path + " 校验不通过（下载不完整）");
+      }
+      const key = new URL("/" + String(it.path).replace(/^\/+/, ""), location.origin).href;
+      await cache.put(new Request(key), new Response(body, {
+        headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-store" }
+      }));
+      done.push({ path: it.path, size: body.length, sha256: sha });
+    }
+    const manifest = { ver: ver || "", note: note || "", at: Date.now(), files: done };
+    try {
+      await cache.put(new Request(new URL("/hot-version.json", location.origin).href), new Response(JSON.stringify(manifest), {
+        headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }
+      }));
+    } catch (e) {
+    }
+    try {
+      localStorage.setItem("noname_hot_ver", ver || "");
+    } catch (e) {
+    }
+    return manifest;
+  }
+  async smartHotFromText(files, ver, note) {
+    const entries = [];
+    for (const p of get.smartHotFiles()) {
+      if (Object.prototype.hasOwnProperty.call(files || {}, p)) entries.push({ path: p, text: files[p] });
+    }
+    if (!entries.length) throw new Error("没找到可用的文件（需要 " + get.smartHotFiles().join(" / ") + "）");
+    return await get.smartHotWrite(entries, ver, note);
+  }
+  /** 从更新源（静态文件站：GitHub/Gitee raw、OSS 都行）拉 version.json + 3 个 js */
+  async smartHotFromURL(base) {
+    base = String(base || get.smartHotSource()).replace(/\/+$/, "");
+    const stamp = "?t=" + Date.now();
+    const r = await fetch(base + "/version.json" + stamp, { cache: "no-store" });
+    if (!r.ok) throw new Error("读不到 version.json（HTTP " + r.status + "）");
+    const man = await r.json();
+    const list = man && man.files && typeof man.files === "object" ? man.files : {};
+    const files = {};
+    for (const p of get.smartHotFiles()) {
+      if (!list[p]) continue;
+      const fr = await fetch(base + "/" + p + stamp, { cache: "no-store" });
+      if (!fr.ok) throw new Error(p + " 下载失败（HTTP " + fr.status + "）");
+      files[p] = await fr.text();
+    }
+    return await get.smartHotFromText(files, String(man && man.ver || ""), "url:" + base);
+  }
+  async smartHotClear() {
+    if (typeof caches === "undefined") return false;
+    try {
+      await caches.delete("noname-hot");
+    } catch (e) {
+    }
+    try {
+      localStorage.removeItem("noname_hot_ver");
+    } catch (e) {
+    }
+    return true;
+  }
+  /** 热更面板：网络更新 / 本地 zip 导入 / 清掉热更回内置 */
+  smartHotPanel() {
+    const old = document.getElementById("smartHotPanel");
+    if (old) {
+      old.parentNode.removeChild(old);
+    }
+    const box = document.createElement("div");
+    box.id = "smartHotPanel";
+    box.style.cssText = "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2147483000;" + "width:min(88vw,430px);max-height:80vh;overflow:auto;padding:14px 16px;border-radius:12px;" + "background:rgba(18,18,20,.97);color:#e8e8e8;font:14px/1.7 system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.7);border:1px solid #4a4a4a";
+    const title = document.createElement("div");
+    title.textContent = "AI 热更（不用重装 APK）";
+    title.style.cssText = "font-size:16px;font-weight:700;margin-bottom:6px";
+    box.appendChild(title);
+    const info = document.createElement("div");
+    const cur = get.smartHotVersion();
+    let ctrl = false;
+    try {
+      ctrl = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
+    } catch (e) {
+      ctrl = false;
+    }
+    info.textContent = "当前热更版本：" + (cur || "无（用 APK 内置）") + "\n更新源：" + get.smartHotSource() + "\n后台接管：" + (ctrl ? "已接管" : "未接管（重启一次再看）");
+    info.style.cssText = "white-space:pre-wrap;color:#b9c7d6;font-size:12.5px;margin-bottom:10px";
+    box.appendChild(info);
+    const log = document.createElement("div");
+    log.style.cssText = "white-space:pre-wrap;color:#8ee08e;font-size:12.5px;min-height:1.6em;margin-top:8px";
+    box.appendChild(log);
+    const say = (msg) => {
+      log.textContent += msg + "\n";
+    };
+    const btn = (text, fn, primary) => {
+      const b = document.createElement("button");
+      b.textContent = text;
+      b.style.cssText = "margin:4px 6px 4px 0;padding:7px 12px;border-radius:8px;font-size:13.5px;" + "border:1px solid " + (primary ? "#3f8cff" : "#5a5a5a") + ";color:#fff;" + "background:" + (primary ? "#2f6fd0" : "#333") + ";cursor:pointer";
+      b.onclick = function () {
+        try {
+          fn();
+        } catch (e) {
+          say("出错：" + (e && e.message || e));
+        }
+      };
+      box.appendChild(b);
+      return b;
+    };
+    btn("从网络更新", async () => {
+      const bases = get.smartHotSources();
+      let lastErr = null;
+      for (const base of bases) {
+        say("更新源：" + base);
+        try {
+          const man = await get.smartHotFromURL(base);
+          say("已写入 " + man.files.length + " 个文件" + (man.ver ? "，版本 " + man.ver : ""));
+          say("正在重启游戏…");
+          setTimeout(() => location.reload(), 900);
+          return;
+        } catch (e) {
+          lastErr = e;
+          say("这个源不行：" + (e && e.message || e));
+        }
+      }
+      say("全部更新源都失败：" + (lastErr && lastErr.message || lastErr || "未知错误"));
+      say("可以把 3 个 js + version.json 打成 zip 用「本地 zip 导入」");
+    }, true);
+    btn("本地 zip 导入", () => {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = ".zip,application/zip";
+      input.style.display = "none";
+      input.onchange = async () => {
+        const f = input.files && input.files[0];
+        if (!f) {
+          return;
+        }
+        say("读取 " + f.name + " …");
+        try {
+          const mod = await import("/node_modules/.pnpm/jszip@2.7.0/node_modules/jszip/lib/index.js");
+          const JSZip = mod.default || mod;
+          const zip = await JSZip.loadAsync(f);
+          const files = {};
+          for (const p of get.smartHotFiles()) {
+            const e = zip.file(p);
+            if (e) {
+              files[p] = await e.async("string");
+            }
+          }
+          let ver = "";
+          const vf = zip.file("version.json");
+          if (vf) {
+            try {
+              ver = String(JSON.parse(await vf.async("string")).ver || "");
+            } catch (e0) {
+            }
+          }
+          const man = await get.smartHotFromText(files, ver, "zip");
+          say("已写入 " + man.files.length + " 个文件" + (ver ? "，版本 " + ver : ""));
+          say("正在重启游戏…");
+          setTimeout(() => location.reload(), 900);
+        } catch (e) {
+          say("失败：" + (e && e.message || e));
+        }
+      };
+      document.body.appendChild(input);
+      input.click();
+    });
+    btn("清除热更", async () => {
+      await get.smartHotClear();
+      say("已清掉热更，重启后回 APK 内置版本");
+      setTimeout(() => location.reload(), 900);
+    });
+    btn("改更新源", () => {
+      const v = window.prompt("更新源根地址（指向放 version.json 的目录）", get.smartHotSource());
+      if (v) {
+        try {
+          localStorage.setItem("noname_hot_source", String(v).replace(/\/+$/, ""));
+        } catch (e) {
+        }
+        say("已保存：" + get.smartHotSource() + "（关掉面板再点开可刷新显示）");
+      }
+    });
+    btn("关闭", () => {
+      if (box.parentNode) {
+        box.parentNode.removeChild(box);
+      }
+    });
+    document.body.appendChild(box);
+  }
+
+  /**
+   * 生成对战日志文本（敌友判定记录 + 玩家快照 + 最近若干轮的出牌/伤害）。
+   */
+  smartExportLog() {
+    const now = /* @__PURE__ */ new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+    const filename = `无名杀AI日志-${stamp}.txt`;
+    const name = (p) => {
+      if (!p) return "?";
+      try {
+        return get.translation(p) || p.name || "?";
+      } catch (e) {
+        return p && p.name || "?";
+      }
+    };
+    const cardName = (c) => {
+      if (!c) return "?";
+      try {
+        return get.translation(c) || c.name || "?";
+      } catch (e) {
+        return c && c.name || "?";
+      }
+    };
+    const lines = [];
+    let verTag = "?";
+    try {
+      verTag = lib && lib.version || typeof window !== "undefined" && window.noname_update && window.noname_update.version || lib.noname_update && lib.noname_update.version || "?";
+    } catch (e) {
+    }
+    lines.push("【无名杀 AI 对战日志】" + verTag);
+    lines.push("时间：" + now.toLocaleString());
+    lines.push("模式：" + (lib.config && lib.config.mode || "-") + "　当前轮次：" + (game && game.roundNumber || 0));
+    let sit = 0;
+    try {
+      sit = get.smartSituation(game.me);
+    } catch (e) {
+    }
+    lines.push(`局势值：${sit.toFixed(2)}（>0 主忠占优，<0 反贼占优，0≈均势）`);
+    lines.push("");
+    lines.push("【玩家快照】（身份仅日志可见）");
+    const ps = (game && game.players || []).concat(game && game.dead || []).sort((a, b) => {
+      const sa = typeof a.seatNum === "number" ? a.seatNum : 999;
+      const sb = typeof b.seatNum === "number" ? b.seatNum : 999;
+      return sa - sb;
+    });
+    let lAlive = 0, lTotal = 0, rAlive = 0, rTotal = 0;
+    for (const p of ps) {
+      const alive = typeof p.isAlive === "function" ? p.isAlive() : p.hp > 0;
+      if (p.identity === "zhu" || p.identity === "zhong") {
+        lTotal++;
+        if (alive) lAlive++;
+      }
+      if (p.identity === "fan") {
+        rTotal++;
+        if (alive) rAlive++;
+      }
+    }
+    lines.push(`主忠存活 ${lAlive}/${lTotal}　反贼存活 ${rAlive}/${rTotal}`);
+    ps.forEach((p, i) => {
+      const alive = typeof p.isAlive === "function" ? p.isAlive() : p.hp > 0;
+      let hand = "";
+      try {
+        hand = (p.getCards("h") || []).map(cardName).join("、");
+      } catch (e) {
+        hand = "";
+      }
+      let score = 0, helper = 0;
+      try {
+        score = get.smartTraitorScore(p);
+      } catch (e) {
+      }
+      try {
+        helper = p.identity === "nei" ? get.smartHelperScore(p) : 0;
+      } catch (e) {
+      }
+      const seat = typeof p.seatNum === "number" ? p.seatNum : i + 1;
+      lines.push(`座位${seat}　${name(p)}（${p.identity || "-"}）　${alive ? "活" : "死"}　血${p.hp}/${p.maxHp}　手牌${p.getCards ? p.getCards("h").length : 0}张${hand ? "：" + hand : ""}　嫌疑${score}　可借力${helper}`);
+    });
+    lines.push("");
+    const dbg = typeof _status !== "undefined" && _status.smartDebug || { items: [], events: [] };
+    lines.push(`【敌友态度改动记录】共 ${(dbg.items || []).length} 条（同轮同对只留最后一次；base→result，base 为 AI 原始态度）`);
+    const items = (dbg.items || []).slice().sort((a, b) => a.round - b.round);
+    let lastRound = -1;
+    for (const it of items) {
+      if (it.round !== lastRound) {
+        lines.push(`—— 第 ${it.round} 轮 ——`);
+        lastRound = it.round;
+      }
+      lines.push(`  ${it.from}(${it.fromId}) → ${it.to}(${it.toId})：${it.base.toFixed(2)} → ${it.result.toFixed(2)}　[局势${it.sit} 嫌疑${it.score} 可借力${it.helper}]`);
+    }
+    lines.push("");
+    const evAll = dbg.events || [];
+    const evIdle = evAll.filter((ev) => ev.type !== "内奸证据" && ev.type !== "内奸认定");
+    const evNei = evAll.filter((ev) => ev.type === "内奸证据");
+    lines.push(`【摆烂行为记录】共 ${evIdle.length} 条`);
+    for (const ev of evIdle.slice().sort((a, b) => a.round - b.round)) {
+      lines.push(`  第${ev.round}轮 ${ev.who}(${ev.id}) ${ev.type}：${ev.detail}`);
+    }
+    try {
+      const rows = [];
+      for (const p of game && game.players || []) {
+        if (!p || p === game.zhu) continue;
+        if (typeof p.isAlive === "function" && !p.isAlive()) continue;
+        const t = p.storage && p.storage.smartToss;
+        const pts = t && t.pts || 0;
+        if (pts > 0) rows.push({ who: (get.translation(p) || p.name || "").replace(/<[^>]+>/g, ""), pts: pts, reason: t.reason || "" });
+      }
+      rows.sort((a, b) => b.pts - a.pts);
+      let wipedWho = null, wipedOn = false;
+      try {
+        const vw = game.zhu || game.me || null;
+        wipedOn = !!(vw && get.smartFansWiped(vw));
+        if (wipedOn) wipedWho = get.smartNeiSuspect(vw);
+      } catch (e) {
+        wipedWho = null;
+      }
+      lines.push("");
+      lines.push(`【内奸嫌疑排行】${rows.length ? "" : "暂无（局面未明朗或没人弃过关键牌）"}`);
+      if (wipedOn) {
+        const wname = wipedWho ? (get.translation(wipedWho) || wipedWho.name || "").replace(/<[^>]+>/g, "") : "";
+        lines.push("  反贼已清：" + (wname ? "直接认定 " + wname : "暂无人可定（并列或无嫌疑）"));
+      }
+      for (const r of rows.slice(0, 6)) lines.push(`  ${r.who}：${r.pts} 分（${r.reason}）`);
+      if (rows.length) {
+        const top = rows[0];
+        const tie = rows.length > 1 && rows[1].pts === top.pts;
+        lines.push(`  认定：${top.pts > 0 && !tie ? top.who + "（" + top.pts + " 分，分最高）" : "并列最高，暂不认定"}`);
+      }
+      const ts = _status.smartDebug && _status.smartDebug.toss;
+      if (ts) lines.push(`  弃牌取证：检查 ${ts.checked || 0} 次 / 未明朗 ${ts.unclear || 0} / 无敌人 ${ts.foe || 0} / 非关键牌 ${ts.nocat || 0} / 记分 ${ts.pts || 0}`);
+    } catch (e) {
+    }
+    const evWipe = evAll.filter((ev) => ev.type === "内奸认定");
+    if (evWipe.length) {
+      lines.push("");
+      lines.push(`【内奸认定记录】共 ${evWipe.length} 条`);
+      for (const ev of evWipe.slice().sort((a, b) => a.round - b.round)) {
+        lines.push(`  第${ev.round}轮 ${ev.who}：${ev.detail}`);
+      }
+    }
+    if (evNei.length) {
+      lines.push("");
+      lines.push(`【内奸证据记录】共 ${evNei.length} 条`);
+      for (const ev of evNei.slice().sort((a, b) => a.round - b.round)) {
+        lines.push(`  第${ev.round}轮 ${ev.who}(${ev.id}) 对 ${ev.detail}`);
+      }
+    }
+    lines.push("");
+    const cu = _status.smartCardUse;
+    if (cu) {
+      lines.push(`【记牌调用】共 ${cu.total || 0} 次：出牌概率 ${cu.odds || 0} / 张数估计 ${cu.estimate || 0} / 逼杀估值 ${cu.forcedSha || 0} / 明牌查询 ${cu.knownQuery || 0}（有牌 ${cu.knownHit || 0}）`);
+      const ctxs = Object.keys(cu.ctx || {}).map((k) => [k, cu.ctx[k]]).sort((a, b) => b[1] - a[1]).slice(0, 12);
+      if (ctxs.length) lines.push("  按触发场景：" + ctxs.map(([k, v]) => k + "=" + v).join("　"));
+      lines.push("");
+    }
+    const su = game && game._smartSkillUse;
+    if (su) {
+      const rows = Object.keys(su).map((k) => [k, su[k]]).sort((a, b) => b[1].n - a[1].n);
+      const total = rows.reduce((a, b) => a + b[1].n, 0);
+      lines.push(`【技能使用统计】共 ${total} 次 / ${rows.length} 个技能，按发动次数排序：`);
+      const idMap = {};
+      for (const p of (game.players || []).concat(game.dead || [])) {
+        if (!p) continue;
+        const nm = (get.translation(p) || p.name || "").replace(/<[^>]+>/g, "");
+        if (nm) idMap[nm] = p.identity || "?";
+      }
+      const CAMPNAME = { M: "主忠", F: "反贼", N: "内奸", "?": "未明", S: "自己" };
+      const campOf = (id) => id === "zhu" || id === "zhong" ? "M" : id === "fan" ? "F" : id === "nei" ? "N" : "?";
+      for (const [k, r] of rows.slice(0, 25)) {
+        const domId = Object.keys(r.by || {}).sort((a, b) => r.by[b] - r.by[a])[0] || "?";
+        const domCamp = campOf(domId);
+        const to = {}, pairs = {};
+        for (const nm in r.tn || {}) {
+          const cnt = r.tn[nm];
+          let camp = "S";
+          if (nm !== "<自己>") {
+            camp = campOf(idMap[nm]);
+          }
+          to[camp] = (to[camp] || 0) + cnt;
+          const pk = domCamp + ">" + camp;
+          pairs[pk] = (pairs[pk] || 0) + cnt;
+        }
+        const toS = ["M", "F", "N", "?", "S"].filter((c) => to[c]).map((c) => CAMPNAME[c] + to[c]).join("/");
+        const pr = Object.keys(pairs).sort((a, b) => pairs[b] - pairs[a]).slice(0, 5).map((p) => p.split(">").map((x) => CAMPNAME[x]).join(">") + ":" + Math.round(pairs[p])).join(" ");
+        lines.push(`  ${k} ×${r.n}　目标：${toS}${pr ? "　" + pr : ""}`);
+      }
+      lines.push("");
+    }
+    const trickDisc = (dbg.trickDisc || []).slice().sort((a, b) => a.round - b.round);
+    lines.push(`【集智自检】集智武将弃掉进攻锦囊 ${trickDisc.length} 条（有敌人可打却弃掉＝估值偏低）`);
+    for (const td of trickDisc) lines.push(`  第${td.round}轮 ${td.who}(${td.id}) 弃置 ${td.cards}`);
+    const waste = (dbg.wasteDisc || []).slice().sort((a, b) => a.round - b.round);
+    const wasteBad = waste.filter((w) => w.badv).length;
+    lines.push(`【弃牌自检】强牌烂在手里被弃置 ${waste.length} 条，其中"有目标却没出"可疑 ${wasteBad} 条（其余是没有合法目标/响应牌，属正常）`);
+    for (const w of waste) lines.push(`  第${w.round}轮 ${w.who}(${w.id}) 弃置 ${w.cards}（${w.why}）`);
+    lines.push("");
+    const undoLog = (dbg.undoLog || []).slice().sort((a, b) => a.round - b.round);
+    const undoBad = undoLog.filter((u) => !u.ok);
+    lines.push(`【反悔自检】反悔 ${undoLog.length} 次，撤回后异常 ${undoBad.length} 次（手牌数/牌堆/重复牌/体力对不上）`);
+    for (const u of undoLog) lines.push(`  第${u.round}轮 ${u.who}(${u.id}) 撤回【${u.what}】：手牌 ${u.hand}、牌堆 ${u.pile}、体力 ${u.hp}${u.ghosts ? "（残留动画牌 " + u.ghosts + "）" : ""}${u.ok ? "" : "　异常：" + u.problems}`);
+    lines.push("");
+    lines.push("");
+    const rendeList = (dbg.rende || []).slice().sort((a, b) => a.round - b.round);
+    const rendeBad = rendeList.filter((r) => r.n > 2);
+    const rendeWhy = rendeBad.filter((r) => r.why);
+    const rendePlain = rendeBad.filter((r) => !r.why);
+    const rendeRound = {};
+    for (const r of rendeList) {
+      const k = (r.who || "?") + "#" + (r.round || 0);
+      if (!rendeRound[k]) rendeRound[k] = { n: 0, need: false, healed: false };
+      rendeRound[k].n += r.n || 0;
+      if (r.need) rendeRound[k].need = true;
+      if (r.healed) rendeRound[k].healed = true;
+    }
+    // 修25：只在“当时确实掉血、这轮又没回血”时才算白送；满血送 1 张是正常帮队友
+    const rendeWaste = Object.keys(rendeRound).filter((k) => rendeRound[k].n === 1 && rendeRound[k].need && !rendeRound[k].healed);
+    lines.push(`【仁德自检】仁德 ${rendeList.length} 次；局势多给 ${rendeWhy.length} 次（有理由，允许）、无理由超 2 张 ${rendePlain.length} 次（应当为 0）、只送 1 张没回血 ${rendeWaste.length} 次（白送，应为 0）`);
+    for (const r of rendeList) lines.push(`  第${r.round}轮 ${r.who}→${r.to} 给 ${r.n} 张：${r.cards}${r.healed ? "（这轮回血）" : ""}${r.why ? "（局势：" + r.why + "）" : ""}`);
+    lines.push("");
+    const selfFlow = (dbg.flow || []).slice();
+    const selfIdMap = {};
+    const selfPublic = {};
+    for (const p of ps) {
+      selfIdMap[name(p)] = p.identity || "?";
+      // 主公身份从开局起公开；其余身份默认隐藏，直到战报出现“XX的身份是…”
+      if (p.identity === "zhu" || p.identity === "mingzhong") selfPublic[name(p)] = true;
+    }
+    const selfMain = (x) => x === "zhu" || x === "zhong" || x === "mingzhong";
+    const selfSame = (a, b) => selfMain(a) && selfMain(b) || a === "fan" && b === "fan";
+    const selfStrip = (str) => String(str == null ? "" : str).replace(/<[^>]*>/g, "");
+    const selfCombat = ["杀", "火杀", "雷杀", "冰杀", "决斗", "火攻", "借刀", "南蛮入侵", "万箭齐发", "乱武", "奇袭", "水淹七军", "顺手牵羊", "过河拆桥", "乐不思蜀", "兵粮寸断"];
+    const selfForced = ["离间", "驱虎", "挑衅", "蛊惑", "借刀杀人", "流离", "乱武", "破怠", "焚城", "密诏", "危坠"];
+    const selfHits = [];
+    const selfHelp = [];
+    const selfNei = [];
+    const selfAoe = [];
+    const selfJudge = {};
+    let lastAoe = null;
+    for (let fi = 0; fi < selfFlow.length; fi++) {
+      const t = selfStrip(selfFlow[fi].text);
+      // 身份会随内奸继位等规则变化：优先采信战报中当时出现的“名字(身份)”标注，
+      // 避免用终局身份回贴早期行为造成“同阵营敌意”误报。
+      const idNow = t.match(/([^\s()]+?)\((zhu|zhong|mingzhong|fan|nei|commoner|unknown)\)/g) || [];
+      for (const im of idNow) {
+        const mm2 = im.match(/^([^\s()]+?)\(([a-z]+)\)$/);
+        if (mm2 && selfIdMap[mm2[1]] !== void 0) selfIdMap[mm2[1]] = mm2[2];
+      }
+      const pub = t.match(/^([^\s]+?)的身份是#?g?(主公|忠臣|反贼|内奸|明忠|平民)/);
+      if (pub) selfPublic[pub[1]] = true;
+      let jm = t.match(/([^\s]+?)被贴上了(乐不思蜀|兵粮寸断|闪电)/);
+      if (jm) (selfJudge[jm[1]] = selfJudge[jm[1]] || []).push(jm[2]);
+      jm = t.match(/([^\s]+?)(?:进行|弃置了|获得了)(乐不思蜀|兵粮寸断|闪电)/);
+      if (jm && selfJudge[jm[1]]) selfJudge[jm[1]] = selfJudge[jm[1]].filter((x) => x !== jm[2]);
+      let mm = t.match(/^([^\s]+?)对([^\s]+?)使用了(.+?)【/);
+      if (!mm) {
+        const m2 = t.match(/^([^\s]+?) 使用【(.+?)】→ ([^\s]+)/);
+        if (m2) mm = [null, m2[1], m2[3], m2[2]];
+      }
+      if (mm) {
+        const fromN = mm[1];
+        const toN = mm[2];
+        const cardN = String(mm[3] || "").replace(/【.*$/, "");
+        if (cardN === "南蛮入侵" || cardN === "万箭齐发" || cardN === "乱武") lastAoe = { from: fromN, card: cardN, i: fi };
+        if (toN.indexOf("自己") >= 0 || toN.indexOf("#b") >= 0) continue;
+        const aI = selfIdMap[fromN];
+        const bI = selfIdMap[toN];
+        const selfNeiCards = ["杀", "火杀", "雷杀", "冰杀", "决斗", "火攻", "借刀", "奇袭"];
+        if (bI === "nei" && selfPublic[toN] && (aI === "zhu" || aI === "zhong" || aI === "mingzhong" || aI === "fan") && selfNeiCards.some((c) => cardN.indexOf(c) === 0)) {
+          selfNei.push(`第${selfFlow[fi].round}轮 ${fromN}(${aI}) 打内奸 ${toN}(nei) ${cardN}`);
+        }
+        if (aI && bI && aI !== bI && selfSame(aI, bI) && selfPublic[toN]) {
+          if (selfCombat.some((c) => cardN.indexOf(c) === 0)) {
+            let helped = false;
+            if (cardN.indexOf("顺手牵羊") === 0 || cardN.indexOf("过河拆桥") === 0) {
+              const jz = selfJudge[toN] || [];
+              if (jz.length) helped = true;
+            }
+            let forced = "";
+            if (!helped) {
+              for (let k = Math.max(0, fi - 4); k < fi; k++) {
+                const pt = selfStrip(selfFlow[k].text);
+                for (const sk of selfForced) if (pt.indexOf("【" + sk + "】") >= 0) forced = sk;
+              }
+            }
+            if (helped) selfHelp.push(`第${selfFlow[fi].round}轮 ${fromN}(${aI})→${toN}(${bI}) ${cardN}　[帮忙：拆判定区]`);
+            else selfHits.push(`第${selfFlow[fi].round}轮 ${fromN}(${aI})→${toN}(${bI}) ${cardN}${forced ? "　[技能强制：" + forced + "]" : "　[AI 主动]"}`);
+          }
+        }
+        continue;
+      }
+      const tm = t.match(/^([^\s]+?)对([^\s]+?)使用了桃【/);
+      if (tm) {
+        const tfrom = tm[1];
+        const tto = tm[2];
+        if (tto.indexOf("自己") < 0 && tto.indexOf("#b") < 0) {
+          const aI2 = selfIdMap[tfrom];
+          const bI2 = selfIdMap[tto];
+          const aMain = aI2 === "zhu" || aI2 === "zhong" || aI2 === "mingzhong";
+          const bMain = bI2 === "zhu" || bI2 === "zhong" || bI2 === "mingzhong";
+          if (aMain && bI2 === "nei" || aI2 === "fan" && bMain) {
+            selfHits.push(`第${selfFlow[fi].round}轮 ${tfrom}(${aI2}) 用桃救 ${tto}(${bI2})　[救敌人]`);
+          }
+        }
+        continue;
+      }
+      const dm = t.match(/^([^\s]+?)受到了来自(.+?)的[^。]*?伤害/);
+      if (dm) {
+        const toN = dm[1];
+        const fromN = dm[2].trim();
+        const aI = selfIdMap[fromN];
+        const bI = selfIdMap[toN];
+        if (aI && bI && aI !== bI && selfSame(aI, bI) && selfPublic[toN]) {
+          const near = selfFlow.slice(fi, fi + 5).map((x) => selfStrip(x.text)).join("");
+          const eleDmg = /[火雷]属性伤害/.test(t);
+          const chain = eleDmg && near.indexOf("解除连环") >= 0;
+          let multi = false;
+          for (let k = Math.max(0, fi - 6); k < Math.min(selfFlow.length, fi + 6); k++) {
+            if (k === fi) continue;
+            const ot = selfStrip(selfFlow[k].text);
+            if (ot.indexOf("受到了来自" + fromN) >= 0) { multi = true; break; }
+          }
+          if (lastAoe && lastAoe.from === fromN && fi - lastAoe.i <= 12) {
+            selfAoe.push(`第${selfFlow[fi].round}轮 ${fromN}(${aI}) 的${lastAoe.card} 波及 ${toN}(${bI})`);
+            continue;
+          }
+          if (chain) {
+            selfAoe.push(`第${selfFlow[fi].round}轮 ${fromN}(${aI}) 火/雷伤害经铁索传导到 ${toN}(${bI})`);
+            continue;
+          }
+          if (multi) {
+            selfAoe.push(`第${selfFlow[fi].round}轮 ${fromN}(${aI}) 群体/技能伤害连带 ${toN}(${bI})`);
+            continue;
+          }
+        }
+        if (aI && bI && aI !== bI && selfSame(aI, bI) && selfPublic[toN]) {
+          let forcedD = "";
+          for (let k = Math.max(0, fi - 14); k < fi; k++) {
+            const pt = selfStrip(selfFlow[k].text);
+            for (const sk of selfForced) if (pt.indexOf("【" + sk + "】") >= 0) forcedD = sk;
+          }
+          selfHits.push(`第${selfFlow[fi].round}轮 ${fromN}(${aI}) 伤害 ${toN}(${bI})　${forcedD ? "[技能强制：" + forcedD + "]" : "[AI 主动伤害]"}`);
+        }
+      }
+    }
+    const selfAct = selfHits.filter((h) => h.indexOf("[AI 主动") >= 0).length;
+    lines.push(`【敌友自检】同阵营敌意 ${selfHits.length} 条，其中 AI 主动 ${selfAct} 条（AI 主动 = 自己要修的；技能强制、帮忙拆判定区、AOE 波及不算）`);
+    for (const h of selfHits.slice(0, 15)) lines.push("  !" + h);
+    if (selfHits.length > 15) lines.push(`  ...另有 ${selfHits.length - 15} 条`);
+    if (selfAoe.length) {
+      lines.push(`【群体波及】${selfAoe.length} 条（AOE/铁索传导/群体技能溅到同阵营，不计入主动敌意）`);
+      for (const h of selfAoe.slice(0, 8)) lines.push("  ~" + h);
+    }
+    const thefts = game && game._smartTheft || [];
+    if (thefts.length) {
+      lines.push(`【偷牌自检】技能/无牌转移拿走主忠的牌 ${thefts.length} 条（已计入该角色嫌疑）`);
+      for (const x of thefts.slice(0, 10)) lines.push(`  第${x.round}轮 ${x.who} 从 ${x.to} 拿走 ${x.card}`);
+    }
+    if (selfNei.length) {
+      lines.push(`【打内奸自检】主忠/反贼 对内奸出手 ${selfNei.length} 条（反贼满编时属于帮对面）`);
+      for (const h of selfNei.slice(0, 10)) lines.push("  ~" + h);
+      if (selfNei.length > 10) lines.push(`  ...另有 ${selfNei.length - 10} 条`);
+    }
+    if (selfHelp.length) {
+      lines.push(`【敌友自检·帮忙】同阵营拆判定区 ${selfHelp.length} 条（拆乐/兵/闪电属于帮忙，不计入敌意）`);
+      for (const h of selfHelp.slice(0, 10)) lines.push("  +" + h);
+      if (selfHelp.length > 10) lines.push(`  ...另有 ${selfHelp.length - 10} 条`);
+    }
+    const groupHits = [];
+    for (let gi = 0; gi < selfFlow.length; gi++) {
+      const gt = selfStrip(selfFlow[gi].text);
+      const um = gt.match(/^(.+?)对(.+?)使用了(五谷丰登|桃园结义)【/);
+      if (!um) continue;
+      const fromN = um[1].trim();
+      const cardK = um[3];
+      const owner = selfIdMap[fromN];
+      if (!owner) continue;
+      let allyB = 0, foeB = 0;
+      for (let k = gi + 1; k < Math.min(gi + 14, selfFlow.length); k++) {
+        const pt = selfStrip(selfFlow[k].text);
+        if (/的回合开始/.test(pt) || /^.+对.+使用了/.test(pt)) break;
+        let ben = "";
+        if (cardK === "五谷丰登") {
+          const bm = pt.match(/^(.+?)选择了/);
+          if (bm) ben = bm[1].trim();
+        } else {
+          const bm = pt.match(/^(.+?)回复了一点体力/);
+          if (bm) ben = bm[1].trim();
+        }
+        if (!ben) continue;
+        const bi = selfIdMap[ben];
+        if (!bi) continue;
+        if (bi === owner || selfSame(owner, bi)) allyB++;
+        else foeB++;
+      }
+      if (allyB < foeB) groupHits.push(`第${selfFlow[gi].round}轮 ${fromN}(${owner}) 放【${cardK}】：己方受益 ${allyB} 人、敌方受益 ${foeB} 人`);
+    }
+    const gstats = typeof game !== "undefined" && game && game._smartGuardCount || {};
+    lines.push(`【规则触发】主公守卫 ${gstats.zhu || 0} 次、AOE 判负 ${gstats.zhuAoe || 0} 次、AOE 主公让行 ${gstats.zhuAoeFree || 0} 次、救人守卫 ${gstats.tao || 0} 次、打内奸守卫 ${gstats.nei || 0} 次、打内奸拦截 ${gstats.neiUse || 0} 次、内奸已咬我方放行 ${gstats.neiPass || 0} 次、内奸残血收人放行 ${gstats.neiOpen || 0} 次、团体牌拦截 ${gstats.group || 0} 次、集智锦囊加成 ${gstats.trickDraw || 0} 次、仁德桃自食压制 ${gstats.rendeTao || 0} 次、酒前置压制 ${gstats.jiuHold || 0} 次、火攻让位无中 ${gstats.huogongWuzhong || 0} 次、反悔 ${gstats.undo || 0} 次、延时锦囊放行 ${gstats.delayFree || 0} 次、延时锦囊出手 ${gstats.delayUse || 0} 次、延时锦囊让位 ${gstats.delayHold || 0} 次、团体牌让位 ${gstats.groupHold || 0} 次、AOE 净收益放行 ${gstats.aoeNet || 0} 次、AOE 净收益拦下 ${gstats.aoeNetNo || 0} 次、仁德溢出送牌 ${gstats.rendeOverflow || 0} 次、狂斧自伤拦截 ${gstats.kuangGuard || 0} 次、防具免疫让位 ${gstats.armor || 0} 次、团体无懈判定 ${gstats.wuxieGroup || 0} 次、残血吃桃 ${gstats.taoEat || 0} 次、身份未明缓手 ${gstats.unknownHold || 0} 次、内奸证据放行 ${gstats.neiEvidence || 0} 次、内奸打主放开 ${gstats.neiZhu || 0} 次、内奸护盾 ${gstats.neiShield || 0} 次、内奸不拆盾 ${gstats.neiLoyalSave || 0} 次、内奸放弃打主 ${gstats.neiZhuHold || 0} 次、内奸装忠收残 ${gstats.neiEndLoyal || 0} 次、内奸压忠 ${gstats.neiPressureLoyal || 0} 次（按候选目标计数，不是出牌次数）`);
+    const heals = (typeof _status !== "undefined" && _status.smartDebug && _status.smartDebug.healSmall || []).slice();
+    if (heals.length) {
+      const badHeal = heals.filter((h) => h.att < 0 || h.who.indexOf("(nei)") >= 0 && h.to.indexOf("(zhu)") >= 0);
+      lines.push(`【结姻/青囊自检】回血 ${heals.length} 次，给敌人/内奸给主公回血 ${badHeal.length} 次（应为 0）`);
+      for (const h of heals.slice(0, 10)) lines.push(`  ${badHeal.indexOf(h) >= 0 ? "!" : " "}第${h.round}轮 ${h.who} → ${h.to}　态度${h.att}　自己${h.selfHp}　弃${h.cards}`);
+      if (heals.length > 10) lines.push(`  ...另有 ${heals.length - 10} 次`);
+    }
+    const aoeDbg = (dbg.aoe || []).slice(-6);
+    if (aoeDbg.length) {
+      lines.push(`【AOE 判定明细】`);
+      for (const a of aoeDbg) lines.push(`  第${a.round}轮 ${a.who} 的${get.translation(a.card)}：敌命中${a.eHits} 己命中${a.aHits} 敌方收益${Math.round(a.enemy * 10) / 10} 己方损失${Math.round(a.ally * 10) / 10} 净${Math.round(a.net * 10) / 10}`);
+    }
+    lines.push(`【团体牌自检】五谷丰登/桃园结义 净亏 ${groupHits.length} 条（己方受益人数少于敌方即为亏）`);
+    for (const h of groupHits.slice(0, 10)) lines.push("  !" + h);
+    if (groupHits.length > 10) lines.push(`  ...另有 ${groupHits.length - 10} 条`);
+    lines.push("");
+    const history = typeof _status !== "undefined" && _status.globalHistory || [];
+    const startRound = Math.max(0, history.length - 12);
+    const flow = selfFlow;
+    lines.push(`【出牌流水（原版记录，全量 ${flow.length} 条，按时间正序）】`);
+    for (const it of flow) {
+      lines.push(`  [第${it.round}轮] ${it.text}`);
+    }
+    lines.push("");
+    lines.push(`【出牌与体力变化（最近 ${Math.min(12, history.length)} 个行动回合；编号是历史记录序号，不等于游戏轮次）】`);
+    for (let r = startRound; r < history.length; r++) {
+      const round = history[r] || {};
+      lines.push(`—— 回合 #${r + 1} ——`);
+      for (const evt of round.useCard || []) {
+        if (!evt) continue;
+        lines.push(`  ${name(evt.player)} 使用【${cardName(evt.card)}】→ ${(evt.targets || []).map(name).join("、") || "无目标"}`);
+      }
+      for (const evt of round.changeHp || []) {
+        if (!evt || !evt.num) continue;
+        let src = null;
+        try {
+          const pv = evt.parent;
+          if (pv && pv.name === "damage" && pv.player) src = pv.player;
+        } catch (e) {
+        }
+        lines.push(`  ${src ? name(src) + " → " : ""}${name(evt.player)} 体力${evt.num > 0 ? "+" : ""}${evt.num}`);
+      }
+    }
+    lines.push("");
+    lines.push("（把整份文件或上面任意一行发给我，就能定位到具体判定。）");
+    return { text: lines.join("\r\n"), filename };
+  }
+  /**
+   * 保存文本：桌面版写到桌面，否则走浏览器下载。
+   */
+  smartSaveText(text, filename) {
+    try {
+      if (lib.node && lib.node.fs && lib.node.path) {
+        const fs = lib.node.fs;
+        const path = lib.node.path;
+        let dir = null;
+        try {
+          const root = process.cwd();
+          const logDir = path.join(root, "log");
+          if (!fs.existsSync(logDir)) fs.mkdirSync(logDir, { recursive: true });
+          if (fs.existsSync(logDir)) dir = logDir;
+        } catch (e) {
+        }
+        if (!dir) {
+          try {
+            const env = process["env"] || {};
+            const home = env.USERPROFILE || env.HOME || "";
+            const desk = home ? path.join(home, "Desktop") : "";
+            if (desk && fs.existsSync(desk)) dir = desk;
+          } catch (e) {
+          }
+        }
+        if (!dir) dir = process.cwd();
+        const full = path.join(dir, filename);
+        fs.writeFileSync(full, text, "utf-8");
+        return full;
+      }
+    } catch (e) {
+    }
+    try {
+      const cap = typeof window !== "undefined" ? window.Capacitor : null;
+      const isNative = cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform();
+      if (isNative && typeof game !== "undefined" && game && typeof game.writeFile === "function") {
+        return new Promise((resolve) => {
+          let settled = false;
+          const finish = (err) => {
+            if (settled) return;
+            settled = true;
+            if (err) {
+              const msg = err && err.message ? err.message : String(err);
+              resolve("导出失败：" + msg + "\n把这句话截图发我。");
+            } else {
+              resolve("log/" + filename);
+            }
+          };
+          try {
+            game.writeFile(text, "log", filename, finish);
+          } catch (e) {
+            finish(e);
+          }
+          setTimeout(() => finish(null), 8e3);
+        });
+      }
+    } catch (e) {
+    }
+    try {
+      const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(a.href), 3e3);
+    } catch (e) {
+    }
+    return filename;
+  }
+  smartConfig() {
+    if (get._smartConfig) return get._smartConfig;
+    const external = typeof window !== "undefined" && window.__SMART_CONFIG || lib && lib.smartConfig;
+    const mode = lib && lib.smartAIMode || external && external.defaultMode || "fair";
+    const weights = {
+      alive: 0.24,
+      hp: 0.24,
+      hand: 0.18,
+      equip: 0.16,
+      delay: 0.10,
+      zhuRisk: 0.18,
+      tempo: 0.08,
+      evidence: 0.75
+    };
+    const profiles = {
+      fair: { searchBudget: 24, posteriorTemp: 1.15, oracle: false, weights },
+      strong: { searchBudget: 64, posteriorTemp: 0.95, oracle: false, weights: { ...weights, evidence: 0.9, tempo: 0.12 } },
+      oracle: { searchBudget: 80, posteriorTemp: 0.65, oracle: true, weights: { ...weights, evidence: 1.2 } }
+    };
+    if (external && external.modes) Object.assign(profiles, external.modes);
+    get._smartConfig = { mode, ...profiles[mode] || profiles.fair, profiles };
+    return get._smartConfig;
+  }
+  smartW(name, fallback) {
+    const cfg = get.smartConfig();
+    return cfg.weights && name in cfg.weights ? cfg.weights[name] : fallback;
+  }
+  smartSoftmax(scores, temp) {
+    const entries = Object.entries(scores || {});
+    if (!entries.length) return {};
+    temp = temp || 1;
+    const max = Math.max(...entries.map(([, v]) => v));
+    let sum = 0;
+    const out = {};
+    for (const [k, v] of entries) {
+      const z = Math.exp((v - max) / temp);
+      out[k] = z;
+      sum += z;
+    }
+    for (const k in out) out[k] /= sum;
+    return out;
+  }
+  smartRoleTemplate(total) {
+    const fan = Math.max(1, Math.ceil(total / 2));
+    const nei = 1;
+    const zhong = Math.max(0, total - fan - nei - 1);
+    return { zhu: 1, zhong, fan, nei };
+  }
+  smartRoleProbs(viewer, target) {
+    const roles = ["zhu", "zhong", "fan", "nei"];
+    if (_status._smartRoleProbsCalc) return { zhu: 0.25, zhong: 0.25, fan: 0.25, nei: 0.25 };
+    _status._smartRoleProbsCalc = true;
+    try {
+    const known = get.smartKnowId(viewer, target);
+    if (known) return Object.fromEntries(roles.map((r) => [r, r === known ? 1 : 0]));
+    const total = game.players.length;
+    const template = get.smartRoleTemplate(total);
+    const remaining = { ...template };
+    let unknownNum = 0;
+    for (const p of game.players) {
+      const id = get.smartKnowId(viewer, p);
+      if (!id) {
+        unknownNum++;
+        continue;
+      }
+      remaining[id]--;
+    }
+    const priors = {};
+    for (const r of roles) priors[r] = Math.max(0.02, (remaining[r] || 0) / Math.max(1, unknownNum));
+    const zhu = game.zhu;
+    const scores = {};
+    for (const r of roles) scores[r] = Math.log(priors[r]);
+    try {
+      const attZhu = get.attitude(target, zhu);
+      if (attZhu < -0.5) {
+        scores.fan += 1.25;
+        scores.nei += 0.85;
+      } else if (attZhu > 0.5) {
+        scores.zhong += 1.05;
+      }
+    } catch (e) {
+    }
+    for (const p of game.players) {
+      if (p === target) continue;
+      const id = get.smartKnowId(viewer, p);
+      if (!id) continue;
+      const att = get.attitude(target, p);
+      if (id === "fan") {
+        if (att < -0.5) scores.zhong += 1.0;
+        else if (att > 0.5) {
+          scores.fan += 0.55;
+          scores.nei += 0.35;
+        }
+      } else if (id === "zhu" || id === "zhong") {
+        if (att < -0.5) {
+          scores.fan += 1.0;
+          scores.nei += 0.7;
+        }
+      }
+    }
+    let neiEvidence = 0;
+    try {
+      // smartNeiEvidence 返回的是证据对象 {score,helpF,idle,reasons}；
+      // 直接当数字做乘法会得到 NaN，把整套角色后验概率毒成 NaN（局势值随之失真）。
+      const evdObj = get.smartNeiEvidence(viewer, target);
+      neiEvidence = evdObj && typeof evdObj === "object" ? evdObj.score || 0 : evdObj || 0;
+    } catch (e) {
+    }
+    scores.nei += Math.max(-1.5, Math.min(2.5, neiEvidence * 0.45));
+    const cfg = get.smartConfig();
+    const probs = get.smartSoftmax(scores, cfg.posteriorTemp);
+    let sum = 0;
+    for (const r of roles) {
+      probs[r] = (probs[r] || 0) * priors[r];
+      sum += probs[r];
+    }
+    for (const r of roles) probs[r] /= sum;
+    return probs;
+    } finally {
+      _status._smartRoleProbsCalc = false;
+    }
+  }
+  smartBeliefKey(viewer) {
+    // 只用阶段级信息：手牌数/牌堆数会被“每次出牌、每张牌进出处理区”改写，
+    // 一旦进 key 就会让信念在 get.effect 里被反复重建，造成每次出牌卡半秒。
+    const parts = [game.roundNumber || 0, game.phaseNumber || 0];
+    let alive = 0;
+    for (const p of game.players) {
+      const isAlive = p && typeof p.isAlive === "function" ? (p.isAlive() ? 1 : 0) : 1;
+      if (isAlive) alive++;
+      parts.push(p && p.playerid || "?", isAlive, p && p.hp);
+    }
+    parts.push("a" + alive);
+    return parts.join("|");
+  }
+  smartBelief(viewer) {
+    viewer = viewer || game.me;
+    if (!viewer || !game || !game.players) return null;
+    const key = get.smartBeliefKey(viewer);
+    const store = get._smartBeliefStore || (get._smartBeliefStore = {});
+    const vid = viewer.playerid || viewer.name;
+    const slot = store[vid];
+    if (slot && slot.key === key) return slot;
+    if (_status._smartBeliefCalc) return null;
+    _status._smartBeliefCalc = true;
+    try {
+      const pool = get.smartUnknownPool(viewer);
+      const roles = {};
+      const hand = {};
+      const watch = ["sha", "shan", "tao", "jiu", "wuxie"];
+      for (const p of game.players) {
+        roles[p.playerid] = get.smartRoleProbs(viewer, p);
+        hand[p.playerid] = {};
+        for (const name of watch) {
+          hand[p.playerid][name] = {
+            p: get.smartCardOdds(p, name, viewer),
+            ev: get.smartCountEstimate(p, name, viewer)
+          };
+        }
+      }
+      const belief = {
+        viewer,
+        key,
+        round: game.roundNumber || 0,
+        pool,
+        roles,
+        hand,
+        publicCounts: {
+          zhu: get.smartPublicRoleCount(viewer, "zhu"),
+          zhong: get.smartPublicRoleCount(viewer, "zhong"),
+          fan: get.smartPublicRoleCount(viewer, "fan"),
+          nei: get.smartPublicRoleCount(viewer, "nei")
+        },
+        census: {
+          deck: ui.cardPile && ui.cardPile.childNodes.length || 0,
+          discard: ui.discardPile && ui.discardPile.childNodes.length || 0
+        }
+      };
+      get._smartBelief = belief;
+      store[vid] = belief;
+      return belief;
+    } finally {
+      _status._smartBeliefCalc = false;
+    }
+  }
+  smartEquipValue(player) {
+    let v = 0;
+    try {
+      for (const pos of ["equip1", "equip2", "equip3", "equip4", "equip5"]) {
+        const c = player.getEquip(pos);
+        if (!c) continue;
+        if (pos === "equip1") v += 1.1;
+        else if (pos === "equip2") v += 0.9;
+        else v += 0.55;
+      }
+    } catch (e) {
+    }
+    return v;
+  }
+  smartDelayPressure(player) {
+    let v = 0;
+    try {
+      for (const c of player.getCards("j") || []) {
+        if (c.name === "lebu") v += 1.2;
+        else if (c.name === "bingliang") v += 1.0;
+        else if (c.name === "shandian") v += 0.45;
+      }
+    } catch (e) {
+    }
+    return v;
+  }
+  smartMaterial(player, probs) {
+    const alive = typeof player.isAlive === "function" ? player.isAlive() : player.hp > 0;
+    const hp = Math.max(0, player.hp) / Math.max(1, player.maxHp);
+    const hand = Math.min(1.5, (typeof player.countCards === "function" ? player.countCards("h") : 0) / Math.max(1, player.maxHp));
+    const equip = Math.min(1.5, get.smartEquipValue(player) / 2);
+    const delay = get.smartDelayPressure(player);
+    let s = get.smartW("alive", 0.24) * (alive ? 1 : 0) + get.smartW("hp", 0.24) * hp + get.smartW("hand", 0.18) * hand + get.smartW("equip", 0.16) * equip - get.smartW("delay", 0.1) * delay;
+    if (player === game.zhu) {
+      const zhuRisk = (1 - hp) * get.smartW("zhuRisk", 0.18) + (hand <= 0.05 ? 0.12 : 0);
+      s -= zhuRisk;
+    }
+    return Math.max(0, s);
+  }
+  smartRoleUtility(viewer) {
+    viewer = viewer || game.me;
+    const belief = get.smartBelief(viewer);
+    if (!belief) return 0;
+    const selfId = get.smartKnowId(viewer, viewer);
+    const balance = get.smartSituation(viewer);
+    if (selfId === "nei") {
+      const own = get.smartMaterial(viewer, belief.roles[viewer.playerid]);
+      return Math.max(-1, Math.min(1, -Math.abs(balance) * 0.8 + own * 0.35));
+    }
+    if (selfId === "fan") return -balance;
+    return balance;
+  }
+  /**
+   * 观察者局势值：正数表示主忠方占优，负数表示反贼方占优。
+   * 身份未知者不再按真实底牌分组，而是按身份后验概率分摊到各方。
+   */
+  smartSituation(viewer) {
+    viewer = viewer || game.me;
+    if (lib.smartAI === false || !game || !game.zhu || !game.players || !viewer) return 0;
+    const bkey = get.smartBeliefKey(viewer);
+    const cache = get._smartSitCache || (get._smartSitCache = {});
+    const vid = viewer.playerid || viewer.name;
+    const c = cache[vid];
+    if (c && c.key === bkey) return c.value;
+    if (_status._smartSituationCalc) return 0;
+    _status._smartSituationCalc = true;
+    try {
+      const belief = get.smartBelief(viewer);
+      if (!belief) return 0;
+      let main = 0, rebel = 0, mass = 0;
+      for (const p of game.players) {
+        const probs = belief.roles[p.playerid] || {};
+        const material = get.smartMaterial(p, probs);
+        const mMass = (probs.zhu || 0) + (probs.zhong || 0);
+        const fMass = probs.fan || 0;
+        main += material * mMass;
+        rebel += material * fMass;
+        mass += mMass + fMass;
+      }
+      if (!mass) return 0;
+      const val = Math.max(-1, Math.min(1, (main - rebel) / mass));
+      cache[vid] = { key: bkey, value: val };
+      return val;
+    } finally {
+      _status._smartSituationCalc = false;
+    }
+  }
+  smartTargetedNames() {
+    return ["sha", "juedou", "huogong", "shunshou", "guohe", "lebu", "bingliang", "qizha"];
+  }
+  smartAoeNames() {
+    return ["nanman", "wanjian", "luanwu"];
+  }
+  smartTurnKey(player) {
+    if (!player || !game || !game.players) return "";
+    // 阶段级 key：手牌数每出一张牌都会变，若进 key 会导致每个出牌动作都重算整套搜索。
+    return (player.playerid || player.name) + "@" + get.smartBeliefKey(player);
+  }
+  /**
+   * 搜索内部使用的轻量牌序分：不进入 get.order，避免 get.order → smartBeam → 本函数 → get.order 的无限递归。
+   */
+  smartQuickOrder(card, player) {
+    if (!card) return 0;
+    const name = card.name;
+    let bonus = 0;
+    if (name === "wuzhong") bonus = 6.5;
+    else if (name === "tao") bonus = 6;
+    else if (name === "sha") bonus = 5;
+    else if (name === "nanman" || name === "wanjian") bonus = 4.5;
+    else if (name === "lebu" || name === "bingliang" || name === "shandian") bonus = 4;
+    else if (name === "guohe" || name === "shunshou" || name === "juedou" || name === "huogong" || name === "tiesuo") bonus = 3.5;
+    else if (name === "jiu") bonus = 3;
+    else if (name === "shan") bonus = 1.2;
+    let base = 0;
+    try {
+      base = get.value(card, player) || 0;
+    } catch (e) {
+      base = 0;
+    }
+    return bonus + Math.min(3, base / 2);
+  }
+  smartCandidateActions(player) {
+    if (!player || !game || !game.players) return [];
+    if (_status._smartCandCalc) return [];
+    const custKey = get.smartTurnKey(player);
+    const cachedCand = get._smartCandCache;
+    if (cachedCand && cachedCand.key === custKey) return cachedCand.list;
+    _status._smartCandCalc = true;
+    try {
+    let hand = [];
+    try {
+      hand = player.getCards("h") || [];
+    } catch (e) {
+      hand = [];
+    }
+    if (hand.length > 10) hand = hand.slice(0, 10);
+    const targeted = get.smartTargetedNames();
+    const aoe = get.smartAoeNames();
+    const list = [];
+    let aliveOthers = game.players.filter((p) => p && p !== player && typeof p.isAlive === "function" && p.isAlive());
+    // 目标裁剪：先按“血量低 + 敌意高”粗排，只对前 4 个目标做完整 get.effect，
+    // 避免 8 人局每张杀都算 7 次 effect。
+    if (aliveOthers.length > 3) {
+      aliveOthers = aliveOthers
+        .map((p) => {
+          let att = 0;
+          try {
+            att = get.attitude(player, p) || 0;
+          } catch (e) {
+            att = 0;
+          }
+          return { p, k: (p.hp || 0) * 2 + att };
+        })
+        .sort((a, b) => a.k - b.k)
+        .slice(0, 3)
+        .map((o) => o.p);
+    }
+    for (const card of hand) {
+      if (!card || !card.name) continue;
+      const needTarget = targeted.indexOf(card.name) >= 0;
+      const isAoe = aoe.indexOf(card.name) >= 0;
+      const targets = needTarget ? aliveOthers : [null];
+      for (const target of targets) {
+        try {
+          if (target && typeof player.canUse === "function" && !player.canUse(card, target, false)) continue;
+        } catch (e) {
+        }
+        let score = 0;
+        try {
+          score = target ? get.effect(target, card, player, player) || 0 : get.smartQuickOrder(card, player) || 0;
+        } catch (e) {
+          score = 0;
+        }
+        list.push({
+          card,
+          target,
+          score,
+          name: card.name,
+          kind: isAoe ? "aoe" : get.type(card) || "card"
+        });
+      }
+    }
+    list.sort((a, b) => b.score - a.score);
+    const cfg = get.smartConfig();
+    const out = list.slice(0, cfg.searchBudget);
+    get._smartCandCache = { key: custKey, list: out };
+    return out;
+    } finally {
+      _status._smartCandCalc = false;
+    }
+  }
+  smartBeam(player) {
+    if (_status._smartBeamCalc) return { best: null, ranking: [] };
+    _status._smartBeamCalc = true;
+    try {
+    const cached = get._smartBeamCache;
+    const cacheKey = get.smartTurnKey(player);
+    if (cached && cached.key === cacheKey) return cached.result;
+    const first = get.smartCandidateActions(player);
+    if (!first.length) return { best: null, ranking: [] };
+    const gamma = 0.55;
+    let ranking;
+    {
+      ranking = first.map((action) => {
+        const remaining = first.filter((other) => other.card !== action.card);
+        const follow = remaining[0] || { score: 0, target: null, name: "" };
+        let synergy = 0;
+        if (action.target && follow.target && action.target === follow.target) {
+          if ((action.name === "guohe" || action.name === "shunshou") && get.tag(follow.card, "damage")) synergy += 1.4;
+          if (action.name === "tiesuo" && follow.card && follow.card.nature) synergy += 1.2;
+        }
+        if (action.name === "jiu" && follow.name === "sha") synergy += 1;
+        return { ...action, follow, total: action.score + gamma * follow.score + synergy };
+      });
+      ranking.sort((a, b) => b.total - a.total);
+    }
+    const result = { best: ranking[0], ranking };
+    get._smartBeamCache = { key: cacheKey, result };
+    return result;
+    } finally {
+      _status._smartBeamCalc = false;
+    }
+  }
+  smartKillLine(player, target) {
+    const res = { pKill: 0, ev: 0, parts: [] };
+    if (!player || !target || !target.hp) return res;
+    let hand = [];
+    try {
+      hand = player.getCards("h") || [];
+    } catch (e) {
+      hand = [];
+    }
+    const dmg = get.smartKillDamage(player, target, hand);
+    const pShan = get.smartCardOdds(target, "shan", player);
+    const pSha = get.smartCardOdds(target, "sha", player);
+    const pTao = get.smartCardOdds(target, "tao", player);
+    const pWuxie = get.smartCardOdds(target, "wuxie", player);
+    for (const card of hand) {
+      if (!card || ["sha", "juedou", "huogong"].indexOf(card.name) < 0) continue;
+      const pResp = card.name === "huogong" ? pWuxie : card.name === "juedou" ? pSha : pShan;
+      const hit = 1 - pResp;
+      const ev = hit * (1 - pTao) * (1 - pWuxie * 0.5);
+      res.parts.push({ card: card.name, hit, save: pTao, ev });
+      res.ev += ev;
+    }
+    if (dmg >= target.hp) res.pKill = Math.max(0, Math.min(0.95, res.ev));
+    return res;
+  }
+  smartDelayEV(player, card) {
+    const out = { target: null, ev: 0 };
+    if (!player || !card) return out;
+    const enemies = game.players.filter((p) => p && p !== player && typeof p.isAlive === "function" && p.isAlive() && get.smartIsFoe(player, p));
+    for (const target of enemies) {
+      let judges = 0;
+      try {
+        judges = target.countCards("j");
+      } catch (e) {
+        judges = 0;
+      }
+      if (judges > 0) continue;
+      let ev = 0;
+      const handNum = target.countCards("h");
+      if (card.name === "lebu") ev = (1.8 + get.smartEquipValue(target) + handNum / Math.max(1, target.maxHp)) * 0.7;
+      else if (card.name === "bingliang") ev = (1.4 + handNum / Math.max(1, target.maxHp)) * 0.7;
+      else if (card.name === "shandian") ev = 0.25;
+      if (ev > out.ev) out = { target, ev };
+    }
+    return out;
+  }
+  smartTeamPlan(player) {
+    const version = [game.roundNumber || 0, game.phaseNumber || 0].concat(game.players.map((p) => [p.name, p.hp, p.countCards && p.countCards("h"), p.countCards && p.countCards("j")].join(":"))).join("|");
+    if (game._smartTeamPlan && game._smartTeamPlan.version === version) return game._smartTeamPlan;
+    const enemies = game.players.filter((p) => p && p !== player && typeof p.isAlive === "function" && p.isAlive() && get.smartIsFoe(player, p));
+    const focus = enemies.slice().sort((a, b) => a.hp - b.hp)[0] || null;
+    const allies = game.players.filter((p) => p && typeof p.isAlive === "function" && p.isAlive() && !get.smartIsFoe(player, p));
+    const saver = allies.slice().sort((a, b) => b.countCards("h") - a.countCards("h"))[0] || player;
+    const wuxieHolder = allies.slice().sort((a, b) => b.countCards("h") - a.countCards("h"))[0] || player;
+    let delayRemover = null;
+    for (const p of allies) {
+      if ((p.getCards("j") || []).length) {
+        delayRemover = p;
+        break;
+      }
+    }
+    game._smartTeamPlan = { version, focus, saver, wuxieHolder, delayRemover, notes: [] };
+    return game._smartTeamPlan;
+  }
+  smartOpponentModel(viewer, target) {
+    const belief = get.smartBelief(viewer);
+    let aggression = 0, control = 0, damageTaken = 0;
+    try {
+      for (const round of _status.globalHistory || []) {
+        for (const evt of round.useCard || []) {
+          if (!evt || evt.player !== target) continue;
+          if (evt.card && get.tag(evt.card, "damage")) aggression++;
+          if (evt.card && get.type(evt.card) === "trick") control++;
+        }
+        for (const evt of round.damage || []) {
+          if (!evt) continue;
+          if (evt.player === target) aggression++;
+          if (evt.target === target) damageTaken++;
+        }
+      }
+    } catch (e) {
+    }
+    return {
+      target,
+      roles: belief && belief.roles[target.playerid] || {},
+      hand: belief && belief.hand[target.playerid] || {},
+      aggression,
+      control,
+      damageTaken,
+      tempo: (game.roundNumber || 0) - (target.joinRoundNumber || 0)
+    };
+  }
+  smartLcg(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  smartEntropy(probs) {
+    let h = 0;
+    for (const k in probs) {
+      const p = probs[k];
+      if (p > 0) h -= p * Math.log(p);
+    }
+    return h;
+  }
+  smartActionKey(action) {
+    return [action.name, action.target && action.target.playerid || action.target && action.target.name || "-"].join("|");
+  }
+  smartMCTS(player, iterations) {
+    if (_status._smartMCTSCalc) return { best: null, root: null, iterations: 0 };
+    _status._smartMCTSCalc = true;
+    try {
+    const cacheKey = get.smartTurnKey(player);
+    const cached = get._smartMCTSCache;
+    if (cached && cached.key === cacheKey && cached.iterations === (iterations || get.smartConfig().searchBudget)) return cached.result;
+    const actions = get.smartCandidateActions(player);
+    if (!actions.length) return { best: null, root: null, iterations: 0 };
+    const cfg = get.smartConfig();
+    iterations = iterations || cfg.searchBudget;
+    const baseUtility = get.smartRoleUtility(player);
+    const root = { action: null, parent: null, children: [], visits: 0, value: 0, depth: 0, used: new Set() };
+    const ucb = (node, parentVisits) => node.visits ? node.value / node.visits + Math.SQRT2 * Math.sqrt(Math.log(parentVisits) / node.visits) : Infinity;
+    {
+      for (let i = 0; i < iterations; i++) {
+        let node = root;
+        while (node.children.length && node.visits) {
+          node = node.children.slice().sort((a, b) => ucb(b, node.visits) - ucb(a, node.visits))[0];
+        }
+        const available = actions.filter((a) => !node.used.has(get.smartActionKey(a)));
+        if (available.length) {
+          const action = available[i % available.length];
+          const used = new Set(node.used);
+          used.add(get.smartActionKey(action));
+          node = { action, parent: node, children: [], visits: 0, value: 0, depth: node.depth + 1, used };
+          node.parent.children.push(node);
+        }
+        let rolloutValue = node.action ? node.action.score : 0;
+        const used = new Set(node.used);
+        for (let depth = 1; depth <= 3; depth++) {
+          const remain = actions.filter((a) => !used.has(get.smartActionKey(a)));
+          if (!remain.length) break;
+          const pick = remain[(i + depth) % remain.length];
+          rolloutValue += pick.score * Math.pow(0.6, depth);
+          used.add(get.smartActionKey(pick));
+        }
+        let reward = Math.max(-1, Math.min(1, baseUtility + rolloutValue / 10));
+        let cur = node;
+        while (cur) {
+          cur.visits++;
+          cur.value += reward;
+          cur = cur.parent;
+        }
+      }
+    }
+    root.children.sort((a, b) => b.visits - a.visits);
+    const result = { best: root.children[0] && root.children[0].action, root, iterations };
+    get._smartMCTSCache = { key: cacheKey, iterations, result };
+    return result;
+    } finally {
+      _status._smartMCTSCalc = false;
+    }
+  }
+  smartSelfPlaySim(seed, maxRounds) {
+    const rand = get.smartLcg(seed);
+    maxRounds = maxRounds || 30;
+    const players = Array.from({ length: 4 }, (_, i) => ({ id: i, score: 0, choices: 0, entropy: 0 }));
+    const rounds = [];
+    for (let round = 0; round < maxRounds; round++) {
+      const rec = { round, choices: [] };
+      for (const p of players) {
+        const action = rand() * 2 - 0.5 + p.score * 0.03;
+        p.score += action;
+        p.choices++;
+        const probs = { a: rand(), b: rand(), c: rand() };
+        const sum = Object.values(probs).reduce((x, y) => x + y, 0);
+        for (const k in probs) probs[k] /= sum;
+        p.entropy = get.smartEntropy(probs);
+        rec.choices.push({ player: p.id, action, entropy: p.entropy });
+      }
+      rounds.push(rec);
+    }
+    const winner = players.slice().sort((a, b) => b.score - a.score)[0].id;
+    return { seed, winner, rounds: maxRounds, players, roundsRecord: rounds };
+  }
+  smartLongTermMetrics(seedStart, cases) {
+    cases = cases || 100;
+    const wins = {};
+    let entropy = 0, choices = 0;
+    for (let seed = seedStart || 1; seed < (seedStart || 1) + cases; seed++) {
+      const sim = get.smartSelfPlaySim(seed, 20);
+      wins[sim.winner] = (wins[sim.winner] || 0) + 1;
+      for (const p of sim.players) {
+        entropy += p.entropy;
+        choices += p.choices;
+      }
+    }
+    return {
+      cases,
+      winRates: Object.fromEntries(Object.entries(wins).map(([k, v]) => [k, v / cases])),
+      meanEntropy: entropy / Math.max(1, choices),
+      meanChoices: choices / cases
+    };
+  }
+  /**
+   * 弃牌阶段的"摆烂"记录：手里能争胜的牌主动扔掉。
+   * 残血弃桃 +2；弃掉两张以上杀且攻击范围内有敌对目标 +1.5；弃无懈 +1。
+   * 分数记在 storage.smartTraitor.extra，与历史统计相加，不清零。
+   */
+  /**
+   * 修30：局面是否已经明朗。公开身份（主公、已死、亮明）够 3 人，或已明反贼够 2 人，才算秩序成型。
+   * 开局一两轮谁都不知道身份时不记这项，避免"该不该出手"根本无从判断时被冤枉。
+   */
+  smartSidesClear(player) {
+    if (!game || !game.players || !player) return false;
+    let known = 0, fanKnown = 0, shown = 0, deadCount = 0;
+    try {
+      for (const p of game.players) {
+        if (!p || p === player) continue;
+        // 死者身份是全场公开的，必须计入已明朗人数；否则活人越少越判不出明朗
+        const dead = typeof p.isAlive === "function" && !p.isAlive();
+        if (dead) deadCount++;
+        let id = "";
+        try {
+          id = get.smartKnowId(player, p);
+        } catch (e) {
+          id = "";
+        }
+        if (!id && dead) id = p.identity || "";
+        if (id) {
+          known++;
+          if (id === "fan") fanKnown++;
+          continue;
+        }
+        // 身份没亮，但已经"露得差不多"了（行为暴露度），也算局面成型
+        const shownV = p.ai && typeof p.ai.shown === "number" ? p.ai.shown : 0;
+        if (shownV >= 0.6) shown++;
+      }
+      if (game.zhu && game.zhu !== player) known++;
+    } catch (e) {
+    }
+    const clearSeat = known + shown;
+    return known >= 3 || fanKnown >= 2 || clearSeat >= 3 || deadCount >= 2;
+  }
+  /**
+   * 修34：反贼还剩几个（只数"已经知道是反贼"的活人）。
+   * 旧写法 smartPublicRoleCount 把死者也算进去，导致"反贼还有没有"永远是"还有"。
+   */
+  smartFansLeft(viewer) {
+    if (!game || !game.players) return 0;
+    let n = 0;
+    for (const p of game.players) {
+      if (!p) continue;
+      if (typeof p.isAlive === "function" && !p.isAlive()) continue;
+      let id = "";
+      try {
+        id = get.smartKnowId(viewer || game.me, p);
+      } catch (e) {
+        id = "";
+      }
+      if (id === "fan") n++;
+    }
+    return n;
+  }
+  /** 修34：这局配几个反贼——查身份配比表，不读活人的底牌。 */
+  smartFanQuota() {
+    if (!game || !game.players) return 0;
+    try {
+      // 本作阵亡角色会被移出 game.players，人数会越打越少，所以配额要按"见过的最大人数"算
+      const n = (game.players || []).length;
+      const maxN = Math.max(n, game._smartFanMaxN || 0) || n;
+      game._smartFanMaxN = maxN;
+      if (!game._smartFanQuotaCache || game._smartFanQuotaN !== maxN) {
+        const list = get.identityList(maxN) || [];
+        game._smartFanQuotaCache = list.filter((id) => id === "fan").length;
+        game._smartFanQuotaN = maxN;
+      }
+      return game._smartFanQuotaCache || 0;
+    } catch (e) {
+      return 0;
+    }
+  }
+  /**
+   * 修34：已经确认出局的反贼人数。阵亡角色会被移出 game.players，
+   * 所以用一个"见过的角色"登记表：身份是反贼、人已经不在了，就记一个。
+   */
+  smartFanDeadTally(viewer) {
+    if (!game) return 0;
+    const seen = game._smartSeen || (game._smartSeen = {});
+    const ids = {};
+    for (const p of game.players || []) {
+      if (!p) continue;
+      const id = p.playerid != null ? "p" + p.playerid : "n" + (p.name || "?");
+      ids[id] = 1;
+      let kid = "";
+      try {
+        kid = get.smartKnowId(viewer || game.me, p) || "";
+      } catch (e) {
+        kid = "";
+      }
+      const rec = seen[id] || (seen[id] = { fan: false, dead: false });
+      if (kid === "fan") rec.fan = true;
+      if (typeof p.isAlive === "function" && !p.isAlive()) rec.dead = true;
+    }
+    let n = 0;
+    for (const k in seen) {
+      if (seen[k] && seen[k].fan && (seen[k].dead || !ids[k])) n++;
+    }
+    return n;
+  }
+  /**
+   * 修34：反贼是不是已经打光了。死者身份全场公开，所以"死掉的反贼数达到了本局配额、
+   * 且活着的反贼数为 0"是可公开推断的事实；反贼一清完，就该直接进"找内奸"阶段。
+   */
+  smartFansWiped(viewer) {
+    const quota = get.smartFanQuota();
+    if (quota <= 0) return false;
+    if (get.smartFansLeft(viewer) > 0) return false;
+    const deadFan = get.smartFanDeadTally(viewer);
+    return deadFan >= quota;
+  }
+  /**
+   * 修34：场上有没有"明确知道是敌人、而且够得着"的目标。
+   * 只有这种局面下不出手才算摆烂；身份没亮、只是态度偏负的人不能当摆烂对象，
+   * 否则忠臣弃牌也会被记成内奸行为（日志里大乔、陆逊各被记了 3 分）。
+   */
+  smartKnownFoeReachable(player) {
+    if (!game || !game.players || !player) return false;
+    const self = player.identity === "fan" ? "F" : "M";
+    const oldQuiet = _status.smartLogQuiet;
+    _status.smartLogQuiet = true;
+    try {
+      for (const other of game.players) {
+        if (!other || other === player) continue;
+        if (typeof other.isAlive === "function" && !other.isAlive()) continue;
+        let id = "";
+        try {
+          id = get.smartKnowId(player, other);
+        } catch (e) {
+          id = "";
+        }
+        // 身份没亮就看公开行为立场（救主/打明反＝像主忠，打主公＝像反贼）；
+        // 还是判不出立场的，不能算"明确的敌人"，也就不能据此说谁摆烂。
+        let side = "";
+        if (id) side = id === "fan" ? "F" : id === "zhu" || id === "zhong" || id === "mingzhong" ? "M" : "";
+        if (!side) {
+          try {
+            side = get.smartEvidenceSide(other) || "";
+          } catch (e) {
+            side = "";
+          }
+        }
+        if (side !== (self === "M" ? "F" : "M")) continue;
+        let inRange = true;
+        try {
+          inRange = typeof player.inRange === "function" ? player.inRange(other) : true;
+        } catch (e) {
+          inRange = true;
+        }
+        if (inRange) return true;
+      }
+      return false;
+    } finally {
+      _status.smartLogQuiet = oldQuiet;
+    }
+  }
+  /**
+   * 修32：当前的"内奸"就是公开弃牌证据分最高的那个人——分高即认定，不再要求领先幅度。
+   * 前提是局面已经明朗；并列最高（分不出谁高）时不认定。每次现算，不做缓存。
+   */
+  smartNeiSuspect(viewer) {
+    if (lib.smartAI === false || !game) return null;
+    viewer = viewer || game.me || null;
+    if (!viewer) return null;
+    // 这个方法会被 get.attitude 成百上千次调用，必须缓存 + 防递归
+    if (_status._smartNeiSuspectCalc) return null;
+    let ver = "";
+    try {
+      const list = (game.players || []).filter((p) => p).map((p) => {
+        const alive = typeof p.isAlive === "function" && p.isAlive() ? 1 : 0;
+        const toss = (p.storage && p.storage.smartToss && p.storage.smartToss.pts) || 0;
+        // 缓存键只放便宜字段：身份亮没亮用公开记录里的标记，不在这里算行为立场（太重）
+        let kid = "";
+        try {
+          kid = (p === viewer ? "" : (p.storage && p.storage.smartKnownId) || "") + "";
+        } catch (e) {
+          kid = "";
+        }
+        return (p.playerid || p.name || "?") + ":" + alive + ":" + toss + ":" + kid;
+      });
+      ver = (game.roundNumber || 0) + "|" + ((_status.globalHistory || []).length) + "|" + list.join(",");
+    } catch (e) {
+      ver = "";
+    }
+    const vid = viewer.playerid || viewer.name || "?";
+    const cache = game._smartNeiSuspectCache || (game._smartNeiSuspectCache = {});
+    const hit = cache[vid];
+    if (hit && hit.ver === ver) return hit.val;
+    _status._smartNeiSuspectCalc = true;
+    try {
+      const val = get._smartNeiSuspectBody(viewer);
+      cache[vid] = { ver: ver, val: val };
+      return val;
+    } finally {
+      _status._smartNeiSuspectCalc = false;
+    }
+  }
+  _smartNeiSuspectBody(viewer) {
+    // 修34：反贼打光了就不必再等"弃牌定案"证据，直接取当前嫌疑最高的人。
+    let wiped = false;
+    try {
+      wiped = get.smartFansWiped(viewer);
+    } catch (e) {
+      wiped = false;
+    }
+    if (wiped) {
+      const alive = [];
+      for (const p of game.players || []) {
+        if (!p || p === game.zhu || p === viewer) continue;
+        if (typeof p.isAlive === "function" && !p.isAlive()) continue;
+        alive.push(p);
+      }
+      if (alive.length === 1) return alive[0];
+      if (!alive.length) return null;
+      const rank = (p) => {
+        let s = 0;
+        try {
+          s = get.smartTraitorScore(p) || 0;
+        } catch (e) {
+          s = 0;
+        }
+        const toss = (p.storage && p.storage.smartToss && p.storage.smartToss.pts) || 0;
+        return [Math.round(s * 100) / 100, Math.min(6, toss)];
+      };
+      let best = null, bestKey = null, tie = false;
+      for (const p of alive) {
+        const [s, t] = rank(p);
+        if (!best) {
+          best = p; bestKey = [s, t]; tie = false;
+          continue;
+        }
+        if (s > bestKey[0] || (s === bestKey[0] && t > bestKey[1])) {
+          best = p; bestKey = [s, t]; tie = false;
+        } else if (s === bestKey[0] && t === bestKey[1]) {
+          tie = true;
+        }
+      }
+      if (!best) return null;
+      if (bestKey[0] <= 0 && bestKey[1] <= 0) return null;
+      if (tie) return null;
+      // 认定结果写进日志：反贼清完这一刻，谁被直接定成内奸、为什么
+      try {
+        const key = "w|" + (best.playerid || best.name) + "|" + (game.roundNumber || 0);
+        game._smartNeiWiped = game._smartNeiWiped || {};
+        if (!game._smartNeiWiped[key]) {
+          game._smartNeiWiped[key] = 1;
+          get.smartLogEvent("内奸认定", viewer, "反贼已清，直接认定 " + (get.translation(best) || best.name) + "（嫌疑 " + bestKey[0] + " / 弃牌 " + bestKey[1] + "）");
+        }
+      } catch (e) {
+      }
+      return best;
+    }
+    let clear = false;
+    try {
+      clear = get.smartSidesClear(viewer);
+    } catch (e) {
+      clear = false;
+    }
+    if (!clear) return null;
+    const list = [];
+    for (const p of game.players || []) {
+      if (!p || p === game.zhu) continue;
+      if (typeof p.isAlive === "function" && !p.isAlive()) continue;
+      const pts = (p.storage && p.storage.smartToss && p.storage.smartToss.pts) || 0;
+      if (pts > 0) list.push({ p: p, pts: pts });
+    }
+    if (!list.length) return null;
+    list.sort((a, b) => b.pts - a.pts);
+    if (!(list[0].pts > 0)) return null;
+    if (list.length > 1 && list[0].pts === list[1].pts) return null;
+    return list[0].p;
+  }
+  /**
+   * 修30：弃牌定案——"明知道能打却把牌扔掉"。只在身份明朗、且场上确实有够得着的敌人时算。
+   *   ① 弃攻击牌（杀/决斗/火攻/拆顺/乐兵）、本回合一张杀没出 → +3，等于直接认定；
+   *   ② 弃团体牌（桃园/五谷/无懈）、且此前一直在帮主忠（helper≥1，即装忠）→ +2.5。
+   * 一次定案、取最高分，不逐轮累加；记在 storage.smartToss，任何 AI 都能读。
+   */
+  smartNoteToss(player, cards) {
+    if (lib.smartAI === false || !player || !player.storage || !game || !game.zhu) return;
+    if (!cards || !cards.length) return;
+    const dbg = (typeof _status !== "undefined" && _status) ? (_status.smartDebug || (_status.smartDebug = { items: [], events: [] })) : null;
+    const tick = (k) => {
+      if (!dbg) return;
+      const t = dbg.toss || (dbg.toss = { checked: 0, unclear: 0, foe: 0, nocat: 0, pts: 0 });
+      t[k] = (t[k] || 0) + 1;
+    };
+    tick("checked");
+    // 修34：反贼打光了以后"该打谁"已经没有公认答案，再按弃攻击牌记分只会冤枉活着的忠臣。
+    let wiped = false;
+    try {
+      wiped = get.smartFansWiped(player);
+    } catch (e) {
+      wiped = false;
+    }
+    if (wiped) { tick("post"); return; }
+    let clear = false;
+    try {
+      clear = get.smartSidesClear(player);
+    } catch (e) {
+      clear = false;
+    }
+    if (!clear) { tick("unclear"); return; }
+    // 修34：必须是"明确知道是敌人、而且够得着"，按态度猜出来的敌人不算。
+    let foe = false;
+    try {
+      foe = !!get.smartKnownFoeReachable(player);
+    } catch (e) {
+      foe = false;
+    }
+    if (!foe) { tick("foe"); return; }
+    const ATK = ["sha", "huosha", "leisha", "bingsha", "jueduo", "huogong", "jiedao", "qizha", "shunshou", "guohe", "lebu", "bingliang"];
+    const GROUP = ["taoyuan", "wugu"];
+    const names = cards.map((c) => c && c.name || "").filter(Boolean);
+    if (!names.length) return;
+    const atk = names.filter((n) => ATK.indexOf(n) >= 0);
+    const grp = names.filter((n) => GROUP.indexOf(n) >= 0);
+    if (!atk.length && !grp.length) { tick("nocat"); return; }
+    let pts = 0, reason = "";
+    try {
+      if (atk.length && get.smartPhaseShaUsed(player) <= 0) {
+        pts = 3;
+        reason = "弃攻击牌不打人";
+      }
+    } catch (e) {
+    }
+    if (grp.length && pts < 2.5) {
+      let helper = 0;
+      try {
+        const parts = get.smartTraitorParts(player);
+        helper = parts && parts.helper || 0;
+      } catch (e) {
+        helper = 0;
+      }
+      // 修34：桃园/五谷要看"真打出去对谁好"。敌方人多、敌方更残，打出去本来就亏，
+      // 弃掉是正确打法，不能算内奸行为；只有"打给我是赚的却扔掉"才可疑。
+      let goodGroup = 0;
+      for (const c of cards) {
+        if (!c || GROUP.indexOf(c.name) < 0) continue;
+        let gs = 0;
+        try {
+          gs = get.smartGroupCardScore(c, player) || 0;
+        } catch (e) {
+          gs = 0;
+        }
+        if (gs > 0) goodGroup++;
+      }
+      if (helper >= 1 && goodGroup > 0) {
+        pts = 2.5;
+        reason = "装忠却弃掉对自己有利的团体牌";
+      }
+    }
+    if (!pts) return;
+    tick("pts");
+    const st = player.storage.smartToss || (player.storage.smartToss = { pts: 0, reason: "", round: 0 });
+    if (st.pts >= 6) return;
+    // 修31：累加而不是取最高——同一个人反复"明知道能打却扔牌"，嫌疑要能堆起来
+    st.pts = Math.min(6, Math.round((st.pts + pts) * 100) / 100);
+    st.reason = reason;
+    st.round = game.roundNumber || 0;
+    st.hits = (st.hits || 0) + 1;
+    try {
+      if (get.smartLogEvent) get.smartLogEvent("弃牌认定", player, reason + "（" + names.map((n) => get.translation(n) || n).join("、") + "，+" + pts + " 分）");
+    } catch (e) {
+    }
+  }
+  smartNoteDiscard(player, cards) {
+    if (lib.smartAI === false || !player || !player.storage || !game || !game.zhu) return;
+    get.smartNoteToss(player, cards);
+    if (player.identity !== "nei") return;
+    if (!cards || !cards.length) return;
+    if (cards.length >= 4) return;
+    const st = player.storage.smartTraitor || (player.storage.smartTraitor = { score: 0, extra: 0, version: "" });
+    if (typeof st.extra !== "number") st.extra = 0;
+    let add = 0;
+    const names = cards.map((c) => c && c.name || "").filter(Boolean);
+    const shaNum = names.filter((n) => n === "sha").length;
+    let usedSha = 0;
+    try {
+      const stat = player.getStat ? player.getStat().card : null;
+      if (stat && stat.sha) usedSha = stat.sha;
+    } catch (e) {
+    }
+    if (shaNum >= 2 && usedSha === 0 && get.smartHasReachableFoe(player)) add += 1.5;
+    if (names.indexOf("tao") >= 0 && player.hp < player.maxHp) add += 2;
+    if (names.indexOf("wuxie") >= 0 && names.length <= 2) add += 1;
+    if (add > 0 && st.extra < 8) {
+      st.extra = Math.min(8, st.extra + add);
+      if (get.smartLogEvent) get.smartLogEvent("弃牌", player, names.map((n) => get.translation(n) || n).join("、") + "（+" + add + "）");
+    }
+  }
+  /**
+   * 集智自检：用锦囊就能摸牌的武将（黄月英【集智】），在弃牌阶段把进攻锦囊扔掉。
+   * 出现这条说明 AI 还是低估了"锦囊＝白送一张牌"，方便在日志里直接抓现行。
+   */
+  smartNoteTrickDiscard(player, cards) {
+    if (lib.smartAI === false || !player || !cards || !cards.length) return;
+    if (typeof _status === "undefined" || !game) return;
+    if (typeof player.hasSkill !== "function" || !player.hasSkill("jizhi")) return;
+    const names = cards.map((c) => c && c.name || "").filter(Boolean);
+    const watch = ["juedou", "huogong", "jiedao", "qizha", "jinglei"];
+    if (!names.some((n) => watch.indexOf(n) >= 0)) return;
+    const d = _status.smartDebug || (_status.smartDebug = { items: [], events: [] });
+    if (!d.trickDisc) d.trickDisc = [];
+    if (d.trickDisc.length >= 40) return;
+    d.trickDisc.push({
+      round: game.roundNumber || 0,
+      who: get.translation(player) || player.name,
+      id: player.identity || "-",
+      cards: names.map((n) => get.translation(n) || n).join("、")
+    });
+  }
+  /**
+   * 仁德自检/规划：刘备【仁德】一轮只回一次血（送 ≥2 张才回 1 点），
+   * 所以默认只送 2 张换 1 血；血满了或本轮已经回过血，就只送 1 张，剩下的留着自己保命。
+   */
+  /**
+   * 2026-12-03：【激将】配合。刘备当主公时，仁德给蜀将的【杀】不是沉没成本——
+   * 送出去凑够 2 张回血之后，还能用激将把这张杀借回来打出去，
+   * 等于"回血"和"出杀"一次拿到。所以只要场上有能帮忙的蜀将（态度不为负），
+   * 手里的杀就更该往仁德里放，而不是留着占手牌。
+   * 返回最适合接杀的蜀将；没有激将 / 没有蜀将 / 蜀将都是敌人时返回 null。
+   */
+  smartJijiangAlly(player) {
+    if (lib.smartAI === false || !player || !game) return null;
+    try {
+      if (typeof player.hasZhuSkill !== "function" || !player.hasZhuSkill("jijiang")) return null;
+    } catch (e) {
+      return null;
+    }
+    let best = null;
+    for (const p of game.players || []) {
+      if (!p || p === player) continue;
+      if (typeof p.isAlive === "function" && !p.isAlive()) continue;
+      if (p.group !== "shu") continue;
+      let a = 0;
+      try {
+        a = get.attitude(player, p);
+      } catch (e) {
+        a = 0;
+      }
+      if (a < 0) continue;
+      if (!best || p.countCards && best.countCards && p.countCards("h") < best.countCards("h")) best = p;
+    }
+    return best;
+  }
+  smartRendeState(player) {
+    const round = game ? game.roundNumber : -1;
+    if (!player || !player.storage) return { round, healed: false, gave: 0 };
+    const st = player.storage.smartRende;
+    if (!st || st.round !== round) return { round, healed: false, gave: 0 };
+    return st;
+  }
+  smartRendeBaseWant(player, st) {
+    if (st && st.healed) return 0;
+    if (player.hp >= player.maxHp) return 1;
+    return 2;
+  }
+  /**
+   * 局势评估：常规预算只有 1~2 张，但队友快死被集火、或者多给几张就能让友军这一手收掉敌人时，
+   * 多送几张是划算的（仁德回血一轮只生效一次，但牌本身能救命、能转化成击杀）。
+   * 返回 extra = 允许超出的张数，reason = 记进日志的理由。
+   */
+  smartRendeSituation(player, target) {
+    const res = { extra: 0, reason: "", kind: "" };
+    if (!player || !target || !game) return res;
+    let enemies = [];
+    try {
+      enemies = game.filterPlayer((p) => p.isAlive() && p !== player && get.attitude(player, p) < 0);
+    } catch (e) {
+      enemies = [];
+    }
+    if (!enemies.length) return res;
+    const nh = target.countCards("h");
+    const shaN = get.smartCountEstimate(target, "sha");
+    const jiuN = get.smartCountEstimate(target, "jiu");
+    const duelN = get.smartCountEstimate(target, "juedou");
+    const fireN = get.smartCountEstimate(target, "huogong");
+    const rangedAtk = duelN >= 1 || fireN >= 1;
+    let adj = 0, hitMe = 0, weak = null;
+    for (const e of enemies) {
+      let d = 99;
+      try {
+        d = get.distance(e, target);
+      } catch (err) {
+        d = 99;
+      }
+      if (d <= 1) adj++;
+      let eHit = false;
+      try {
+        eHit = typeof e.inRange === "function" ? e.inRange(target) : true;
+      } catch (err) {
+        eHit = true;
+      }
+      if (eHit) hitMe++;
+      let reach = false;
+      try {
+        reach = typeof target.inRange === "function" ? target.inRange(e) : true;
+      } catch (err) {
+        reach = true;
+      }
+      if ((reach || rangedAtk) && e.hp <= 3 && (!weak || e.hp < weak.hp)) weak = e;
+    }
+    const overLimit = Math.max(0, nh - Math.max(1, target.hp));
+    if (target.hp <= 1) {
+      res.extra = overLimit >= 2 ? 1 : 2;
+      res.reason = overLimit >= 2 ? "队友濒死，只补一张救命牌" : "队友濒死，送桃闪保命";
+      res.kind = "danger";
+      return res;
+    }
+    if (target.hp <= 2 && (adj >= 1 || hitMe >= 2)) {
+      res.extra = overLimit >= 2 ? 1 : 2;
+      res.reason = overLimit >= 2 ? "队友残血，手牌已满，只补一张" : "队友残血被贴脸，送桃闪救";
+      res.kind = "danger";
+      return res;
+    }
+    if (nh <= 1 && hitMe >= 2) {
+      res.extra = 1;
+      res.reason = "队友空手被围攻";
+      res.kind = "danger";
+    }
+    if (weak) {
+      let burst = false;
+      try {
+        burst = ["paoxiao", "wusheng", "longdan", "jizhi", "qixi", "qicai"].some((sk) => target.hasSkill(sk));
+      } catch (e) {
+        burst = false;
+      }
+      let extra = 0, reason = "";
+      if (weak.hp <= 1 && (shaN >= 1 || duelN >= 1 || fireN >= 1 || burst && shaN + jiuN + duelN + fireN >= 1)) {
+        extra = 2;
+        reason = "队友能一刀收掉残血敌人";
+      } else if (weak.hp <= 2 && (shaN + jiuN >= 2 || shaN >= 1 && burst || duelN >= 1 || fireN >= 1 && burst)) {
+        extra = 2;
+        reason = "队友凑够伤害能收人";
+      } else if (burst && nh <= 2 && weak.hp <= 3) {
+        extra = 1;
+        reason = "队友爆发技能缺牌";
+      }
+      if (extra > res.extra) {
+        res.extra = extra;
+        res.reason = reason;
+        res.kind = "kill";
+      }
+    }
+    return res;
+  }
+  /**
+   * 本轮仁德计划：选一个最值得给的友军，算出本轮总预算（常规 1~2 张，局势需要时放宽到 3~4 张），
+   * 后面选牌、选目标、判是否继续都用这一份计划。
+   */
+  smartRendePlan(player) {
+    const round = game ? game.roundNumber : -1;
+    if (!player || !player.storage) return { round, want: 0, pick: null, reason: "" };
+    const cached = player.storage.smartRendePlan;
+    if (cached && cached.round === round) return cached;
+    const plan = { round, want: 0, pick: null, reason: "" };
+    try {
+      if (lib.smartAI !== false && player.countCards("h") > 1) {
+        let best = null, bestSc = 0;
+        for (const t of game.filterPlayer((p) => p.isAlive() && p !== player)) {
+          const sc = get.smartRendeTarget(player, t, []);
+          if (sc > bestSc) {
+            bestSc = sc;
+            best = t;
+          }
+        }
+        plan.pick = best;
+        const st = get.smartRendeState(player);
+        plan.base = get.smartRendeBaseWant(player, st);
+        plan.want = plan.base;
+        const sit = get.smartRendeSituation(player, best);
+        if (sit.extra > 0) {
+          plan.kind = sit.kind;
+          plan.extra = sit.extra;
+          // 修26：一次仁德 2 张封顶（正好触发回血）。只有队友这一手能真的把这几张换成伤害/击杀
+          //（kind=kill：一刀收残、凑够伤害收人、爆发技能缺牌）才放宽到 4 张；
+          // 濒死/残血被贴脸这类保命场景，2 张桃闪足够，多给只是把自己的防御掏空。
+          const cap = sit.kind === "kill" ? 4 : 2;
+          plan.want = Math.min(cap, plan.base + sit.extra);
+          plan.reason = sit.reason;
+        }
+      }
+    } catch (e) {
+    }
+    player.storage.smartRendePlan = plan;
+    return plan;
+  }
+  smartRendeWant(player) {
+    if (lib.smartAI === false || !player || typeof player.countCards !== "function") return 0;
+    if (player.countCards("h") <= 1) return 0;
+    const st = get.smartRendeState(player);
+    const gave = st.gave || 0;
+    let plan = null;
+    try {
+      plan = get.smartRendePlan(player);
+    } catch (e) {
+      plan = null;
+    }
+    const baseNow = plan && typeof plan.base === "number" ? plan.base : get.smartRendeBaseWant(player, st);
+    const budget = plan && plan.want > 0 ? plan.want : baseNow;
+    // 修26：溢出送牌（手里超过体力上限、反正要弃的牌）同样受 2 张封顶约束；
+    // 只有 kill 档（这几张能换成击杀）才允许把溢出牌一次给到 4 张。
+    const befCap = plan && plan.kind === "kill" ? 4 : 2;
+    let overflowWant = 0;
+    try {
+      const limit = player.hp + (st && !st.healed ? 1 : 0);
+      const overflow = player.countCards("h") - limit;
+      if (overflow > 0) overflowWant = Math.min(befCap, overflow);
+    } catch (e) {
+    }
+    if (overflowWant > 0) {
+      try {
+        get.smartBump("rendeOverflow");
+      } catch (e) {
+      }
+    }
+    let want;
+    if (st && st.healed && !(plan && plan.reason)) {
+      want = overflowWant;
+    } else {
+      const consumed = Math.min(gave, Math.max(0, baseNow));
+      want = plan && plan.reason ? budget - (baseNow > 0 ? Math.min(gave, baseNow) : 0) : budget - consumed;
+      if (!plan || !plan.reason) want = Math.min(Math.max(want, 0), 2);
+      if (want < overflowWant) want = overflowWant;
+    }
+    // 修25：残血这一轮还没回血时，第一次仁德必须凑够 2 张才动手——
+    // 只送 1 张不回血，等于白扔一张牌。
+    // 1 血时允许把手牌送空换 1 点体力（2 血比 1 血多一条命）；2 血以上则要留 1 张防身，手里至少 3 张才发。
+    const needHealNow = player.hp < player.maxHp && !(st && st.healed);
+    const handNow = player.countCards("h");
+    if (needHealNow && gave === 0) {
+      let givable = 0;
+      try {
+        for (const c of player.getCards("h")) {
+          if (player.hp <= 1 && c.name === "tao") continue;
+          givable++;
+        }
+      } catch (e) {
+        givable = handNow;
+      }
+      const needHand = player.hp <= 1 ? 2 : 3;
+      if (handNow < needHand || givable < 2) return 0;
+      if (want < 2) want = 2;
+    }
+    if (want <= 0) return 0;
+    const keepOne = !(needHealNow && gave === 0 && player.hp <= 1);
+    want = Math.min(want, handNow - (keepOne ? 1 : 0));
+    return Math.max(0, Math.min(4, want));
+  }
+  /**
+   * 送哪张牌：桃优先（友军可以自己吃，比自己啃掉划算）、其次是多余的杀/装备；
+   * 南蛮、万箭、乱武会把友军一起打，拆分不出去；闪电/乐/兵自己留着更有用。
+   */
+  smartRendeCheck(card) {
+    if (lib.smartAI === false || !card || !game) return null;
+    const owner = get.owner(card);
+    if (!owner) return null;
+    let want = 2;
+    try {
+      want = get.smartRendeWant(owner);
+    } catch (e) {
+      want = 1;
+    }
+    if (typeof ui !== "undefined" && ui.selected && ui.selected.cards && ui.selected.cards.length >= want) return -1;
+    const name = card.name;
+    if (name === "tao" && owner.hp <= 1) return -1;
+    let sc;
+    if (name === "tao") sc = 14;
+    else if (name === "wanjian" || name === "nanman" || name === "luanwu") sc = -1;
+    else if (name === "shandian" || name === "lebu" || name === "bingliang") sc = -1;
+    else if (name === "sha") {
+      sc = owner.countCards("h", { name: "sha" }) >= 3 ? 7 : 4;
+      try {
+        if (get.smartJijiangAlly(owner)) sc = Math.max(sc, 9);
+      } catch (e) {
+      }
+    } else if (name === "jiu") sc = 3;
+    else if (name === "shan") sc = 3;
+    else if (name === "wuxie") sc = 2;
+    else if (get.type(card) === "equip") sc = 6;
+    else if (get.type(card) === "trick") sc = 6;
+    else sc = 3;
+    let value = 5;
+    try {
+      value = get.value(card, owner);
+    } catch (e) {
+    }
+    sc -= Math.max(0, value - 5) * 1.2;
+    let plan = null;
+    try {
+      plan = get.smartRendePlan(owner);
+    } catch (e) {
+      plan = null;
+    }
+    if (plan && plan.kind === "danger") {
+      let fitTarget = null;
+      try {
+        fitTarget = plan.pick;
+      } catch (e) {
+        fitTarget = null;
+      }
+      if (name === "tao") sc = 16;
+      else if (name === "shan") sc = 8;
+      else if (name === "jiu") sc = 6;
+      else if (name === "sha") sc = fitTarget && fitTarget.countCards && fitTarget.countCards("h") < Math.max(1, fitTarget.hp) ? 5 : 2;
+      else if (get.type(card) === "equip") sc = 4;
+      else sc = -1;
+      if (fitTarget && typeof fitTarget.countCards === "function") {
+        let over = 0;
+        try {
+          over = fitTarget.countCards("h") - Math.max(1, fitTarget.hp);
+        } catch (e) {
+          over = 0;
+        }
+        if (over >= 2 && name !== "tao" && name !== "shan") sc = -1;
+      }
+    }
+    try {
+      const st = get.smartRendeState(owner);
+      const selected = typeof ui !== "undefined" && ui.selected && ui.selected.cards ? ui.selected.cards.length : 0;
+      const gave = st && st.gave || 0;
+      const needHeal = owner.hp < owner.maxHp && !(st && st.healed);
+      // 修25：只要这轮还没回血，第二张牌的价值再高也要凑上（回 1 血的收益大于一张中等牌）
+      if (needHeal && gave + selected < 2 && sc < 2) sc = 2;
+    } catch (e) {
+    }
+    return sc;
+  }
+  /**
+   * 喂给谁：只喂友军（态度 > 0），手牌越少越缺牌、血越少越危险；
+   * 再看手里这几张牌和对方技能搭不搭（红/黑牌、杀、锦囊、装备）。
+   */
+  smartRendeTarget(player, target) {
+    if (lib.smartAI === false || !player || !target || !game) return null;
+    if (target === player) return 0;
+    if (typeof target.isAlive === "function" && !target.isAlive()) return 0;
+    if (typeof target.hasSkillTag === "function" && target.hasSkillTag("nogain")) return 0;
+    if (typeof target.hasJudge === "function" && target.hasJudge("lebu")) return 0;
+    const att = get.attitude(player, target);
+    if (att <= 0) {
+      if (att < -0.5) return 0;
+      // 修23：同势力也可能是对面的人（刘备给蜀国反贼送牌 7 次）。行为已判成敌方的一律不送。
+      let side0 = "?";
+      try {
+        side0 = get.smartEvidenceSide ? get.smartEvidenceSide(target) : "?";
+      } catch (e) {
+        side0 = "?";
+      }
+      if (side0 === "F") return 0;
+      if (!player.group || !target.group || player.group !== target.group) return 0;
+      let ev0 = 0;
+      try {
+        ev0 = get.smartStance(target);
+      } catch (e) {
+        ev0 = 0;
+      }
+      if (ev0 < -0.2) return 0;
+      let sc0 = 1.2 + (3 - Math.min(3, target.countCards("h"))) * 1.2 + (target.maxHp - target.hp) * 0.8;
+      if (Array.isArray(arguments[2])) sc0 += get.smartRendeSkillFit(player, target, arguments[2]);
+      else sc0 += get.smartRendeSkillFit(player, target);
+      return Math.max(0.6, sc0);
+    }
+    let sc = att * 0.35 + (3 - Math.min(3, target.countCards("h"))) * 2 + (target.maxHp - target.hp) * 1.4;
+    if (Array.isArray(arguments[2])) sc += get.smartRendeSkillFit(player, target, arguments[2]);
+    else sc += get.smartRendeSkillFit(player, target);
+    return Math.max(1, sc);
+  }
+  smartRendeSkillFit(player, target, cardList) {
+    let bonus = 0;
+    let cards = Array.isArray(cardList) ? cardList.slice() : [];
+    if (!Array.isArray(cardList)) {
+      try {
+        cards = (ui.selected.cards || []).slice();
+      } catch (e) {
+        cards = [];
+      }
+    }
+    if (!cards.length || !target) return bonus;
+    let jjAlly = null;
+    try {
+      jjAlly = get.smartJijiangAlly(player);
+    } catch (e) {
+      jjAlly = null;
+    }
+    if (jjAlly && target.group === "shu") {
+      bonus += 1.5;
+      for (const c of cards) {
+        if (!c) continue;
+        let cname = c.name;
+        try {
+          if (typeof get.name === "function") cname = get.name(c) || cname;
+        } catch (e) {
+        }
+        if (cname === "sha") bonus += 2.2;
+      }
+    }
+    if (typeof target.hasSkill !== "function") return bonus;
+    const redNeed = ["wusheng", "jijiu", "guose"];
+    const blackNeed = ["qingguo", "qixi", "kanpo", "quanji"];
+    let redW = 0, blackW = 0, shaW = 0, trickW = 0, equipW = 0;
+    for (const sk of redNeed) if (target.hasSkill(sk)) {
+      redW = 1.2;
+      break;
+    }
+    for (const sk of blackNeed) if (target.hasSkill(sk)) {
+      blackW = 1.2;
+      break;
+    }
+    if (target.hasSkill("paoxiao") || target.hasSkill("wushuang")) shaW = 1.6;
+    if (target.hasSkill("jizhi")) trickW = 1.6;
+    if (target.hasSkill("xiaoji") || target.hasSkill("xuanfeng")) equipW = 1.5;
+    for (const c of cards) {
+      if (!c) continue;
+      const red = c.suit === "heart" || c.suit === "diamond";
+      if (red && redW) bonus += redW;
+      if (!red && blackW) bonus += blackW;
+      if (c.name === "sha" && shaW) bonus += shaW;
+      if (c.name === "tao" && target.hp < target.maxHp) bonus += 1.5;
+      let type = null;
+      try {
+        type = get.type(c);
+      } catch (e) {
+      }
+      if (type === "trick" && trickW) bonus += trickW;
+      if (type === "equip" && equipW) bonus += equipW;
+    }
+    if (target.countCards("h") <= 1) bonus += 1.5;
+    return bonus;
+  }
+  /**
+   * 仁德自检：把每次仁德（给谁、给几张、给了什么、这轮有没有回血）记下来，
+   * 一轮送超过 2 张、或者把南蛮/万箭送出去，都会在这里暴露。
+   */
+  smartNoteRende(player, target, cards, healed) {
+    if (lib.smartAI === false || !player || !game) return;
+    if (typeof _status === "undefined") return;
+    const round = game.roundNumber || 0;
+    if (player.storage) {
+      const st = player.storage.smartRende;
+      if (st && st.round === round) {
+        st.gave = (st.gave || 0) + (cards ? cards.length : 0);
+        if (healed) st.healed = true;
+      } else {
+        player.storage.smartRende = { round, healed: !!healed, gave: cards ? cards.length : 0 };
+      }
+    }
+    let why = "";
+    try {
+      const plan = player.storage && player.storage.smartRendePlan;
+      if (plan && plan.round === round && plan.reason && (cards || []).length > 2) why = plan.reason;
+    } catch (e) {
+      why = "";
+    }
+    const d = _status.smartDebug || (_status.smartDebug = { items: [], events: [] });
+    if (!d.rende) d.rende = [];
+    if (d.rende.length >= 40) return;
+    d.rende.push({
+      round,
+      who: get.translation(player) || player.name,
+      to: target ? get.translation(target) || target.name : "-",
+      n: cards ? cards.length : 0,
+      need: player.hp < player.maxHp && !healed,
+      hp: player.hp,
+      maxHp: player.maxHp,
+      cards: (cards || []).map((c) => (get.translation(c && c.name) || c && c.name || "?") + (c && c.suit ? "[" + c.suit + "]" : "")).join("、"),
+      healed: !!healed,
+      why
+    });
+  }
+  /** 修19：本阶段从出牌阶段开始以来，player 实际使用的牌数（按 globalHistory 增量算，避开 stat 不重置的问题）。 */
+  smartCountMyUseCard(player) {
+    let n = 0;
+    try {
+      const h = _status.globalHistory || [];
+      const cur = h[h.length - 1] || {};
+      for (const e of cur.useCard || []) {
+        if (e && e.player === player) n++;
+      }
+    } catch (e) {
+    }
+    return n;
+  }
+  /** 修19：出牌阶段开始时打点。 */
+  smartMarkPhaseUse(player) {
+    if (lib.smartAI === false || !player || !player.storage) return;
+    player.storage._smartPhaseMark = get.smartCountMyUseCard(player);
+    player.storage._smartPhaseSha = 0;
+  }
+  /** 修19：本阶段用的【杀】数。 */
+  smartPhaseShaUsed(player) {
+    // 修20：globalHistory 的最后一条在本引擎里拿不到本阶段数据（和 hist 恒 0 同一个坑），改读阶段统计
+    try {
+      const stat = player.getStat && player.getStat().card;
+      return stat && stat.sha || 0;
+    } catch (e) {
+      return 0;
+    }
+  }
+  /**
+   * 出牌阶段空过：衡量"有牌不出"。
+   * ①全空过：一张牌没出，手里还攥着 ≥2 张进攻牌且有可打目标；
+   * ②有杀不出：手里有杀、场上够得着且净收益为正的目标，本阶段一张杀没出。
+   * 挂到 phaseUseAfter；标记在 phaseUse 开始时打（smartMarkPhaseUse）。
+   */
+  smartNoteIdle(player, event) {
+    if (lib.smartAI === false || !player || !player.storage || !game || !game.zhu) return;
+    if (!event || event.skipped) return;
+    const isNei = player.identity === "nei";
+    const st = player.storage.smartTraitor || (player.storage.smartTraitor = { score: 0, extra: 0, version: "" });
+    if (typeof st.extra !== "number") st.extra = 0;
+    if (isNei && st.extra >= 8) return;
+    let used = 0, statUsed = 0;
+    if (typeof player.getStat === "function") {
+      const stat = player.getStat().card;
+      if (stat) for (const key in stat) statUsed += Math.max(0, stat[key] || 0);
+      const skillStat = player.getStat().skill;
+      if (skillStat) for (const key in skillStat) statUsed += Math.max(0, skillStat[key] || 0);
+    }
+    used = statUsed;
+    // ②有杀不出：只在"本阶段真的一张杀没出"时判
+    if (used > 0) {
+      if (!get.smartPhaseShaUsed(player) && player.countCards && player.countCards("h", "sha") > 0) {
+        let canSha = false;
+        try {
+          canSha = game.hasPlayer((cur) => {
+            if (!cur || cur === player || (cur.isAlive && !cur.isAlive())) return false;
+            if (typeof player.canUse === "function" && !player.canUse("sha", cur)) return false;
+            let eff = 0;
+            _status.smartLogQuiet = true;
+            try {
+              eff = get.effect(cur, { name: "sha", isCard: true }, player, player);
+            } catch (e) {
+              eff = 0;
+            }
+            _status.smartLogQuiet = false;
+            return eff > 0;
+          });
+        } catch (e) {
+          canSha = false;
+        }
+        if (canSha && get.smartLogEvent) get.smartLogEvent("有杀不出", player, "手里有杀、有净收益为正的目标，本阶段一张杀没出（stat=" + statUsed + "）");
+      }
+      return;
+    }
+    const atk = ["sha", "juedou", "huogong", "shunshou", "guohe", "lebu", "bingliang"];
+    const hand = player.getCards("h") || [];
+    let atkNum = 0;
+    for (const c of hand) {
+      if (atk.indexOf(c.name) < 0) continue;
+      // 只数"真能用出去"的：有合法目标才算，避免打不到人时误判摆烂
+      let ok = false;
+      try {
+        // 修20：不只看"能不能打"，要看"打了有没有正收益"，否则打忠臣/内奸被守卫判 -6 也算摆烂
+        ok = game.hasPlayer((cur) => {
+          if (!cur || cur === player || (cur.isAlive && !cur.isAlive())) return false;
+          if (typeof player.canUse === "function" && !player.canUse(c, cur)) return false;
+          let e = 0;
+          try {
+            e = get.effect(cur, c, player, player);
+          } catch (err) {
+            e = 0;
+          }
+          return e > 0.5;
+        });
+      } catch (e) {
+        ok = false;
+      }
+      if (ok) atkNum++;
+    }
+    if (atkNum < 2) return;
+    if (!get.smartHasReachableFoe(player)) return;
+    let detail = "";
+    try {
+      const bits = [];
+      for (const c of hand.slice(0, 6)) {
+        let best = -99;
+        _status.smartLogQuiet = true;
+        try {
+          for (const p2 of game.players) {
+            if (!p2 || p2 === player || (p2.isAlive && !p2.isAlive())) continue;
+            if (typeof player.canUse === "function" && !player.canUse(c, p2)) continue;
+            const e2 = get.effect(p2, c, player, player);
+            if (typeof e2 === "number" && e2 > best) best = e2;
+          }
+        } catch (e2) {
+        }
+        _status.smartLogQuiet = false;
+        bits.push((get.translation(c) || c.name) + ":" + (best > -99 ? best.toFixed(2) : "无目标"));
+      }
+      if (bits.length) detail = "｜" + bits.join(" ");
+    } catch (e2) {
+    }
+    if (isNei) {
+      st.extra = Math.min(8, st.extra + 1.5);
+      if (get.smartLogEvent) get.smartLogEvent("空过", player, "手里有 " + atkNum + " 张进攻牌却一张没出（+1.5）" + detail);
+    } else if (get.smartLogEvent) {
+      get.smartLogEvent("空过", player, "手里有 " + atkNum + " 张进攻牌、有可打目标，出牌阶段一张没出（stat=" + statUsed + "）" + detail);
+    }
+  }
+  /**
+   * 玩家是否存在"够得着、且不是朋友"的目标，用来区分"打不到"和"不想打"。
+   */
+  /**
+   * 阵营视角的“有没有真敌人可打”：2=有敌方阵营可打，1=只剩内奸可打，0=谁都打不到。
+   * 用来在“打不到人”的时候压掉无意义的攻击牌，避免 AI 随便找个目标乱杀。
+   */
+  smartFoeLevel(player, needRange) {
+    if (!game || !game.players || !player) return 2;
+    const others = [];
+    for (const p of game.players.concat(game.dead || [])) {
+      if (!p || p === player) continue;
+      if (typeof p.isAlive === "function" && !p.isAlive()) continue;
+      others.push(p);
+    }
+    const oldQuiet = _status.smartLogQuiet;
+    _status.smartLogQuiet = true;
+    try {
+      let reachableNei = false;
+      for (const p of others) {
+        if (!get.smartIsFoe(player, p)) continue;
+        if (needRange) {
+          let inRange = true;
+          try {
+            inRange = typeof player.inRange === "function" ? player.inRange(p) : true;
+          } catch (e) {
+            inRange = true;
+          }
+          if (!inRange) continue;
+        }
+        const known = get.smartKnowId(player, p);
+        if (known !== "nei") return 2;
+        reachableNei = true;
+      }
+      return reachableNei ? 1 : 0;
+    } finally {
+      _status.smartLogQuiet = oldQuiet;
+    }
+  }
+  smartHasReachableFoe(player) {
+    if (!game || !game.players || !player) return false;
+    const oldQuiet = _status.smartLogQuiet;
+    _status.smartLogQuiet = true;
+    try {
+      for (const other of game.players) {
+        if (!other || other === player) continue;
+        if (typeof other.isAlive === "function" && !other.isAlive()) continue;
+        if (!get.smartIsFoe(player, other)) continue;
+        let inRange = true;
+        try {
+          inRange = typeof player.inRange === "function" ? player.inRange(other) : true;
+        } catch (e) {
+          inRange = true;
+        }
+        if (inRange) return true;
+      }
+      return false;
+    } finally {
+      _status.smartLogQuiet = oldQuiet;
+    }
+  }
+  /**
+   * 内奸是不是真的在咬我们这一边：最近两轮里，内奸对我方阵营的人造成过伤害，
+   * 或者用攻击牌（杀/决斗/火攻/借刀/奇诈/惊雷/南蛮/万箭）指过我们阵营的人。
+   * 「打内奸守卫」只该拦还在装盟友、没动手的内；已经在砍我们的内必须能还手。
+   * 用户实测：第 3 轮赵云(反) 手里有杀、孙尚香(内) 连轮砍反贼，却被硬规则按死一张牌没出。
+   */
+  smartNeiMenace(nei, camp, viewer) {
+    if (!nei || !camp || camp === "?" || camp === "N") return false;
+    if (typeof _status === "undefined") return false;
+    viewer = viewer || nei;
+    const isCampPlayer = (t) => {
+      if (!t) return false;
+      const known = get.smartKnowId(viewer, t);
+      if (camp === "M") return known === "zhu" || known === "zhong" || known === "mingzhong";
+      return known === "fan";
+    };
+    const hist = (_status.globalHistory || []).slice(-2);
+    const atk = ["sha", "huosha", "leisha", "juedou", "huogong", "jiedao", "qizha", "jinglei", "nanman", "wanjian"];
+    for (const round of hist) {
+      if (!round) continue;
+      if (round.damage) {
+        for (const evt of round.damage) {
+          if (!evt || evt.source !== nei) continue;
+          const tgt = evt.player;
+          if (isCampPlayer(tgt) && (evt.num || 1) > 0) return true;
+        }
+      }
+      if (round.useCard) {
+        for (const evt of round.useCard) {
+          if (!evt || evt.player !== nei) continue;
+          const card = evt.card;
+          if (!card || atk.indexOf(card.name) < 0) continue;
+          for (const t of evt.targets || []) {
+            if (t && t !== nei && isCampPlayer(t)) return true;
+          }
+        }
+      }
+    }
+    return false;
+  }
+  /**
+   * 内奸已经只剩 1 血、而且手里没牌：这一刀下去就是收人，不必再守"先打主忠"的规矩。
+   */
+  smartNeiFinishable(nei) {
+    if (!nei) return false;
+    try {
+      if (nei.hp > 1) return false;
+      if (typeof nei.countCards === "function" && nei.countCards("h") > 0) return false;
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+  /**
+   * 手上有没有"现在就能一刀带走"的杀：够得着的敌人只剩 1 血、而且手里没牌（没闪）。
+   * 结姻/青囊这类要弃手牌的技能，遇到这种残血先让位——先把人杀了再谈回血。
+   */
+  smartHasLethalTarget(player) {
+    if (!player || !game || !game.players) return false;
+    let sha = [];
+    try {
+      sha = (player.getCards("h") || []).filter((c) => {
+        const n = c && c.name;
+        return typeof n === "string" && (n === "sha" || n === "huosha" || n === "leisha" || n === "jinglei" || n.indexOf("sha") >= 0);
+      });
+    } catch (e) {
+      return false;
+    }
+    if (!sha.length) return false;
+    for (const p of game.players) {
+      if (!p || p === player) continue;
+      if (typeof p.isAlive === "function" && !p.isAlive()) continue;
+      let a = 0;
+      try {
+        a = get.attitude(player, p);
+      } catch (e) {
+        a = 0;
+      }
+      if (a >= 0) continue;
+      try {
+        if (typeof player.inRange === "function" && !player.inRange(p)) continue;
+      } catch (e) {
+      }
+      try {
+        if (p.hp <= 1 && (typeof p.countCards !== "function" || p.countCards("h") === 0)) return true;
+      } catch (e) {
+      }
+    }
+    return false;
+  }
+  /**
+   * 满血时结姻/青囊"值不值得回血"：场上有没有受伤的男性友方（态度>=0）。
+   * 没有的话，满血用结姻只是烧两张手牌给别人（很可能还是敌人）加血。
+   */
+  smartHasHealAlly(player, maleOnly) {
+    if (!player || !game || !game.players) return false;
+    for (const p of game.players) {
+      if (!p || p === player) continue;
+      if (typeof p.isAlive === "function" && !p.isAlive()) continue;
+      if (maleOnly) {
+        try {
+          if (typeof p.hasSex === "function" && !p.hasSex("male")) continue;
+        } catch (e) {
+          continue;
+        }
+      }
+      if (p.hp >= p.maxHp) continue;
+      let a = 0;
+      try {
+        a = get.attitude(player, p);
+      } catch (e) {
+        a = 0;
+      }
+      if (a >= 0) return true;
+    }
+    return false;
+  }
+  /** 结姻专用：场上有没有受伤的男性友方（态度>=0） */
+  smartHasHealWorthTarget(player) {
+    return get.smartHasHealAlly(player, true);
+  }
+  /**
+   * 额外回合/强增益（放权这类）的目标门槛：必须是明确友方，且没有明显嫌疑。
+   * 2026-12-05 修18：原来只要 attitude>0 就能给，身高 0.4 的"身份未明者"也会被放权，
+   * 实测主公把自己的额外回合送给了正在偷他牌的张郃。
+   */
+  smartBoostTargetOk(player, target) {
+    if (!player || !target || target === player) return false;
+    if (target.hasJudge && target.hasJudge("lebu")) return false;
+    let att = 0;
+    try {
+      att = get.attitude(player, target);
+    } catch (e) {
+      att = 0;
+    }
+    if (att < 2.5) return false;
+    let sus = 0;
+    try {
+      sus = get.smartTraitorScoreExcluding ? get.smartTraitorScoreExcluding(target, player) : 0;
+    } catch (e) {
+      sus = 0;
+    }
+    if (sus >= 1.5) return false;
+    // 修22：主公的额外回合/强增益，只能给"行为上明确站主忠"的人。
+    // 实测刘禅把放权连续 6 次给了内奸貂蝉：态度是正的、嫌疑是 0，但立场从未表过。
+    if (player.identity === "zhu") {
+      let side = "?";
+      try {
+        side = get.smartEvidenceSide ? get.smartEvidenceSide(target) : "?";
+      } catch (e) {
+        side = "?";
+      }
+      if (side !== "M") return false;
+      if (att < 3) return false;
+      if (sus >= 1.2) return false;
+      let ev = 0;
+      try {
+        const evd = get.smartNeiEvidence ? get.smartNeiEvidence(target, player) : 0;
+        ev = evd && typeof evd === "object" ? evd.score || 0 : evd || 0;
+      } catch (e) {
+        ev = 0;
+      }
+      if (ev >= 2) return false;
+    }
+    return true;
+  }
+  /**
+   * 结姻/青囊自检：记下谁给谁回了血、当时态度多少、自己是不是满血。
+   * 内奸满血把两张牌烧给主公（孙尚香实测）从这条一眼能看出来。
+   */
+  smartNoteJieyin(player, target, cards) {
+    if (lib.smartAI === false || !player || !target || typeof _status === "undefined") return;
+    const d = _status.smartDebug || (_status.smartDebug = { items: [], events: [] });
+    if (!d.healSmall) d.healSmall = [];
+    if (d.healSmall.length >= 30) return;
+    let a = 0;
+    try {
+      a = get.attitude(player, target);
+    } catch (e) {
+      a = 0;
+    }
+    d.healSmall.push({
+      round: game && game.roundNumber || 0,
+      who: (get.translation(player) || player.name) + "(" + (player.identity || "-") + ")",
+      to: (get.translation(target) || target.name) + "(" + (target.identity || "-") + ")",
+      att: Math.round(a * 100) / 100,
+      selfHp: player.hp + "/" + player.maxHp,
+      cards: (cards || []).map((c) => get.translation(c && c.name) || "-").join("、")
+    });
+  }
+  /**
+   * 内奸嫌疑（2026-12-04 修14 重写）：只统计全场看得见的定向行为，对所有人生效，
+   * 不再读目标的底牌身份。原写法有两处"先入为主"：
+   *   ① 嫌疑分只对 identity==="nei" 的人返回非零——忠臣做了一模一样的动作永远是 0；
+   *   ② "主忠/反贼"按底牌归类。现在改为按公开信息归类：
+   *      主公＝公开；已死亡/已亮明的反贼＝公开；其余人按行为立场（救主、打明反＝像主忠；打主公＝像反贼）。
+   * 缓存里按"受害者"分开记分量，smartTraitorScoreExcluding 可以把"打观察者自己"的那部分剔掉
+   * （那部分已经由 smartHitMe 的 -5 计过，不能重复扣）。
+   */
+  smartTraitorScore(player, exclude) {
+    const parts = get.smartTraitorParts(player);
+    if (!parts) return 0;
+    return get.smartTraitorAssemble(player, parts, exclude, true);
+  }
+  /** 去掉"打观察者自己"的部分，并且不计"空过"这类手牌层面的加分（别人看不见他手里有什么）。 */
+  smartTraitorScoreExcluding(player, viewer) {
+    const parts = get.smartTraitorParts(player);
+    if (!parts) return 0;
+    return get.smartTraitorAssemble(player, parts, viewer, false);
+  }
+  smartTraitorAssemble(player, parts, exclude, withExtra) {
+    const sit = get.smartSituation(player);
+    const wM = Math.max(0.2, 1 - Math.max(0, sit) * 0.6 + Math.max(0, -sit) * 1.2);
+    const exKey = exclude ? exclude.playerid || exclude.name : null;
+    let dmgM = 0, ctrlM = 0, dmgF = 0, ctrlF = 0;
+    const hitM = [], hitF = [];
+    let helper = 0;
+    const totalRounds = (_status.globalHistory || []).length;
+    for (const k in parts.v) {
+      const entry = parts.v[k];
+      if (!entry) continue;
+      if (k === exKey) continue;
+      for (const side of ["M", "F"]) {
+        let dmg = 0, ctrl = 0;
+        const atk = [];
+        if (entry.side === side) {
+          dmg += entry.dmg;
+          ctrl += entry.ctrl;
+          for (const r of entry.atk) if (atk.indexOf(r) < 0) atk.push(r);
+        }
+        const snap = entry.bySide && entry.bySide[side];
+        if (snap) {
+          const w = Math.exp(-Math.max(0, totalRounds - snap.round) / 3);
+          dmg += snap.dmg * w;
+          ctrl += snap.ctrl * w;
+          for (const r of snap.atk) if (atk.indexOf(r) < 0) atk.push(r);
+        }
+        if (side === "M") {
+          dmgM += dmg;
+          ctrlM += ctrl;
+          helper += dmg * 2 + ctrl;
+          for (const r of atk) hitM.push(r);
+        } else {
+          dmgF += dmg;
+          ctrlF += ctrl;
+          for (const r of atk) hitF.push(r);
+        }
+      }
+    }
+    if (dmgM > 0) helper += 1;
+    let score = (dmgM * 1.6 + ctrlM * 0.7) * wM;
+    if (hitM.length && hitF.length) {
+      const m0 = Math.min.apply(null, hitM);
+      const f0 = Math.min.apply(null, hitF);
+      if (Math.abs(m0 - f0) >= 1) score += 1.2;
+    }
+    if (sit > 0.25 && dmgF > 0 && dmgM + ctrlM > 0) score += 0.4;
+    if (parts.shandian && sit >= -0.25) score += 2;
+    // 修30：弃牌定案——明朗局面下把攻击牌/能帮主忠的团体牌扔掉，一次记满，不再慢慢累加
+    try {
+      const tossPts = player.storage && player.storage.smartToss && player.storage.smartToss.pts || 0;
+      if (tossPts > 0) score += Math.min(6, tossPts);
+    } catch (e) {
+    }
+    score = Math.min(6, Math.round(score * 100) / 100);
+    parts.score = score;
+    parts.helper = Math.min(8, Math.round(helper * 10) / 10);
+    if (withExtra) score += Math.min(8, parts.extra || 0);
+    return Math.round(score * 100) / 100;
+  }
+  /**
+   * 行为立场归类（只用公开信息）：
+   *   M＝主公，或行为像主忠的人（救过主公、打过已亮明的反贼）；
+   *   F＝已死亡/已亮明的反贼，或行为像反贼的人（打过主公）；
+   *   ?＝还看不出来，这种人被打不算任何一方的罪证。
+   */
+  smartEvidenceSide(t) {
+    if (!t) return "?";
+    if (t.identity === "zhu" || t === game.zhu) return "M";
+    if (t.identity === "fan" && (t.identityShown || typeof t.isAlive === "function" && !t.isAlive())) return "F";
+    let s = 0;
+    try {
+      s = get.smartStance(t);
+    } catch (e) {
+      s = 0;
+    }
+    if (s >= 0.3) return "M";
+    if (s <= -0.3) return "F";
+    return "?";
+  }
+  smartTraitorParts(player) {
+    if (lib.smartAI === false || !player || !player.storage) return null;
+    const st = player.storage.smartTraitor || (player.storage.smartTraitor = { score: 0, extra: 0, version: "", v: {} });
+    if (typeof st.extra !== "number") st.extra = 0;
+    if (!game || !game.zhu || typeof _status === "undefined") return st;
+    const rounds = _status.globalHistory || [];
+    let useCount = 0;
+    let dmgCount = 0;
+    let moveCount = 0;
+    for (const round of rounds) {
+      if (!round) continue;
+      if (round.useCard) useCount += round.useCard.length;
+      if (round.damage) dmgCount += round.damage.length;
+      if (round.cardMove) moveCount += round.cardMove.length;
+    }
+    const sitTier = Math.round(get.smartSituation(player) * 4);
+    const histRev = game._smartHist && game._smartHist.version || "";
+    const version = `${rounds.length}|${useCount}|${dmgCount}|${moveCount}|${sitTier}|${histRev}`;
+    if (st.version === version && st.v) return st;
+    st.version = version;
+    const v = {};
+    const keyOf = (p) => p && (p.playerid || p.name) || "?";
+    const add = (t, side, kind, ri, num) => {
+      const k = keyOf(t);
+      if (!v[k]) v[k] = { side, dmg: 0, ctrl: 0, atk: [], bySide: {}, lastRound: ri };
+      if (v[k].side !== side) {
+        const oldSide = v[k].side;
+        const old = v[k].bySide[oldSide];
+        const age = Math.max(0, ri - (v[k].lastRound ?? ri));
+        const w = Math.exp(-age / 3);
+        if (old) {
+          old.dmg += v[k].dmg * w;
+          old.ctrl += v[k].ctrl * w;
+          for (const r of v[k].atk) if (old.atk.indexOf(r) < 0) old.atk.push(r);
+          old.round = ri;
+        } else {
+          v[k].bySide[oldSide] = { side: oldSide, dmg: v[k].dmg * w, ctrl: v[k].ctrl * w, atk: v[k].atk.slice(), round: ri };
+        }
+        v[k].side = side;
+        v[k].dmg = 0;
+        v[k].ctrl = 0;
+        v[k].atk = [];
+      }
+      if (kind === "dmg") v[k].dmg += num || 1;
+      else if (kind === "ctrl") v[k].ctrl += 1;
+      if (kind !== "ctrl" && v[k].atk.indexOf(ri) < 0) v[k].atk.push(ri);
+      v[k].lastRound = ri;
+    };
+    const ATK = ["sha", "huosha", "leisha", "bingsha", "juedou", "huogong", "jiedao", "qizha", "jinglei", "tiaoxin", "luanwu"];
+    const CTRL = ["guohe", "shunshou", "lebu", "bingliang"];
+    let shandian = 0;
+    let helpF = 0;
+    const firstHit = game._smartHist && game._smartHist.first || {};
+    const myKey = keyOf(player);
+    const victimAggro = (t) => {
+      let best = Infinity;
+      for (const q of (game.players || []).concat(game.dead || [])) {
+        if (!q || q === t || q === player) continue;
+        if (get.smartEvidenceSide(q) !== "M") continue;
+        const r = firstHit[keyOf(q) + ">" + keyOf(t)];
+        if (r !== void 0 && r < best) best = r;
+      }
+      return best;
+    };
+    const isRetaliation = (t, ri) => {
+      const myFirst = firstHit[keyOf(t) + ">" + myKey];
+      if (myFirst === void 0) return false;
+      return victimAggro(t) <= myFirst;
+    };
+    for (let ri = 0; ri < rounds.length; ri++) {
+      const round = rounds[ri];
+      if (!round) continue;
+      let roundRetal = false;
+      if (round.useCard) {
+        for (const evt of round.useCard) {
+          const src = evt && evt.player;
+          if (!src || src === player) continue;
+          if (src !== game.zhu && get.smartEvidenceSide(src) !== "M") continue;
+          const cn = evt.card && evt.card.name;
+          if (!cn || ATK.indexOf(cn) < 0 && CTRL.indexOf(cn) < 0) continue;
+          if ((evt.targets || []).indexOf(player) >= 0) {
+            roundRetal = true;
+            break;
+          }
+        }
+      }
+      if (round.useCard) {
+        for (const evt of round.useCard) {
+          if (!evt || evt.player !== player) continue;
+          const card = evt.card;
+          if (!card || !card.name) continue;
+          const name = card.name;
+          const targets = evt.targets || [];
+          if (name === "shandian" || name === "fulei") {
+            if (targets.some((t) => t === player)) shandian++;
+            continue;
+          }
+          if (name === "tao" || name === "taoyuan" || name === "wugu") {
+            if (name === "tao") {
+              for (const t of targets) {
+                if (!t || t === player) continue;
+                if (get.smartEvidenceSide(t) !== "F") continue;
+                helpF += 2;
+              }
+            } else {
+              // 修34：桃园/五谷是全场一起受益的牌，只有反贼吃得比主忠多才算"帮反"。
+              // 反贼只剩残兵、主忠人多时用这张牌是正常打法，不能一概当内奸证据。
+              let mGain = 0, fGain = 0;
+              for (const t of targets) {
+                if (!t) continue;
+                let side = t === player ? (player.identity === "fan" ? "F" : "M") : get.smartEvidenceSide(t);
+                if (side !== "M" && side !== "F") continue;
+                let gain = 1;
+                if (name === "taoyuan") gain = t.hp < t.maxHp ? 1 : 0;
+                try {
+                  if (name === "wugu" && t.hasSkill && t.hasSkill("kongcheng") && t.countCards("h") === 0) gain = -0.5;
+                } catch (e) {
+                }
+                if (side === "F") fGain += gain;
+                else mGain += gain;
+              }
+              if (fGain - mGain >= 1) helpF += 1;
+            }
+            continue;
+          }
+          const isAtk = ATK.indexOf(name) >= 0;
+          const isCtrl = CTRL.indexOf(name) >= 0;
+          if (!isAtk && !isCtrl) continue;
+          for (const t of targets) {
+            if (!t || t === player) continue;
+            const side = get.smartEvidenceSide(t);
+            if (side === "?") continue;
+            if (side === "M" && (roundRetal || isRetaliation(t, ri))) continue;
+            add(t, side, isCtrl ? "ctrl" : "atk", ri, 0);
+          }
+        }
+      }
+      if (round.damage) {
+        for (const evt of round.damage) {
+          if (!evt || evt.source !== player) continue;
+          const tgt = evt.player;
+          const num = evt.num || 1;
+          if (!tgt || tgt === player || num <= 0) continue;
+          const side = get.smartEvidenceSide(tgt);
+          if (side === "?") continue;
+          if (side === "M" && (roundRetal || isRetaliation(tgt, ri))) continue;
+          add(tgt, side, "dmg", ri, num);
+        }
+      }
+      if (round.cardMove && round.cardMove.length) {
+        const loseBy = new Map();
+        const gainBy = new Map();
+        for (const mv of round.cardMove) {
+          if (!mv || !mv.cards || !mv.player) continue;
+          if (mv.name === "lose") {
+            for (const c of mv.cards) if (c && !loseBy.has(c)) loseBy.set(c, mv.player);
+          } else if (mv.name === "gain") {
+            for (const c of mv.cards) if (c && !gainBy.has(c)) gainBy.set(c, mv.player);
+          }
+        }
+        if (gainBy.size) {
+          const seen = new Set();
+          gainBy.forEach((gainer, card) => {
+            if (gainer !== player) {
+              const loser0 = loseBy.get(card);
+              if (loser0 && loser0 === player && get.smartEvidenceSide(gainer) === "F") helpF += 1;
+              return;
+            }
+            const loser = loseBy.get(card);
+            if (!loser || loser === player) return;
+            if (get.smartEvidenceSide(loser) !== "M") return;
+            if (round.useCard && round.useCard.some((e) => e && e.player === player && CTRL.indexOf(e.card && e.card.name) >= 0 && (e.targets || []).indexOf(loser) >= 0)) return;
+            const lk = keyOf(loser) + "#" + ri;
+            if (seen.has(lk)) return;
+            seen.add(lk);
+            add(loser, "M", "ctrl", ri, 0);
+            const th = game._smartTheft || (game._smartTheft = []);
+            if (th.length < 40) th.push({ round: game.roundNumber || 0, who: get.translation(player) || player.name, to: get.translation(loser) || loser.name, card: get.translation(card && card.name) || "-" });
+          });
+        }
+      }
+    }
+    st.v = v;
+    st.shandian = shandian;
+    st.helpF = helpF;
+    get.smartTraitorAssemble(player, st, null, true);
+    return st;
+  }
+  /**
+   * 反贼视角：这个人对主忠的敌意有多强（打主公/忠臣、伤主忠），用来判断“是不是可以暂时合作的对象”。
+   * 借 smartTraitorScore 的那次历史扫描顺带算出 helper，不额外扫全局历史。
+   */
+  /**
+   * 修21：内奸的"公开行为证据"。不读底牌身份，只数全场都看得见的动作：
+   *   ① 帮过反：对反贼阵营用过桃/桃园/五谷，或直接把牌送给反贼；
+   *   ② 反没死光就先打忠：对主忠阵营造成伤害/控制，且此时还有反贼活着；
+   *   ③ 摆烂不打反：反贼还活着，自己却有 ≥2 次"有进攻牌不出"。
+   * 返回 {score, reasons, hitM, helpF, idle, fanAlive}，score≥2 视为"有理由动手"。
+   */
+  smartNeiEvidence(target, viewer) {
+    if (!target) return { score: 0, reasons: [], hitM: 0, helpF: 0, idle: 0, fanAlive: 0 };
+    viewer = viewer || target;
+    let parts = null;
+    try {
+      parts = get.smartTraitorParts(target);
+    } catch (e) {
+      parts = null;
+    }
+    const totalRounds = (_status.globalHistory || []).length;
+    let hitM = 0;
+    const v = parts && parts.v || {};
+    for (const k in v) {
+      const entry = v[k];
+      if (!entry) continue;
+      let dmg = 0, ctrl = 0;
+      if (entry.side === "M") {
+        dmg += entry.dmg;
+        ctrl += entry.ctrl;
+      }
+      const snap = entry.bySide && entry.bySide.M;
+      if (snap) {
+        const w = Math.exp(-Math.max(0, totalRounds - snap.round) / 3);
+        dmg += snap.dmg * w;
+        ctrl += snap.ctrl * w;
+      }
+      hitM += dmg + ctrl * 0.5;
+    }
+    const fanAlive = get.smartPublicRoleCount(viewer, "fan");
+    let idle = 0;
+    if (viewer === target) {
+      try {
+        idle = Math.max(0, (target.storage && target.storage.smartTraitor && target.storage.smartTraitor.extra) || 0) / 1.5;
+      } catch (e) {
+        idle = 0;
+      }
+    }
+    const helpF = parts && parts.helpF || 0;
+    const viewerKey = viewer.playerid || viewer.name || "?";
+    const ver = viewerKey + "|" + (parts && parts.version || "") + "|" + fanAlive + "|" + idle + "|" + helpF + "|" + ((target.storage && target.storage.smartToss && target.storage.smartToss.pts) || 0);
+    try {
+      target._smartEvd = target._smartEvd || {};
+      if (target._smartEvd[viewerKey] && target._smartEvd[viewerKey].ver === ver) return target._smartEvd[viewerKey].val;
+    } catch (e) {
+    }
+    let score = 0;
+    const reasons = [];
+    if (helpF >= 1) {
+      score += Math.min(4, 2 * helpF);
+      reasons.push("帮过反");
+    }
+    if (hitM >= 2 && fanAlive > 0) {
+      score += 2.5;
+      reasons.push("反未死光先打忠");
+    } else if (hitM >= 1 && fanAlive >= 2) {
+      score += 1;
+      reasons.push("对主忠动手");
+    }
+    if (idle >= 2 && fanAlive > 0) {
+      score += 2;
+      reasons.push("摆烂不打反");
+    }
+    // 修30：弃牌定案——明朗局面下扔掉攻击牌/能帮主忠的团体牌，只记理由不重复加分（分已在嫌疑分里）
+    try {
+      const toss = target.storage && target.storage.smartToss;
+      if (toss && toss.pts > 0 && toss.reason && reasons.indexOf(toss.reason) < 0) reasons.push(toss.reason);
+    } catch (e) {
+    }
+    const val = { score: Math.round(score * 100) / 100, reasons, hitM, helpF, idle, fanAlive };
+    try {
+      target._smartEvd[viewerKey] = { ver, val };
+    } catch (e) {
+    }
+    return val;
+  }
+  /**
+   * 修21：内奸能不能打主公——只允许"打了也打不死、且打了对自己有利"的情况：
+   *   主公 ≥3 血（一刀不死）、内奸自己 >1 血、反贼已死光 / 主忠明显占优 / 主忠人数压过反贼。
+   */
+  /**
+   * 内奸的“天平”：按信念概率把场上分成主忠侧与反贼侧，算两边的力量对比。
+   * 力量 = 材料（血/手牌/装备）× 血量权重，只用来判断“哪边强”，不用于具体出牌。
+   */
+  smartNeiBalance(nei) {
+    if (lib.smartAI === false || !nei || !game || !game.players) return null;
+    let key = "nb|" + (nei.playerid || nei.name);
+    try {
+      key += "|" + get.smartBeliefKey(nei);
+    } catch (e) {
+    }
+    const store = get._smartNeiBalStore || (get._smartNeiBalStore = new Map());
+    if (store.has(key)) return store.get(key);
+    let main = 0, rebel = 0, mainAlive = 0, rebelAlive = 0;
+    try {
+      const belief = get.smartBelief(nei);
+      for (const p of game.players) {
+        if (!p || p === nei) continue;
+        if (typeof p.isAlive === "function" && !p.isAlive()) continue;
+        const pr = belief && belief.roles && belief.roles[p.playerid] || {};
+        const pz = pr.zhu || 0, pzz = pr.zhong || 0, pf = pr.fan || 0;
+        const mat = get.smartMaterial(p, pr) || 0;
+        const hpW = typeof p.hp === "number" ? Math.max(0.3, Math.min(6, p.hp)) : 1;
+        const w = mat * hpW;
+        main += w * (pz + pzz);
+        rebel += w * pf;
+        if (pz + pzz >= 0.5) mainAlive++;
+        if (pf >= 0.5) rebelAlive++;
+      }
+    } catch (e) {
+    }
+    const total = main + rebel;
+    const matBias = total > 0 ? (main - rebel) / total : 0;
+    // 修28：人数差必须能压过材料差。4 反 3 主忠 和 3 反 3 主忠 是两种完全不同的局面，
+    // 只按血/牌算，内奸会在人数已经一边倒的时候还判成“均势”，谁也不敢动。
+    const countBias = Math.max(-1, Math.min(1, (mainAlive - rebelAlive) / 3));
+    const bias = Math.max(-1, Math.min(1, matBias * 0.35 + countBias * 0.65));
+    const out = {
+      main: main,
+      rebel: rebel,
+      matBias: matBias,
+      countBias: countBias,
+      bias: bias,
+      mainAlive: mainAlive,
+      rebelAlive: rebelAlive
+    };
+    if (store.size > 64) store.clear();
+    store.set(key, out);
+    return out;
+  }
+  smartNeiMayHitZhu(nei, zhu) {
+    if (!nei || !zhu || nei === zhu) return false;
+    if (nei.identity !== "nei") return false;
+    if (typeof zhu.hp !== "number" || zhu.hp < 4) return false;
+    if (typeof nei.hp === "number" && nei.hp <= 1) return false;
+    let thirdAlive = 0;
+    for (const p of game && game.players || []) {
+      if (!p || p === nei || p === zhu) continue;
+      if (typeof p.isAlive === "function" && !p.isAlive()) continue;
+      thirdAlive++;
+    }
+    if (thirdAlive <= 0) return true; // 只剩主内，才收主
+    const nb = get.smartNeiBalance(nei) || { bias: 0, rebelAlive: 0 };
+    // 反贼已经翻不了身：先把残反清干净，主公留到最后单挑
+    if (nb.rebelAlive <= 1) {
+      get.smartBump("neiZhuHold");
+      return false;
+    }
+    // 主忠明显占优、主公血线还厚：可以压一压，但目的只是把天平扳回来
+    if (nb.bias >= 0.35) return true;
+    get.smartBump("neiZhuHold");
+    return false;
+  }
+  smartHelperScore(player) {
+    if (lib.smartAI === false || !player || !player.storage) return 0;
+    if (!game || !game.zhu || typeof _status === "undefined") {
+      return player.storage.smartTraitor && player.storage.smartTraitor.helper || 0;
+    }
+    get.smartTraitorScore(player);
+    const st = player.storage.smartTraitor;
+    return st && st.helper || 0;
+  }
+  /**
+   * 把"内奸嫌疑"折算进态度，但按局势分档：反贼占优时内奸是暂时的盟友，要拉正态度；
+   * 主忠明显占优时内奸随时跳反，才当敌人；均势时只轻度提防。
+   */
+  /** 会伤到目标的牌名（用于"主忠绝不内耗"的判断）。 */
+  smartZhuDamageNames() {
+    if (!get._smartZhuDamageNames) {
+      get._smartZhuDamageNames = ["sha", "juedou", "huogong", "jiedao", "nanman", "wanjian", "luanwu", "qizha", "jinglei", "huosha", "leisha"];
+    }
+    return get._smartZhuDamageNames;
+  }
+  /** 全体 AOE：目标无法逐个排除，只能靠极低分值压死。 */
+  smartZhuAoeNames() {
+    if (!get._smartZhuAoeNames) get._smartZhuAoeNames = ["nanman", "wanjian", "luanwu"];
+    return get._smartZhuAoeNames;
+  }
+  /**
+   * 2026-12-03：AI 的信息边界。
+   * 现实里只有主公身份是公开的，忠臣/反贼/内奸都得靠行为去猜。
+   * 返回观察者"确实知道"的目标身份；不知道就返回 null，后面一律按未知处理，不许偷看底牌。
+   */
+  smartKnowId(viewer, target) {
+    if (!viewer || !target || !target.identity) return null;
+    if (viewer === target) return target.identity;
+    if (target.identity === "zhu") return "zhu";
+    if (target.identityShown) return target.identity;
+    if (typeof target.isAlive === "function" && !target.isAlive()) return target.identity;
+    try {
+      if (viewer.storage && viewer.storage.zhibi && viewer.storage.zhibi.indexOf(target) >= 0) return target.identity;
+    } catch (e) {
+    }
+    return null;
+  }
+  /**
+   * 2026-12-03：这张牌打上去是不是"完全无效"——黑杀撞仁王盾、普通杀撞藤甲、
+   * 南蛮撞藤甲/祸首/巨象、黑锦囊撞帷幕。无效还硬打＝白扔一张牌，收益层直接判死。
+   */
+  smartImmuneCard(card, player, target) {
+    if (!card || typeof card !== "object" || !target || !card.name) return false;
+    const name = card.name;
+    try {
+      if (player && typeof player.hasSkillTag === "function") {
+        if (player.hasSkillTag("unequip", false, { name, target, card })) return false;
+        if (player.hasSkillTag("unequip_ai", false, { name, target, card })) return false;
+      }
+    } catch (e) {
+    }
+    const equip = (nm) => {
+      try {
+        return typeof target.getEquip === "function" && !!target.getEquip(nm);
+      } catch (e) {
+        return false;
+      }
+    };
+    const skill = (nm) => {
+      try {
+        return typeof target.hasSkill === "function" && !!target.hasSkill(nm);
+      } catch (e) {
+        return false;
+      }
+    };
+    if (name === "sha") {
+      if (equip("renwang") && get.color(card) === "black") return true;
+      if (equip("tengjia") && !card.nature) return true;
+      return false;
+    }
+    if (name === "nanman" || name === "wanjian") {
+      if (equip("tengjia")) return true;
+      if (name === "nanman" && (skill("huoshou") || skill("juxiang"))) return true;
+      if (get.color(card) === "black" && skill("weimu")) return true;
+    }
+    return false;
+  }
+  /** 场上有没有"确定是敌人、手里还有牌"的顺手/过河目标；没有的话，拆身份未知的人不算错。 */
+  smartFoeTakeTarget(player, cache) {
+    if (!player || !game || !game.players) return false;
+    const attOf = cache && cache.get && typeof cache.get.attitude === "function" ? cache.get.attitude.bind(cache.get) : (a, b) => get.attitude(a, b);
+    for (const p of game.players) {
+      if (!p || p === player) continue;
+      if (typeof p.isAlive === "function" && !p.isAlive()) continue;
+      let att = 0;
+      try {
+        att = attOf(player, p);
+      } catch (e) {
+        att = 0;
+      }
+      if (att > -1) continue;
+      if (typeof p.countCards === "function" && p.countCards("he") <= 0) continue;
+      return true;
+    }
+    return false;
+  }
+  /**
+   * 记录"看得见的表忠/反水"（弃掉能打主公的牌、对主公以外的目标用伤害技能）。
+   * 这类动作全场都看得见，写进证据表，所有人的态度一起修正。
+   */
+  smartRecordLoyalMark(player, kind, name, weight) {
+    if (lib.smartAI === false || !player || !game) return;
+    const round = game.roundNumber || 0;
+    const pk = player.playerid || player.name || "?";
+    const sig = pk + "|" + round + "|" + kind + "|" + name;
+    if (!game._smartMarkKeys) game._smartMarkKeys = {};
+    if (game._smartMarkKeys[sig]) return;
+    game._smartMarkKeys[sig] = 1;
+    if (!game._smartMarks) game._smartMarks = [];
+    if (game._smartMarks.length > 400) game._smartMarks.splice(0, game._smartMarks.length - 400);
+    game._smartMarks.push({ key: pk, kind, name, w: weight || 0.6, round });
+    game._smartMarkRev = (game._smartMarkRev || 0) + 1;
+  }
+  /**
+   * 行为立场缓存：一局只扫一遍全局历史，算出每个人的"像忠臣/像反贼"证据，
+   * 以及"谁打过谁"的当事人名单。按历史长度做版本号，换一局自动重建。
+   * 只统计全场都看得见的举动：
+   *   打主公/伤主公＝不像忠臣（负）；救主公、打已经亮明的反贼＝像忠臣（正）。
+   */
+  smartHistoryCache() {
+    if (lib.smartAI === false || typeof _status === "undefined" || !game) return null;
+    const rounds = _status.globalHistory || [];
+    let useCount = 0, dmgCount = 0;
+    for (const r of rounds) {
+      if (!r) continue;
+      if (r.useCard) useCount += r.useCard.length;
+      if (r.damage) dmgCount += r.damage.length;
+    }
+    const version = rounds.length + "|" + useCount + "|" + dmgCount + "|" + (game && game._smartMarkRev || 0);
+    if (game._smartHist && game._smartHist.version === version) return game._smartHist;
+    const ATK = ["sha", "huosha", "leisha", "bingsha", "juedou", "huogong", "jiedao", "qizha", "jinglei", "tiaoxin", "luanwu"];
+    const anti = {}, pro = {}, hit = {}, first = {};
+    const key = (p) => p && (p.playerid || p.name) || "?";
+    const bump = (obj, k, v) => {
+      obj[k] = (obj[k] || 0) + v;
+    };
+    let ri = -1;
+    const hitOnce = (victim, attacker) => {
+      const hk = key(victim) + ">" + key(attacker);
+      bump(hit, hk, 1);
+      if (first[hk] === void 0) first[hk] = ri;
+    };
+    const revealed = (p) => !!(p && p.identity === "fan" && (p.identityShown || typeof p.isAlive === "function" && !p.isAlive()));
+    for (const round of rounds) {
+      if (!round) continue;
+      ri++;
+      for (const evt of round.useCard || []) {
+        const src = evt && evt.player;
+        if (!src) continue;
+        const name = evt.card && evt.card.name;
+        if (!name) continue;
+        const sk = key(src);
+        const atk = ATK.indexOf(name) >= 0;
+        for (const t of evt.targets || []) {
+          if (!t || t === src) continue;
+          if (t.identity === "zhu") {
+            if (atk) bump(anti, sk, 1);
+            else if (name === "tao") bump(pro, sk, 1.5);
+          }
+          if (atk) {
+            if (revealed(t)) bump(pro, sk, 0.8);
+            hitOnce(t, src);
+          }
+        }
+      }
+      for (const evt of round.damage || []) {
+        const src = evt && evt.source;
+        const t = evt && evt.player;
+        if (!src || !t || src === t) continue;
+        const num = evt.num || 1;
+        const sk = key(src);
+        if (t.identity === "zhu") bump(anti, sk, 1.2 * num);
+        else if (revealed(t)) bump(pro, sk, 0.9 * num);
+        hitOnce(t, src);
+      }
+    }
+    for (const m2 of game && game._smartMarks || []) {
+      if (!m2 || !m2.key) continue;
+      if (m2.kind === "anti") bump(anti, m2.key, m2.w || 1);
+      else bump(pro, m2.key, m2.w || 0.6);
+    }
+    const stance = {};
+    for (const p of (game.players || []).concat(game.dead || [])) {
+      if (!p) continue;
+      const k = key(p);
+      stance[k] = Math.max(-1, Math.min(1, ((pro[k] || 0) - (anti[k] || 0)) / 2));
+    }
+    game._smartHist = { version, stance, hit, anti, pro, first };
+    return game._smartHist;
+  }
+  smartStance(target) {
+    if (!target) return 0;
+    const c = get.smartHistoryCache();
+    if (!c) return 0;
+    return c.stance[target.playerid || target.name] || 0;
+  }
+  /**
+   * 谁打过我：被谁用杀/决斗这类定向牌打过、被谁造成过伤害——这是当事人一定知道的信息。
+   */
+  smartHitMe(viewer, other) {
+    if (!viewer || !other) return false;
+    const c = get.smartHistoryCache();
+    if (!c) return false;
+    return !!c.hit[(viewer.playerid || viewer.name) + ">" + (other.playerid || other.name)];
+  }
+  smartAttitudeAdjust(from, to, att) {
+    if (_status._smartAttCalc) return att;
+    if (!from || !to || from === to || lib.smartAI === false) return att;
+    let key = "";
+    try {
+      key = get.smartBeliefKey(from);
+    } catch (e) {
+      key = "";
+    }
+    const store = get._smartAttCache || (get._smartAttCache = { key: "", map: new Map() });
+    if (store.key !== key) {
+      store.key = key;
+      store.map.clear();
+    }
+    const ck = (from.playerid || from.name) + ">" + (to.playerid || to.name) + "|" + att;
+    if (store.map.has(ck)) return store.map.get(ck);
+    _status._smartAttCalc = true;
+    let out;
+    try {
+      out = get.smartAttitudeAdjustInner(from, to, att);
+    } catch (e) {
+      out = att;
+    } finally {
+      _status._smartAttCalc = false;
+    }
+    if (store.map.size > 4000) store.map.clear();
+    store.map.set(ck, out);
+    return out;
+  }
+  smartAttitudeAdjustInner(from, to, att) {
+    if (get.smartHookLog) get.smartHookLog();
+    if (lib.smartAI === false || !from || !to || from === to) return att;
+    if (!game || !game.zhu) return att;
+    const idFrom = from.identity;
+    const isMainId = (id) => id === "zhu" || id === "zhong" || id === "mingzhong";
+    const idTo = get.smartKnowId(from, to);
+    if (!idTo) {
+      let ev = 0;
+      try {
+        ev = get.smartStance(to);
+      } catch (e) {
+        ev = 0;
+      }
+      let hit = false;
+      try {
+        hit = get.smartHitMe(from, to);
+      } catch (e) {
+        hit = false;
+      }
+      let evd0 = null;
+      try {
+        evd0 = get.smartNeiEvidence(to, from);
+      } catch (e) {
+        evd0 = null;
+      }
+      if (!ev && !hit && !(evd0 && evd0.score >= 2)) return att;
+      let add = 0;
+      const neiFrom = idFrom === "nei";
+      let neiSpare = false;
+      if (isMainId(idFrom)) add = ev * 4;
+      else if (idFrom === "fan") add = -ev * 4;
+      else if (neiFrom) {
+        // 修28：内奸的目标不是“帮谁”，而是把两边按在同一高度上：
+        // 反贼多就帮主忠收掉一个反，主忠多就帮反收掉一个忠；反贼只剩一个时也要护住，
+        // 让忠臣先掉人，一直磨到只剩主公再单挑。任何一方明显占优都不许发生。
+        // 注意：核心态度里内奸对反贼天生是 -3，这里必须把 att 归零重算绝对值，
+        // 否则无论天平怎么摆，内奸都从“帮主忠打反贼”的起跑线出发。
+        att = 0;
+        const nb = get.smartNeiBalance(from) || { bias: 0, rebelAlive: 0, mainAlive: 0 };
+        const loyalish = ev >= 0.25;
+        const fanish = ev <= -0.25;
+        const lead = typeof nb.bias === "number" ? nb.bias : 0;
+        const mainAlive = nb.mainAlive || 0;
+        const rebelAlive = nb.rebelAlive || 0;
+        // 主忠只剩主公一人（或反贼只剩一个且主忠也只有一人）：该收残反了，收完就是单挑
+        const finishRebel = rebelAlive <= 1 && mainAlive <= 1;
+        // 主忠领先（含“反贼只剩一个”）：压忠臣，反贼留着当盾牌
+        const shieldRebel = !finishRebel && rebelAlive >= 1 && (rebelAlive <= 1 || lead >= 0.2);
+        // 反贼领先：压反贼，主忠留着当盾牌
+        const shieldLoyal = !finishRebel && mainAlive >= 1 && lead <= -0.2;
+        if (finishRebel) {
+          add = fanish ? -2.2 : loyalish ? 2 : ev < 0 ? -1 : 0.8;
+        } else if (shieldRebel) {
+          add = loyalish ? -2.8 : fanish ? 2 : ev > 0 ? -1.6 : 1;
+          if (!loyalish) neiSpare = true;
+          if (loyalish) get.smartBump("neiPressureLoyal");
+        } else if (shieldLoyal) {
+          add = fanish ? -2.4 : loyalish ? 2 : ev < 0 ? -1.2 : 0.9;
+          if (!fanish) {
+            neiSpare = true;
+            get.smartBump("neiShield");
+          }
+        } else {
+          // 均势：几乎中立，只轻微跟行为，谁也别想拉内奸当打手
+          add = ev * 0.8;
+        }
+      }
+      if (hit) {
+        let back = false;
+        try {
+          back = get.smartHitMe(to, from);
+        } catch (e) {
+          back = false;
+        }
+        // 内奸不能因为挨一下就把“盾牌”记死，报复上限压到 1.5
+        if (neiFrom) add -= back ? 0.8 : 1.5;
+        else add -= back ? 1.5 : 5;
+      }
+      if (isMainId(idFrom) && to !== game.zhu) {
+        let susp = 0;
+        try {
+          susp = get.smartTraitorScoreExcluding(to, from);
+        } catch (e) {
+          susp = 0;
+        }
+        if (susp >= 1) {
+          const fanAlive2 = get.smartFansLeft(from);
+          const sitNow = get.smartSituation(from);
+          const sev = Math.min(2.5, susp) / 2.5;
+          if (fanAlive2 <= 0) add -= 1 + sev * 2.5;
+          else if (sitNow >= 0.15) add -= sev * 1.5;
+          else if (sitNow > -0.25) add -= sev * 0.8;
+        }
+        try {
+          // 修31：全场对一个"弃牌定案"的人形成共识时，主忠不必再等嫌疑分慢慢涨
+          if (get.smartNeiSuspect(from) === to) susp += 2;
+        } catch (e) {
+        }
+        const evd = evd0;
+        if (evd && evd.score >= 2) {
+          if (evd.helpF > 0 || evd.idle >= 2) add -= 1.5;
+          try {
+            const key = "e|" + (to.playerid || to.name) + "|" + evd.reasons.join(",");
+            game._smartNeiEvd = game._smartNeiEvd || {};
+            if (!game._smartNeiEvd[key]) {
+              game._smartNeiEvd[key] = 1;
+              get.smartLogEvent("内奸证据", from, "对 " + (get.translation(to) || to.name) + " 起疑：" + evd.reasons.join("/") + "（分 " + evd.score + "）");
+            }
+          } catch (e) {
+          }
+        }
+      }
+      if (neiFrom && neiSpare && typeof to.hp === "number" && to.hp <= 1 && ev < 0.25 && ev >= -0.4) {
+        // 目标残血、又不像敌对一方：这一刀下去等于自断盾牌
+        get.smartBump("neiShield");
+        get.smartBump("neiLoyalSave");
+        return Math.max(att + add, 4.5);
+      }
+      return att + add;
+    }
+    if (isMainId(idFrom) && isMainId(idTo)) {
+      const floor = idTo === "zhu" || idFrom === "zhu" ? 4 : 2;
+      if (att < floor) att = floor;
+    }
+      if (idFrom === "nei" && idTo !== "nei") {
+        const nb = get.smartNeiBalance(from) || { bias: 0, rebelAlive: 0, mainAlive: 0 };
+        // 同样归零：内奸对已知身份的人也按天平给绝对值，不继承 -3 的立场底噪
+        att = 0;
+        let thirdAlive = 0;
+        for (const p of (game && game.players || []).concat(game && game.dead || [])) {
+          if (!p || p === from || p === game.zhu) continue;
+          if (typeof p.isAlive === "function" && !p.isAlive()) continue;
+          thirdAlive++;
+        }
+        const lead = typeof nb.bias === "number" ? nb.bias : 0;
+        const mainAlive = nb.mainAlive || 0;
+        const rebelAlive = nb.rebelAlive || 0;
+        const finishRebel = rebelAlive <= 1 && mainAlive <= 1;
+        const shieldRebel = !finishRebel && rebelAlive >= 1 && (rebelAlive <= 1 || lead >= 0.2);
+        const shieldLoyal = !finishRebel && mainAlive >= 1 && lead <= -0.2;
+        if (idTo === "zhu") {
+          if (thirdAlive <= 0) return Math.min(att, 0) - 2; // 主内单挑
+          if (shieldLoyal && typeof to.hp === "number" && to.hp >= 4) {
+            let mayHit = false;
+            try {
+              mayHit = get.smartNeiMayHitZhu(from, to);
+            } catch (e) {
+              mayHit = false;
+            }
+            if (mayHit) {
+              get.smartBump("neiZhu");
+              return Math.min(att, -1.2);
+            }
+          }
+          return Math.max(att, 4); // 反贼还在，主公先不动
+        }
+        if (idTo === "zhong") {
+          if (finishRebel) return Math.min(att, -2.2); // 收残反阶段：先把忠臣清掉
+          if (shieldRebel) return Math.min(att, -2.8); // 主忠领先：压忠臣，别让主忠收干净
+          if (shieldLoyal) return Math.max(att, 2); // 反贼领先：护忠臣
+          return Math.min(Math.max(att, -0.3), 0.8);
+        }
+        if (idTo === "fan") {
+          if (finishRebel) return Math.min(att, -2.4); // 收残反，收完就是单挑
+          if (shieldLoyal) return Math.min(att, -2.4); // 反贼领先：压反贼
+          if (shieldRebel) return Math.max(att, 1.8); // 主忠领先：护反贼当盾牌
+          return Math.min(att, -0.3); // 均势：几乎中立
+        }
+      }
+    if (idFrom === "fan" && idTo === "nei") {
+      const helper = get.smartHelperScore(to);
+      if (helper < 2) return att;
+      const sit = get.smartSituation(from);
+      if (sit >= 0.15) {
+        const need = Math.min(1.4, sit * 2.5);
+        return Math.min(Math.max(att, 0.8 + need), 2);
+      }
+      if (sit <= -0.3) {
+        return Math.min(att, 0) - 1.5;
+      }
+      return Math.min(Math.max(att, 0.5), 1.2);
+    }
+    if (!isMainId(idFrom) || idTo !== "nei") return att;
+    let fanAlive = get.smartFansLeft(from);
+    const situation = get.smartSituation(from);
+    const score = get.smartTraitorScore(to);
+    let menace = false;
+    try {
+      menace = !!get.smartNeiMenace(to, "M", from);
+    } catch (e) {
+      menace = false;
+    }
+    if (fanAlive <= 0) return Math.min(att, 0) - 3;
+    if (score < 2 && !menace) {
+      if (situation <= -0.25) return Math.max(att, 1);
+      return Math.max(att, 0.5);
+    }
+    let severity = Math.min(2.5, (score + (menace ? 1.5 : 0)) / 2.5);
+    if (menace) severity = Math.max(severity, 1.6);
+    if (situation <= -0.25) {
+      if (!menace) {
+        const help = Math.min(1.5, -situation * 2.5);
+        return Math.min(Math.max(att, 0.6 + help), 2);
+      }
+      return Math.min(att, 0) - severity * 1.5;
+    }
+    if (situation >= 0.15) return Math.min(att, 0) - severity * 1.5;
+    return Math.min(att, 1) - severity * 1;
+  }
+  /**
+   * 出牌阶段：手牌排序里加上"明牌收益"，让 AI 挑真正打得动的方向下手。
+   */
+  smartOrderMemoryBonus(card, player) {
+    if (lib.smartAI === false || !game || !game.players || !player || !card || typeof card !== "object") return 0;
+    const name = card.name;
+    const counter = { sha: "shan", wanjian: "shan", juedou: "sha", nanman: "sha", huogong: null };
+    if (!(name in counter)) return 0;
+    let bonus = 0;
+    for (const other of game.players) {
+      if (!other || other === player || !other.isAlive || !other.isAlive()) continue;
+      if (get.attitude(player, other) > 0) continue;
+      if (!other.countCards("h")) continue;
+      const info = get.smartKnownInfo(other);
+      if (!info.count) continue;
+      if (name === "juedou") {
+        const mySha = player.countCards("h", "sha") || 0;
+        const estSha = (info.names.sha || 0) + Math.max(0, (info.size || 0) - (info.count || 0)) * 0.2;
+        if (mySha > estSha + 0.5) bonus += 0.7;
+        else if (mySha <= estSha) bonus -= 0.5;
+        continue;
+      }
+      if (name === "huogong") {
+        const mySuits = {};
+        for (const c of player.getCards("h")) {
+          if (c.name === "huogong") continue;
+          mySuits[get.suit(c) || ""] = 1;
+        }
+        if (info.cards.some((c) => mySuits[get.suit(c) || ""])) bonus += 0.6;
+        // 修25：目标明牌的花色我们一张都跟不上时，火攻打出去只能看牌、弃不了牌
+        else if (info.cards.length) bonus -= 0.8;
+        // 修33：手里完全没情报时火攻大概率就是"弃一张牌看张牌"，不值
+        else bonus -= 0.5;
+        // 修33：自己手牌本来就紧，别拿亏手牌的打法去换不确定收益
+        if (player.countCards("h") <= 3) bonus -= 0.4;
+        // 修33：目标残血时火攻是有意义的补刀，放宽
+        if (other.hp <= 1) bonus += 0.6;
+        continue;
+      }
+      const key = counter[name];
+      if (info.names[key]) bonus -= 0.5;
+      else if (info.cover >= 0.6) bonus += 0.4 + info.cover * 0.4;
+    }
+    return Math.max(-1, Math.min(1.2, bonus));
+  }
+  /**
+   * 没有手写 ai.order 的牌的兜底估值。
+   * 原版对这类牌一律返回 -1，导致扩展牌、新牌永远不会被 AI 使用。
+   * 这里按牌的类型和基础收益粗略给分，保证 AI 至少会尝试。
+   */
+  smartOrderFallback(card, info) {
+    if (lib.smartAI === false) return void 0;
+    if (typeof card !== "object" || !info || !info.type || info.notarget) return void 0;
+    if (info.type === "equip") return 4;
+    const ai = info.ai || {};
+    const r = ai.result || ai.basic && ai.basic.result || {};
+    if (typeof r.target === "number" && r.target < 0) {
+      return Math.min(8, 2 - r.target * 2);
+    }
+    if (typeof r.player === "number" && r.player > 0) {
+      return Math.min(8, 2 + r.player * 2);
+    }
+    return 2;
+  }
+  /**
+   * 单牌之外的组合加成：酒+杀、铁索+属性杀、拆防后接杀、残血留桃。
+   * 让 AI 有最基础的两步意识，而不是纯按单张 order 排序。
+   */
+  /** 规则触发计数：每局挂在 game 上，换局自动清零，导出日志时汇总 */
+  smartBump(key) {
+    if (typeof game === "undefined" || !game) return;
+    if (!game._smartGuardCount) game._smartGuardCount = {};
+    game._smartGuardCount[key] = (game._smartGuardCount[key] || 0) + 1;
+  }
+  /** 阵营速查：主忠 M / 反贼 F / 内奸 N */
+  smartCampOf(p) {
+    if (!p || !p.identity) return "?";
+    const id = p.identity;
+    if (id === "zhu" || id === "zhong" || id === "mingzhong") return "M";
+    if (id === "fan") return "F";
+    if (id === "nei") return "N";
+    return "?";
+  }
+  /**
+   * 五谷丰登 / 桃园结义：这两张是「全场一起拿好处」的牌，收益几乎完全取决于阵营人数。
+   * 2026-11-30 第 5 轮日志抓到 26 条「五谷/桃园 用在敌对阵营身上」：反贼给主忠发牌、
+   * 反贼给主忠回血、内奸给双方回血，全是白送的收益。这里统一算一个净分。
+   */
+  smartGroupCardScore(card, player) {
+    if (lib.smartAI === false) return 0;
+    if (!player || !card || typeof card !== "object") return 0;
+    const campOfId = (id) => {
+      if (id === "zhu" || id === "zhong" || id === "mingzhong") return "M";
+      if (id === "fan") return "F";
+      if (id === "nei") return "N";
+      return "?";
+    };
+    const me = campOfId(player.identity);
+    if (me !== "M" && me !== "F" && me !== "N") return 0;
+    const campOf = (p) => {
+      if (p === player) return me;
+      const known = get.smartKnowId(player, p);
+      if (known) return campOfId(known);
+      let att = 0;
+      try {
+        att = get.attitude(player, p) || 0;
+      } catch (e) {
+        att = 0;
+      }
+      if (me === "M") {
+        if (att <= -0.5) return "F";
+        if (att >= 0.5) return "M";
+      } else if (me === "F") {
+        if (att <= -0.5) return "M";
+        if (att >= 0.5) return "F";
+      } else {
+        const publicSide = get.smartEvidenceSide(p);
+        if (publicSide === "M" || publicSide === "F") return publicSide;
+        return "?";
+      }
+      return get.smartEvidenceSide(p);
+    };
+    let allyN = 0, foeN = 0, allyHurt = 0, foeHurt = 0;
+    for (const p of game && game.players || []) {
+      if (!p) continue;
+      if (typeof p.isAlive === "function" && !p.isAlive()) continue;
+      const c = campOf(p);
+      const isAlly = c === me;
+      const isFoe = me === "M" ? c === "F" : me === "F" ? c === "M" : c === "M" || c === "F";
+      const hurt = p.hp < p.maxHp;
+      if (isAlly) {
+        allyN++;
+        if (hurt) allyHurt++;
+      } else if (isFoe) {
+        foeN++;
+        if (hurt) foeHurt++;
+      }
+    }
+    const zhuHurt = game.zhu && game.zhu.hp < game.zhu.maxHp ? 1 : 0;
+    let score;
+    if (card.name === "wugu") {
+      score = (allyN - foeN) * 6;
+      if (foeHurt > 0) score -= Math.min(12, foeHurt * 3);
+    } else {
+      score = (allyHurt - foeHurt) * 7;
+      if (me === "M" && zhuHurt) score += 5;
+    }
+    if (score < 0) return score <= -12 ? -60 : score - 24;
+    if (score === 0) return -14;
+    if (score > 8) score = 8;
+    return score;
+  }
+  /**
+   * 2026-12-03：无懈可击要不要挡一张"全体受益"的锦囊（五谷丰登 / 桃园结义）。
+   * 这两张本质是发牌/回血的牌，人数持平就不该挡；只有敌人明显吃得比自己多才值得无懈。
+   * 特例：靠【空城】活着的队友，五谷一发反而破空城，按负收益算。
+   * 返回 null＝不干预，数字＝这张牌结算对 viewer 的分（正数＝好事，别无懈）。
+   */
+  smartWuxieGroup(card, targets, source, viewer) {
+    if (lib.smartAI === false || !card || !targets || !viewer) return null;
+    const name = card && card.name;
+    if (name !== "wugu" && name !== "taoyuan") return null;
+    let ally = 0;
+    let foe = 0;
+    for (const t of targets) {
+      if (!t) continue;
+      let att = 0;
+      try {
+        att = get.attitude(viewer, t) || 0;
+      } catch (e) {
+        att = 0;
+      }
+      let gain = 0;
+      if (name === "wugu") {
+        gain = 1;
+        try {
+          if (t.hasSkill && t.hasSkill("kongcheng") && t.countCards("h") === 0) gain = -0.5;
+        } catch (e) {
+        }
+      } else {
+        gain = t.hp < t.maxHp ? 1 : 0;
+      }
+      if (att >= 0) ally += gain;
+      else foe += gain;
+    }
+    try {
+      get.smartBump("wuxieGroup");
+    } catch (e) {
+    }
+    if (name === "wugu") return ally - foe >= -1 ? 3 : -2;
+    return ally - foe;
+  }
+  /**
+   * 【火攻】能不能稳稳打中：手里（除了这张火攻本身）得有和目标展示牌同花色的牌可以弃。
+   * 目标会挑对自己最没用的那张展示，所以只有两种情况算稳：
+   *   ① 除火攻外四种花色都在手 —— 目标展示什么都能跟上同花色；
+   *   ② 目标手牌已经全被看透，且其中至少一张的花色我们手里有。
+   * 火攻这张牌用掉之后就不在手上了，它自己的花色不能算覆盖（例如手里只剩这一张红桃）。
+   */
+  smartHuogongReady(player, card, target) {
+    if (lib.smartAI === false || !player || typeof player.getCards !== "function") return false;
+    const hand = player.getCards("h") || [];
+    const suits = {};
+    for (const c of hand) {
+      if (!c || c === card) continue;
+      // 修25：这张火攻本身用掉后就不在手上了，不能拿它自己的花色给自己兜底
+      if (card && card.name === "huogong" && c.name === "huogong") continue;
+      const suit = get.suit(c);
+      if (suit && suit !== "none") suits[suit] = 1;
+    }
+    if (Object.keys(suits).length >= 4) return true;
+    if (!game || !game.players) return false;
+    const oldQuiet = _status.smartLogQuiet;
+    _status.smartLogQuiet = true;
+    try {
+      const list = target ? [target] : game.players;
+      for (const p of list) {
+        if (!p || p === player) continue;
+        if (typeof p.isAlive === "function" && !p.isAlive()) continue;
+        if (typeof p.countCards !== "function" || !p.countCards("h")) continue;
+        if (!target && get.attitude(player, p) >= 0) continue;
+        const info = get.smartKnownInfo(p);
+        if (!info.count || info.cover < 1) continue;
+        if (info.cards.some((c) => suits[get.suit(c)])) return true;
+      }
+    } catch (e) {
+    } finally {
+      _status.smartLogQuiet = oldQuiet;
+    }
+    return false;
+  }
+  /** 敌方明牌里有没有【无懈可击】：有的话先打火攻去试无懈，别把无中送出去 */
+  smartKnownWuxie(player) {
+    if (lib.smartAI === false || !player || !game || !game.players) return false;
+    const oldQuiet = _status.smartLogQuiet;
+    _status.smartLogQuiet = true;
+    try {
+      for (const p of game.players) {
+        if (!p || p === player) continue;
+        if (typeof p.isAlive === "function" && !p.isAlive()) continue;
+        if (get.attitude(player, p) >= 0) continue;
+        if (get.smartKnownInfo(p).names.wuxie) return true;
+      }
+    } catch (e) {
+    } finally {
+      _status.smartLogQuiet = oldQuiet;
+    }
+    return false;
+  }
+  smartOrderBonus(card, player) {
+    if (lib.smartAI === false) return 0;
+    if (typeof card !== "object" || !player || !player.getCards) return 0;
+    const hand = player.getCards("h");
+    if (!hand || !hand.length) return 0;
+    const aggressive = ["sha", "juedou", "huogong", "guohe", "shunshou", "jiedao", "nanman", "wanjian", "luanwu", "bingliang", "lebu", "qizha"];
+    if (aggressive.indexOf(card.name) >= 0 && get.smartFoeLevel) {
+      const needRange = card.name === "sha";
+      const lv = get.smartFoeLevel(player, needRange);
+      if (!needRange && (card.name === "lebu" || card.name === "bingliang") && get.smartFoeLevel(player, true) === 0) {
+        get.smartBump("delayFree");
+      }
+      if (lv === 0) {
+        // 修33：这个惩罚只该用在"自己主动出牌"的决策上。
+        // 响应杀（决斗/南蛮）时不出就是白掉血甚至直接死，不能再按"没有敌人可打"压成负分。
+        let own = false;
+        try {
+          own = !!(_status.event && _status.event.player === player);
+        } catch (e) {
+          own = false;
+        }
+        if (own) return needRange ? -6 : -1.5;
+      }
+      if (lv === 1) return -1.5;
+    }
+    const names = new Set(hand.map((c) => c.name));
+    const elementalSha = hand.some((c) => c.name === "sha" && (c.nature === "fire" || c.nature === "thunder"));
+    if (card.name === "tao") {
+      try {
+        if (player.isDamaged && player.isDamaged()) {
+          const overNow = player.countCards("h") - Math.max(1, player.hp);
+          if (overNow >= 1) {
+            get.smartBump("taoEat");
+            return 6;
+          }
+        }
+      } catch (e) {
+      }
+    }
+    switch (card.name) {
+      case "wugu":
+      case "taoyuan": {
+        const gscore = get.smartGroupCardScore(card, player);
+        if (gscore > 0 && get.smartLethalFoe && get.smartLethalFoe(player)) {
+          get.smartBump("groupHold");
+          return gscore - 30;
+        }
+        return gscore;
+      }
+      case "nanman":
+      case "wanjian":
+      case "luanwu": {
+        const aoeSelfMain = player.identity === "zhu" || player.identity === "zhong" || player.identity === "mingzhong";
+        const aoeSelfFan = player.identity === "fan";
+        if (aoeSelfMain && game && game.zhu && game.zhu.isAlive && game.zhu.isAlive()) {
+          const fanAlive = get.smartFansLeft(player);
+          const net = get.smartAoeNet ? get.smartAoeNet(card, player) : null;
+          if (net && net.ok) {
+            get.smartBump("aoeNet");
+            return 3.5;
+          }
+          let zhuSafe = false;
+          try {
+            zhuSafe = get.smartImmuneCard(card, player, game.zhu);
+          } catch (e) {
+            zhuSafe = false;
+          }
+          if (zhuSafe && net && net.eHits >= 1) {
+            get.smartBump("aoeZhuSafe");
+            return 3;
+          }
+          get.smartBump("aoeNetNo");
+          try {
+            const dbg = _status.smartDebug || (_status.smartDebug = { events: [] });
+            const list = dbg.aoe || (dbg.aoe = []);
+            if (list.length < 30) {
+              list.push({
+                round: game.roundNumber,
+                who: player.name,
+                card: card.name,
+                eHits: net && net.eHits,
+                aHits: net && net.aHits,
+                net: net && net.net,
+                enemy: net && net.enemy,
+                ally: net && net.ally
+              });
+            }
+          } catch (e) {
+          }
+          return -40;
+        }
+        if (aoeSelfFan) {
+          const fanAlly = Math.max(0, get.smartFansLeft(player) - 1);
+          const netF = get.smartAoeNet ? get.smartAoeNet(card, player) : null;
+          if (netF && netF.ok) {
+            get.smartBump("aoeNet");
+            return 3.5;
+          }
+          if (fanAlly > 0) {
+            get.smartBump("aoeNetNo");
+            return -6 * fanAlly;
+          }
+          return 0;
+        }
+        if (player.identity === "nei") {
+          let thirdAlive = 0;
+          for (const p of game && game.players || []) {
+            if (!p || p === player || p === game.zhu) continue;
+            if (typeof p.isAlive === "function" && !p.isAlive()) continue;
+            thirdAlive++;
+          }
+          const zhuHp = typeof game.zhu.hp === "number" ? game.zhu.hp : 99;
+          let zhuImmune = false;
+          try {
+            zhuImmune = get.smartImmuneCard(card, player, game.zhu);
+          } catch (e) {
+            zhuImmune = false;
+          }
+          if (zhuImmune) return 1;
+          if (thirdAlive > 0) {
+            if (zhuHp <= 2) return -30;
+            if (zhuHp <= 3) return -20;
+            return -12;
+          }
+          return 0;
+        }
+        return 0;
+      }
+      case "lebu":
+      case "bingliang": {
+        if (get.smartDelayTarget && get.smartDelayTarget(player, card)) {
+          if (get.smartDelayLethalTarget && get.smartDelayLethalTarget(player, card)) {
+            get.smartBump("delayHold");
+            return -0.5;
+          }
+          get.smartBump("delayUse");
+          return 3;
+        }
+        return 0;
+      }
+      case "sha":
+        if (names.has("jiu")) return 1.2;
+        if (names.has("tiesuo")) return 1;
+        if (typeof player.getEquip === "function" && player.getEquip("zhuge")) return 2;
+        return 0;
+      case "guohe":
+      case "shunshou":
+      case "jiedao":
+        return names.has("sha") ? 1 : 0;
+      case "tao":
+        if (player.hp <= 1) return 3;
+        if (player.hp < player.maxHp) return 1.5;
+        return -2;
+      case "wuzhong":
+        return player.countCards("h") <= 1 ? 1 : 0;
+      case "huogong": {
+        if (names.has("wuzhong") && !get.smartHuogongReady(player, card) && !get.smartKnownWuxie(player)) {
+          get.smartBump("huogongWuzhong");
+          return -3;
+        }
+        return 0;
+      }
+      case "jiu": {
+        if (_status.event && _status.event.dying) return 0;
+        const hp = typeof player.hp === "number" ? player.hp : 0;
+        const hasTao = names.has("tao");
+        if (names.has("juedou") || names.has("huogong")) {
+          get.smartBump("jiuHold");
+          return -3.2;
+        }
+        if (!names.has("sha")) {
+          get.smartBump("jiuHold");
+          return -3;
+        }
+        let usable = 1;
+        try {
+          usable = player.getCardUsable("sha");
+        } catch (e) {
+          usable = 1;
+        }
+        if (usable < 1) return -3;
+        if (get.smartFoeLevel && get.smartFoeLevel(player, true) < 2) return -1.5;
+        if (hp <= 1) {
+          get.smartBump("jiuHold");
+          return -6;
+        }
+        if (hp <= 2 && !hasTao) {
+          get.smartBump("jiuHold");
+          return -5;
+        }
+        if (hp <= 2) return -2;
+        return 0.8;
+      }
+      case "tiesuo":
+        return elementalSha ? 1.5 : 0;
+      default:
+        return 0;
+    }
+  }
+  /**
+   * 弃牌/响应时对手牌的保留加成：不让 AI 把 combo 组件当废牌丢掉。
+   */
+  smartKeepBonus(card, player) {
+    if (lib.smartAI === false) return 0;
+    if (typeof card !== "object" || !player || !player.getCards) return 0;
+    const hand = player.getCards("h");
+    const names = new Set(hand.map((c) => c.name));
+    const elementalSha = hand.some((c) => c.name === "sha" && (c.nature === "fire" || c.nature === "thunder"));
+    const keepAdd = get.smartKeepFloor(card, player);
+    if (keepAdd > 0) return keepAdd;
+    if (card.name === "jiu" && names.has("sha")) return 3;
+    if (card.name === "tiesuo" && elementalSha) return 2;
+    if (card.name === "tao" && player.hp <= 1) return 2;
+    if (card.name === "wuxie") return 1;
+    return 0;
+  }
+  /**
+   * 弃牌阶段的保值底线：get.useful 对没有 useful 字段的锦囊一律按 -1 算，
+   * 乐不思蜀在弃牌阶段只有 1.3、第二张南蛮入侵只有 1，于是它们永远排在
+   * 多出来的第二三张杀 / 闪前面被扔掉（2026-12-01 第 3 轮 张昭张纮 弃乐不思蜀、
+   * 第 11 轮 庞统 弃南蛮入侵，就是这么来的）。这里给一张"底线表"：
+   * 只在原始有用度低于底线时补差，本来就很高的牌不动，避免整体抬高估值。
+   */
+  smartKeepFloor(card, player) {
+    if (lib.smartAI === false || !player || !card || typeof card !== "object") return 0;
+    const FLOORS = {
+      lebu: 4,
+      bingliang: 3.2,
+      nanman: 3,
+      wanjian: 3,
+      juedou: 2.6,
+      huogong: 1.8,
+      guohe: 2.6,
+      shunshou: 2.6,
+      wuzhong: 4,
+      tiesuo: 2
+    };
+    if (!Object.prototype.hasOwnProperty.call(FLOORS, card.name)) return 0;
+    const floor = FLOORS[card.name];
+    let raw = -1;
+    try {
+      const ai = get.info(card).ai;
+      const u = ai && (ai.useful !== void 0 ? ai.useful : ai.basic && ai.basic.useful);
+      let i = 0;
+      try {
+        i = Math.max(0, player.getCards("h", card.name).indexOf(card));
+      } catch (e) {
+        i = 0;
+      }
+      if (typeof u === "number") raw = u;
+      else if (typeof u === "function") raw = u(card, i);
+      else if (Array.isArray(u)) raw = u[Math.min(i, u.length - 1)];
+      if (typeof raw !== "number") raw = -1;
+    } catch (e) {
+      raw = -1;
+    }
+    return raw < floor ? floor - raw : 0;
+  }
+  /**
+   * AOE 净收益粗算：南蛮 / 万箭 / 乱武 会同时打到场上每个人，没法像【杀】那样挑目标。
+   * 逐目标调 get.effect（viewer 用自己，正数＝对我有利）求和，同时把队友和主公的受损
+   * 单独记出来；只有"队友 / 主公基本不掉血、敌人真掉血、净收益够正"才认为这一发放得值。
+   * 用 _status._smartAoeCalc 挡住 get.effect → get.order → 这里的递归。
+   */
+  smartAoeNet(card, player) {
+    const res = { ok: false, net: 0, enemy: 0, ally: 0, zhu: 0, eHits: 0, aHits: 0 };
+    if (lib.smartAI === false || !game || !card || !player) return res;
+    if (typeof _status === "undefined" || !game.players) return res;
+    if (_status._smartAoeCalc) return res;
+    const zhu = game.zhu;
+    const needKey = card.name === "wanjian" ? "shan" : "sha";
+    _status._smartAoeCalc = true;
+    try {
+      let eW = 0;
+      let aW = 0;
+      let allyDanger = false;
+      let allyDeath = 0;
+      let enemyWuxie = 0;
+      for (const p of game.players) {
+        if (!p || p === player) continue;
+        if (typeof p.isAlive === "function" && !p.isAlive()) continue;
+        let att = 0;
+        try {
+          att = get.attitude(player, p) || 0;
+        } catch (e) {
+          att = 0;
+        }
+        let risk = 1;
+        let pWuxie = 0;
+        try {
+          risk = 1 - get.smartCardOdds(p, needKey, player);
+          pWuxie = get.smartCardOdds(p, "wuxie", player);
+          if (att < 0) enemyWuxie = Math.max(enemyWuxie, pWuxie);
+        } catch (e) {
+          risk = 1;
+        }
+        let eff = 0;
+        try {
+          eff = get.effect(p, card, player, player) || 0;
+        } catch (e) {
+          eff = 0;
+        }
+        res.net += eff;
+        if (att < 0) {
+          res.eHits += risk;
+          eW += risk * (p.hp <= 2 ? 1.6 : p.hp <= 3 ? 1.2 : 1);
+          if (eff > 0) res.enemy += eff;
+        } else {
+          res.aHits += risk;
+          aW += risk * (p.hp <= 2 ? 1.6 : 1);
+          if (eff < 0) {
+            if (p === zhu) res.zhu -= eff;
+            else res.ally -= eff;
+          }
+          if (risk >= 0.8 && p === zhu && p.hp <= 1) allyDanger = true;
+          if (risk >= 0.8 && p.hp <= 1) allyDeath++;
+        }
+      }
+      const wuxieFactor = 1 - enemyWuxie * 0.5;
+      res.eHits *= wuxieFactor;
+      res.enemy *= wuxieFactor;
+      const deathCost = allyDeath * 12;
+      res.allyDeath = allyDeath;
+      res.ok = !allyDanger && res.eHits >= 2 && res.enemy >= res.ally + deathCost + 5 && res.enemy >= 8;
+    } finally {
+      _status._smartAoeCalc = false;
+    }
+    return res;
+  }
+  /**
+   * 延时锦囊能不能贴出去：存在一个"态度为敌、判定区还空着"的存活角色。
+   * 贴给自己人没意义（等于替对面拖自己人一回合），所以只看敌意。
+   */
+  smartDelayTarget(player, card) {
+    if (!game || !game.players || !player || !card) return false;
+    for (const p of game.players) {
+      if (!p || p === player) continue;
+      if (typeof p.isAlive === "function" && !p.isAlive()) continue;
+      let att = 0;
+      try {
+        att = get.attitude(player, p) || 0;
+      } catch (e) {
+        att = 0;
+      }
+      if (att >= 0) continue;
+      let ok = false;
+      try {
+        ok = typeof lib.filter.judge === "function" ? lib.filter.judge(card, player, p) : false;
+      } catch (e) {
+        ok = false;
+      }
+      if (ok) return true;
+    }
+    return false;
+  }
+  /**
+   * 单点伤害估算：手里这几张牌这回合能给 target 造成多少伤害。
+   * 只算手里能立刻打出去的单点牌，不含装备技能和需要多张配合的 combo：
+   *   杀（+酒 +1，古锭刀打空手牌 +1，青釭剑不影响伤害）、火攻（花色齐全必中 +1）。
+   * 用来判断"这个敌人这回合是不是就要死了"。
+   */
+  smartKillDamage(player, target, hand) {
+    if (!player || !target) return 0;
+    if (!hand) {
+      try {
+        hand = player.getCards && player.getCards("h") || [];
+      } catch (e) {
+        hand = [];
+      }
+    }
+    if (!hand.length) return 0;
+    let dmg = 0;
+    const names = hand.map((c) => c && c.name || "");
+    const sha = hand.find((c) => c && c.name === "sha");
+    if (sha) {
+      let usable = false;
+      try {
+        usable = player.canUse(sha, target, false);
+      } catch (e) {
+        usable = false;
+      }
+      let left = 1;
+      try {
+        left = typeof player.getCardUsable === "function" ? player.getCardUsable("sha") : 1;
+      } catch (e) {
+        left = 1;
+      }
+      if (usable && left > 0) {
+        dmg += 1;
+        const hp = typeof player.hp === "number" ? player.hp : 99;
+        if (names.indexOf("jiu") >= 0 && hp > 1) dmg += 1;
+        let th = 0;
+        try {
+          th = typeof target.countCards === "function" ? target.countCards("h") : 0;
+        } catch (e) {
+          th = 0;
+        }
+        if (!th && typeof player.getEquip === "function" && player.getEquip("guding")) dmg += 1;
+      }
+    }
+    const huo = hand.find((c) => c && c.name === "huogong");
+    if (huo && typeof get.smartHuogongReady === "function" && get.smartHuogongReady(player, huo, target)) dmg += 1;
+    return dmg;
+  }
+  /** 每个玩家每套手牌只算一遍伤害，按"手牌名列表"做缓存，手牌一变就重算 */
+  smartKillDamageMap(player) {
+    if (!player || !game) return null;
+    let hand = [];
+    try {
+      hand = player.getCards && player.getCards("h") || [];
+    } catch (e) {
+      hand = [];
+    }
+    const handPart = hand.map((c) => [c && c.name || "", c && c.suit || "", c && c.nature || ""].join(":")).join(",");
+    const equipPart = typeof player.getEquips === "function" ? (player.getEquips() || []).map((c) => c && c.name || "").join(",") : "";
+    const playersPart = game.players.map((p) => {
+      const equips = typeof p.getEquips === "function" ? (p.getEquips() || []).map((c) => c && c.name || "").join(",") : "";
+      const judges = typeof p.getCards === "function" ? (p.getCards("j") || []).map((c) => c && c.name || "").join(",") : "";
+      return [p.name || "", p.hp, typeof p.countCards === "function" ? p.countCards("h") : 0, equips, judges].join(":");
+    }).join("|");
+    const key = [player.name || "", handPart, equipPart, playersPart].join("#");
+    if (_status._smartKillCache && _status._smartKillCache.key === key) return _status._smartKillCache.map;
+    if (_status._smartKillCalc) return {};
+    _status._smartKillCalc = true;
+    const map = {};
+    const oldQuiet = _status.smartLogQuiet;
+    _status.smartLogQuiet = true;
+    try {
+      for (const p of game.players) {
+        if (!p || p === player) continue;
+        if (typeof p.isAlive === "function" && !p.isAlive()) continue;
+        map[p.name] = get.smartKillDamage(player, p, hand);
+      }
+    } catch (e) {
+    } finally {
+      _status.smartLogQuiet = oldQuiet;
+      _status._smartKillCalc = false;
+    }
+    _status._smartKillCache = { key, map };
+    return map;
+  }
+  /**
+   * 这张延时锦囊准备贴的那个敌人，这回合能不能直接打死。
+   * 只认"能贴且能打死"的同一个目标：乐贴在 A、杀砍的是 B，那不算浪费，不用让位。
+   */
+  smartDelayLethalTarget(player, card) {
+    if (lib.smartAI === false || !game || !game.players || !player || !card) return false;
+    if (_status._smartKillCalc) return false;
+    const map = get.smartKillDamageMap(player);
+    if (!map) return false;
+    const oldQuiet = _status.smartLogQuiet;
+    _status.smartLogQuiet = true;
+    try {
+      for (const p of game.players) {
+        if (!p || p === player) continue;
+        if (typeof p.isAlive === "function" && !p.isAlive()) continue;
+        if (get.attitude(player, p) >= 0) continue;
+        if (typeof p.hp !== "number" || p.hp <= 0) continue;
+        if (!(map[p.name] >= p.hp)) continue;
+        let ok = false;
+        try {
+          ok = typeof lib.filter.judge === "function" ? lib.filter.judge(card, player, p) : false;
+        } catch (e) {
+          ok = false;
+        }
+        if (ok) return true;
+      }
+    } catch (e) {
+    } finally {
+      _status.smartLogQuiet = oldQuiet;
+    }
+    return false;
+  }
+  /** 场上有没有"这回合就能打死"的敌人（给五谷/桃园这类全场牌让位用） */
+  smartLethalFoe(player) {
+    if (lib.smartAI === false || !game || !game.players || !player) return false;
+    if (_status._smartKillCalc) return false;
+    const map = get.smartKillDamageMap(player);
+    if (!map) return false;
+    const oldQuiet = _status.smartLogQuiet;
+    _status.smartLogQuiet = true;
+    try {
+      for (const p of game.players) {
+        if (!p || p === player) continue;
+        if (typeof p.isAlive === "function" && !p.isAlive()) continue;
+        if (get.attitude(player, p) >= 0) continue;
+        if (typeof p.hp !== "number" || p.hp <= 0) continue;
+        if (map[p.name] >= p.hp) return true;
+      }
+    } catch (e) {
+    } finally {
+      _status.smartLogQuiet = oldQuiet;
+    }
+    return false;
+  }
+  /**
+   * 弃牌自检（不分身份）：只看"丢掉的是不是强牌"。
+   * 记一条的条件是——被弃掉的牌属于强牌清单，而且这一回合从来没出过同名牌：
+   * 说明这张牌整整一个出牌阶段都烂在手里，最后只能当废牌扔。
+   * 出现就说明估值还偏低（order 太低、被别的守卫压住），或者根本没有合法目标。
+   */
+  smartNoteWasteDiscard(player, cards) {
+    if (lib.smartAI === false || !player || !cards || !cards.length) return;
+    if (typeof _status === "undefined" || !game) return;
+    const WATCH = ["lebu", "bingliang", "nanman", "wanjian", "wuzhong", "tao", "wuxie", "juedou", "huogong", "shunshou", "guohe", "tiesuo"];
+    const names = cards.map((c) => c && c.name || "").filter(Boolean);
+    const hitNames = names.filter((n) => WATCH.indexOf(n) >= 0);
+    if (!hitNames.length) return;
+    let used = {};
+    try {
+      const stat = typeof player.getStat === "function" ? player.getStat() : null;
+      used = stat && stat.card || {};
+    } catch (e) {
+      used = {};
+    }
+    const never = hitNames.filter((n) => !(used[n] > 0));
+    if (!never.length) return;
+    const whyParts = [];
+    let bad = 0;
+    const overflow = (cards || []).length >= 3;
+    let skippedUse = false;
+    try {
+      skippedUse = !!(player.skipList && player.skipList.has && player.skipList.has("phaseUse"));
+    } catch (e) {
+      skippedUse = false;
+    }
+    if (!skippedUse) {
+      try {
+        const nms = [String(player.name || ""), String(get.translation(player) || "")].filter((x, i, a) => x && a.indexOf(x) === i);
+        const logs = (game.log || []).map((x) => String(x).replace(/<[^>]*>/g, "").replace(/^\s*\[[^\]]*\]\s*/, ""));
+        for (let i = logs.length - 1; i >= Math.max(0, logs.length - 60); i--) {
+          const t = logs[i];
+          const who = nms.find((x) => t.indexOf(x) === 0) || "";
+          if (!who) continue;
+          if (t.indexOf(who + "进入了弃牌阶段") >= 0) continue;
+          if (t.indexOf(who + "进入了摸牌阶段") >= 0) continue;
+          if (t.indexOf(who + "进入了出牌阶段") >= 0) {
+            skippedUse = false;
+            break;
+          }
+          if (t.indexOf(who + "进入了判定阶段") >= 0 || t.indexOf(who + "的回合开始") >= 0) {
+            skippedUse = true;
+            break;
+          }
+        }
+      } catch (e) {
+      }
+    }
+    const damagedNow = !!(player.isDamaged && player.isDamaged());
+    for (const n of never) {
+      if (n === "tao" && damagedNow) {
+        bad++;
+        whyParts.push("桃：自己残血却没吃，直接弃掉（应先吃桃）");
+        continue;
+      }
+      if (skippedUse) {
+        whyParts.push((get.translation(n) || n) + "：出牌阶段被跳过（乐不思蜀等），不算错");
+        continue;
+      }
+      if (overflow) {
+        whyParts.push((get.translation(n) || n) + "：一次弃 " + (cards || []).length + " 张，手牌上限溢出，不算错");
+        continue;
+      }
+      let usable = false;
+      try {
+        const one = (cards || []).find((c) => c && c.name === n);
+        usable = !!(player.hasUseTarget && player.hasUseTarget(one));
+      } catch (e) {
+        usable = false;
+      }
+      let legal = false;
+      let reason = "";
+      try {
+        if (n === "wuxie") {
+          reason = "无懈是响应牌，留着不算错";
+        } else if (n === "huogong") {
+          reason = "火攻要猜花色，成功率低，弃掉不算错";
+        } else if (n === "tiesuo") {
+          reason = "铁索价值低，没有连环需求";
+        } else if (n === "nanman" || n === "wanjian" || n === "luanwu") {
+          let foeN = 0;
+          let allyN = 0;
+          for (const p of game.players || []) {
+            if (!p || p === player || !(p.isAlive && p.isAlive())) continue;
+            const a = get.attitude(player, p);
+            if (a < 0) foeN++;
+            else if (a > 0) allyN++;
+          }
+          legal = usable && allyN === 0 && foeN >= 2;
+          reason = legal ? "全场只剩敌人却没放" : "场上有队友，AOE 会误伤，弃掉正常";
+        } else if (n === "lebu" || n === "bingliang") {
+          legal = false;
+          if (usable) {
+            let diag = "";
+            const oldQ = _status.smartLogQuiet;
+            _status.smartLogQuiet = true;
+            try {
+              const one = (cards || []).find((c) => c && c.name === n) || { name: n };
+              let ord = "?";
+              try {
+                ord = get.order(one, player).toFixed(2);
+              } catch (e) {
+              }
+              const dT = get.smartDelayTarget ? get.smartDelayTarget(player, one) : null;
+              const dL = get.smartDelayLethalTarget ? get.smartDelayLethalTarget(player, one) : null;
+              const lv = get.smartFoeLevel ? get.smartFoeLevel(player, false) : "?";
+              const tgt = [];
+              for (const p of game.players || []) {
+                if (!p || p === player || !(p.isAlive && p.isAlive())) continue;
+                let a = 0;
+                try {
+                  a = get.attitude(player, p) || 0;
+                } catch (e) {
+                }
+                if (a >= 0) continue;
+                let jd = false;
+                try {
+                  jd = !!lib.filter.judge(one, player, p);
+                } catch (e) {
+                }
+                tgt.push((get.translation(p) || p.name) + "态度" + a.toFixed(1) + (jd ? "可贴" : "判定区不可贴"));
+              }
+              diag = "｜估值" + ord + " 敌档" + lv + " 可贴目标" + (dT ? "有" : "无") + " 致命让位" + (dL ? "是" : "否") + (tgt.length ? " " + tgt.join("、") : " 无敌意目标");
+            } catch (e) {
+              diag = "";
+            } finally {
+              _status.smartLogQuiet = oldQ;
+            }
+            reason = "延时锦囊可贴却留到弃牌" + diag;
+          } else reason = "场上没有可贴的目标，弃掉正常";
+        } else if (n === "shunshou" || n === "guohe") {
+          let foeOK = false;
+          try {
+            for (const p of game.players || []) {
+              if (!p || p === player || !(p.isAlive && p.isAlive())) continue;
+              if (get.attitude(player, p) >= 0) continue;
+              if (!(p.countCards && p.countCards("he"))) continue;
+              if (n === "shunshou" && typeof get.distance === "function" && get.distance(player, p, "absolute") > 1) continue;
+              foeOK = true;
+              break;
+            }
+          } catch (e) {
+            foeOK = usable;
+          }
+          legal = usable && foeOK;
+          reason = legal ? "射程内有敌人的牌可拿却没拿" : "范围内没有敌人（只有队友，守卫会拦），弃掉正常";
+        } else {
+          legal = usable;
+          reason = legal ? "现在能用却没出" : "现在没有合法目标，弃掉正常";
+        }
+      } catch (e) {
+      }
+      if (legal) bad++;
+      whyParts.push((get.translation(n) || n) + "：" + (reason || "这回合没出过") + (legal ? "（可疑）" : ""));
+    }
+    const d = _status.smartDebug || (_status.smartDebug = { items: [], events: [] });
+    if (!d.wasteDisc) d.wasteDisc = [];
+    if (d.wasteDisc.length >= 60) return;
+    d.wasteDisc.push({
+      round: game.roundNumber || 0,
+      who: get.translation(player) || player.name,
+      id: player.identity || "-",
+      cards: hitNames.map((n) => get.translation(n) || n).join("、"),
+      why: whyParts.join("；"),
+      badv: bad
+    });
+  }
+  /**
+   * 【反悔】一局里回退一步：在你的出牌阶段刚打完一张牌（或发动一次技能）之后，
+   * 把这张牌和它带来的全部结算撤回——牌回手里，体力 / 手牌 / 装备 / 判定区 / 牌堆 / 弃牌堆
+   * 都回到出牌之前，用过的杀 / 酒 / 桃计数也一并清掉，可以重新出。
+   * 做法是"动作前拍一张状态快照"：牌的位置按 DOM 顺序整段记录（牌堆、弃牌堆也在里面），
+   * 玩家侧记体力、连环 / 翻面、技能、storage（标记）和统计 / 历史，牌自身记花色点数等可变字段。
+   * 有意保留的限制（避免把对局搞乱）：
+   *   ① 只回退一步，且只能在自己的出牌阶段、结算空闲时点；
+   *   ② 这张牌如果打死了人就不给反悔（复活会破坏座位链和胜负判定）；
+   *   ③ 只认"使用牌 / 发动技能"那一刻，随之而来的响应（打出闪 / 杀 / 无懈）不算新动作，不会覆盖快照。
+   * 1.1.38 重做：点按钮时如果还在结算，不再直接弹"结算没走完"，而是等结算完自动撤回；
+   * 撤回后自检（手牌数 / 牌堆 / 重复牌 / 体力）并把结果记进日志【反悔自检】。
+   */
+  smartUndoClone(value, seen) {
+    if (value === null || typeof value !== "object") return value;
+    if (!seen) seen = /* @__PURE__ */ new WeakMap();
+    if (seen.has(value)) return seen.get(value);
+    if (Array.isArray(value)) {
+      const arr = [];
+      seen.set(value, arr);
+      for (const item of value) arr.push(get.smartUndoClone(item, seen));
+      return arr;
+    }
+    const tag = Object.prototype.toString.call(value);
+    if (tag !== "[object Object]") return value;
+    const out = {};
+    seen.set(value, out);
+    for (const key in value) {
+      if (!Object.prototype.hasOwnProperty.call(value, key)) continue;
+      out[key] = get.smartUndoClone(value[key], seen);
+    }
+    return out;
+  }
+  /** 牌上会被技能改动、需要跟着回滚的可变字段 */
+  smartUndoCardProps = ["name", "suit", "number", "nature", "type", "subtype", "storage", "vars", "fixed", "discarded", "willThrow", "multi", "judge", "cardid", "modepos"];
+  /** 现在事件链里有没有正在进行的结算（返回结算名，没有返回空串） */
+  smartUndoBusy() {
+    try {
+      let evt = _status && _status.event, depth = 0;
+      while (evt && depth < 16) {
+        const name = evt.name;
+        if (["useCard", "useSkill", "chooseToRespond", "chooseResponse", "judge", "dying", "respond"].indexOf(name) >= 0) return name;
+        evt = evt.parent;
+        depth++;
+      }
+    } catch (e) {
+    }
+    return "";
+  }
+  /** 现在这一刻该不该拍快照：自己回合、出牌阶段、且不在任何结算 / 响应里 */
+  smartUndoAllowed(player) {
+    if (lib.smartUndo === false) return false;
+    if (typeof game === "undefined" || !game || !player || player !== game.me) return false;
+    if (typeof _status === "undefined" || !_status || _status.currentPhase !== player) return false;
+    if (typeof player.isDead === "function" && player.isDead()) return false;
+    if (_status.video) return false;
+    let evt = _status.event, depth = 0;
+    while (evt && depth < 14) {
+      const name = evt.name;
+      if (["useCard", "useSkill", "chooseToRespond", "chooseResponse", "dying", "judge", "respond"].indexOf(name) >= 0) return false;
+      if (name === "phaseUse" && evt.player === player) return true;
+      evt = evt.parent;
+      depth++;
+    }
+    return false;
+  }
+  /** 把所有牌区（含牌堆 / 弃牌堆）的卡片容器和节点整段记下来 */
+  smartUndoZones(all) {
+    const zones = [];
+    const pushZone = (container, label) => {
+      if (!container || !container.childNodes) return;
+      const cards = [];
+      for (const node of container.childNodes) {
+        if (node && node.classList && node.classList.contains("card")) cards.push(node);
+      }
+      const nodes = [];
+      for (const node of container.childNodes) {
+        if (node && node.nodeType === 1) nodes.push(node);
+      }
+      zones.push({ container, cards, nodes, label: String(label || "区") });
+    };
+    const who = (p) => (typeof get.translation === "function" ? get.translation(p) || p.name : p.name) || "?";
+    for (const p of all) {
+      if (!p || !p.node) continue;
+      pushZone(p.node.handcards1, who(p) + " 手牌");
+      pushZone(p.node.handcards2, who(p) + " 手牌2");
+      pushZone(p.node.equips, who(p) + " 装备");
+      pushZone(p.node.judges, who(p) + " 判定");
+      pushZone(p.node.expand, who(p) + " 额外区");
+    }
+    if (typeof ui !== "undefined" && ui) {
+      pushZone(ui.cardPile, "牌堆");
+      pushZone(ui.discardPile, "弃牌堆");
+    }
+    return zones;
+  }
+  smartUndoSnapshot() {
+    const all = (game.players || []).concat(game.dead || []);
+    const zones = get.smartUndoZones(all);
+    const cards = [];
+    for (const z of zones) {
+      for (const node of z.cards) {
+        const props = {};
+        for (const k of get.smartUndoCardProps) {
+          try {
+            if (node[k] !== void 0) props[k] = get.smartUndoClone(node[k]);
+          } catch (e) {
+          }
+        }
+        cards.push({ node, props });
+      }
+    }
+    const pstate = [];
+    for (const p of all) {
+      if (!p) continue;
+      const hist = (p.actionHistory || []).map((entry) => {
+        const rec = {};
+        for (const k in entry) {
+          if (Array.isArray(entry[k])) rec[k] = entry[k].length;
+        }
+        return rec;
+      });
+      pstate.push({
+        p,
+        hp: p.hp,
+        maxHp: p.maxHp,
+        hujia: p.hujia,
+        // 必须记「class 上真实有没有 linked / linked2」，不能用 isLinked()。
+        // isLinked() 在 linked2 模式下返回的是 linked2 的存在，用它 toggle("linked") 会给
+        // 只有 linked2 的玩家凭空补上 linked——新布局下带 linked 的玩家头像会转 -90 度，
+        // 撤回后就能看到「有的人像向左转了 90 度」。
+        linked: p.classList ? p.classList.contains("linked") : false,
+        linked2: p.classList ? p.classList.contains("linked2") : false,
+        nodeTr: p.style ? String(p.style.transform || "") : "",
+        avTr: p.node && p.node.avatar && p.node.avatar.style ? String(p.node.avatar.style.transform || "") : "",
+        av2Tr: p.node && p.node.avatar2 && p.node.avatar2.style ? String(p.node.avatar2.style.transform || "") : "",
+        turnedover: typeof p.isTurnedOver === "function" ? p.isTurnedOver() : false,
+        skills: (p.skills || []).slice(),
+        tempSkills: Object.assign({}, p.tempSkills || {}),
+        disabledSkills: Object.assign({}, p.disabledSkills || {}),
+        forbiddenSkills: Object.assign({}, p.forbiddenSkills || {}),
+        hiddenSkills: (p.hiddenSkills || []).slice(),
+        awakenedSkills: (p.awakenedSkills || []).slice(),
+        additionalSkills: Object.assign({}, p.additionalSkills || {}),
+        stat: get.smartUndoClone(p.stat),
+        storage: get.smartUndoClone(p.storage),
+        history: hist
+      });
+    }
+    const history = _status.globalHistory;
+    const cur = history && history.length ? history[history.length - 1] : null;
+    const curLens = {};
+    if (cur) {
+      for (const k in cur) if (Array.isArray(cur[k])) curLens[k] = cur[k].length;
+    }
+    const dbg = _status.smartDebug || {};
+    const dbgLens = {};
+    for (const k in dbg) if (Array.isArray(dbg[k])) dbgLens[k] = dbg[k].length;
+    return {
+      player: game.me,
+      phaseNumber: game.me.phaseNumber,
+      players: (game.players || []).slice(),
+      zones,
+      cards,
+      pstate,
+      histLen: history ? history.length : 0,
+      curLens,
+      dbgLens,
+      discarded: _status.discarded ? Array.from(_status.discarded) : null,
+      pileTop: _status.pileTop || null,
+      guards: Object.assign({}, game._smartGuardCount || {}),
+      round: game.roundNumber,
+      time: Date.now()
+    };
+  }
+  /** 出牌 / 发动技能前调用：条件不满足就什么都不做，满足就把旧快照换成新的一张 */
+  smartUndoBefore(player, what) {
+    try {
+      if (!get.smartUndoAllowed(player)) return;
+      _status.smartUndo = { snap: get.smartUndoSnapshot(), what: String(what || "出牌"), time: Date.now() };
+    } catch (e) {
+      _status.smartUndo = null;
+    }
+  }
+  smartUndoCardName(card) {
+    try {
+      if (!card) return "出牌";
+      if (Array.isArray(card)) card = card[0];
+      if (card && card.cards && card.cards.length) card = card.cards[0];
+      const name = get.name(card);
+      if (name && name !== "undefined") return get.translation(name);
+      const t = get.translation(card);
+      return t && t !== "undefined" ? t : "出牌";
+    } catch (e) {
+      return "出牌";
+    }
+  }
+  /** 按钮用：现在点了有没有东西可撤 */
+  smartUndoState() {
+    const state = typeof _status !== "undefined" && _status ? _status.smartUndo : null;
+    if (!state || !state.snap) return false;
+    if (typeof game === "undefined" || !game || !game.me || game.me !== state.snap.player) return false;
+    if (_status.currentPhase !== state.snap.player) return false;
+    if (state.snap.player.phaseNumber !== state.snap.phaseNumber) return false;
+    return true;
+  }
+  /** 给按钮 / 日志 / 自测看的一行摘要 */
+  smartUndoInfo() {
+    const state = typeof _status !== "undefined" && _status ? _status.smartUndo : null;
+    if (!state || !state.snap) return { ok: false, what: "", age: 0, busy: "", dead: false };
+    let dead = false;
+    for (const p of state.snap.players) {
+      if (p && typeof p.isDead === "function" && p.isDead()) dead = true;
+    }
+    return {
+      ok: get.smartUndoState(),
+      what: String(state.what || ""),
+      age: Date.now() - (state.time || Date.now()),
+      busy: get.smartUndoBusy(),
+      dead
+    };
+  }
+  /** 撤回后自检：每个牌区里的牌必须和快照完全一致（不多不少），且没有牌同时挂在两个区 */
+  smartUndoVerify(snap) {
+    const problems = [];
+    let ghosts = 0;
+    try {
+      const seen = /* @__PURE__ */ new Set();
+      for (const z of snap.zones || []) {
+        if (!z.container || !z.container.childNodes) continue;
+        const now = [];
+        for (const n of [...z.container.childNodes]) {
+          if (!(n && n.classList && n.classList.contains("card"))) continue;
+          if (n.classList.contains("removing")) {
+            ghosts++;
+            continue;
+          }
+          now.push(n);
+        }
+        const want = new Set(z.cards || []);
+        const got = new Set(now);
+        const nm = (c) => {
+          try {
+            return get.translation(get.name(c)) || "";
+          } catch (e) {
+            return "";
+          }
+        };
+        for (const c of want) if (!got.has(c)) problems.push(`${z.label || "区"}少了 1 张牌（${nm(c)}）`);
+        for (const c of now) if (!want.has(c)) problems.push(`${z.label || "区"}多出 1 张牌（${nm(c)}）`);
+        for (const c of now) {
+          if (seen.has(c)) problems.push(`同一张牌同时出现在两个区（${z.label || "区"}）`);
+          seen.add(c);
+        }
+      }
+      for (const st of snap.pstate || []) {
+        const p = st.p;
+        if (!p) continue;
+        if (typeof p.hp === "number" && typeof p.maxHp === "number" && p.hp > p.maxHp) problems.push(`${get.translation(p) || p.name} 体力 ${p.hp}/${p.maxHp} 越界`);
+      }
+    } catch (e) {
+      problems.push("自检异常：" + e);
+    }
+    return { problems, ghosts };
+  }
+  smartUndoLog(entry) {
+    try {
+      const dbg = _status.smartDebug || (_status.smartDebug = { items: [], events: [] });
+      if (!dbg.undoLog) dbg.undoLog = [];
+      if (dbg.undoLog.length < 200) dbg.undoLog.push(entry);
+    } catch (e) {
+    }
+  }
+  smartUndoRestore() {
+    if (!get.smartUndoState()) return { ok: false, retry: false, msg: "现在没有可以反悔的出牌。\n只能在自己的出牌阶段、刚打完一张牌之后用。" };
+    const busy = get.smartUndoBusy();
+    if (busy) return { ok: false, retry: true, msg: "这一步还在结算（" + busy + "），结算完就自动撤回，不用再点。" };
+    const state = _status.smartUndo;
+    const snap = state.snap;
+    const me = snap.player;
+    for (const p of snap.players) {
+      if (!p) continue;
+      if (typeof p.isDead === "function" && p.isDead()) {
+        return { ok: false, retry: false, msg: "这张牌的结算里有人阵亡，反悔会把座位链和胜负判定搞乱，这一步就不撤了，建议重开本局。" };
+      }
+    }
+    const beforeHand = me.countCards("h"), beforePile = ui.cardPile ? ui.cardPile.childNodes.length : 0;
+    const keep = /* @__PURE__ */ new Set();
+    for (const z of snap.zones) {
+      for (const c of z.cards) keep.add(c);
+    }
+    for (const z of snap.zones) {
+      if (!z.container || !z.container.childNodes) continue;
+      for (const node of Array.from(z.container.childNodes)) {
+        if (node && node.classList && node.classList.contains("card") && !keep.has(node)) node.remove();
+      }
+    }
+    for (const z of snap.zones) {
+      if (!z.container || !z.container.appendChild) continue;
+      for (const c of z.cards) {
+        try {
+          if (typeof c.fix === "function") c.fix();
+          else if (c.classList && c.classList.remove) c.classList.remove("removing");
+        } catch (e) {
+        }
+        if (c.style && c.style.transform) c.style.transform = "";
+        if (c.classList && c.classList.remove) c.classList.remove("selected", "target", "thrown", "used", "judge", "focus", "glow");
+      }
+      const order = z.nodes && z.nodes.length ? z.nodes : z.cards;
+      for (const node of order) {
+        if (!node || node.nodeType !== 1) continue;
+        try {
+          z.container.appendChild(node);
+        } catch (e) {
+        }
+      }
+    }
+    for (const rec of snap.cards || []) {
+      const node = rec.node;
+      if (!node) continue;
+      for (const k of get.smartUndoCardProps) {
+        if (rec.props && Object.prototype.hasOwnProperty.call(rec.props, k)) node[k] = rec.props[k];
+        else if (node[k] !== void 0 && k === "storage") node[k] = {};
+      }
+    }
+    for (const st of snap.pstate) {
+      const p = st.p;
+      if (!p) continue;
+      p.hp = st.hp;
+      p.maxHp = st.maxHp;
+      p.hujia = st.hujia;
+      if (p.classList) {
+        p.classList.toggle("linked", !!st.linked);
+        p.classList.toggle("linked2", !!st.linked2);
+        p.classList.toggle("turnedover", !!st.turnedover);
+      }
+      try {
+        if (p.style) p.style.transform = st.nodeTr || "";
+        if (p.node && p.node.avatar && p.node.avatar.style) p.node.avatar.style.transform = st.avTr || "";
+        if (p.node && p.node.avatar2 && p.node.avatar2.style) p.node.avatar2.style.transform = st.av2Tr || "";
+      } catch (e) {
+      }
+      if (Array.isArray(p.skills)) {
+        p.skills.length = 0;
+        for (const s of st.skills) p.skills.push(s);
+      }
+      p.tempSkills = Object.assign({}, st.tempSkills);
+      p.disabledSkills = Object.assign({}, st.disabledSkills);
+      p.forbiddenSkills = Object.assign({}, st.forbiddenSkills);
+      if (Array.isArray(p.hiddenSkills)) p.hiddenSkills = st.hiddenSkills.slice();
+      if (Array.isArray(p.awakenedSkills)) p.awakenedSkills = st.awakenedSkills.slice();
+      p.additionalSkills = Object.assign({}, st.additionalSkills);
+      if (p.stat && st.stat) {
+        for (const k in p.stat) delete p.stat[k];
+        Object.assign(p.stat, st.stat);
+      } else p.stat = st.stat;
+      if (p.storage) {
+        for (const k in p.storage) delete p.storage[k];
+        Object.assign(p.storage, st.storage);
+      }
+      if (Array.isArray(p.actionHistory) && Array.isArray(st.history)) {
+        if (p.actionHistory.length > st.history.length) p.actionHistory.splice(st.history.length, p.actionHistory.length - st.history.length);
+        for (let i = 0; i < st.history.length && i < p.actionHistory.length; i++) {
+          const entry = p.actionHistory[i], rec = st.history[i];
+          if (!entry || !rec) continue;
+          for (const k in rec) {
+            if (Array.isArray(entry[k]) && entry[k].length > rec[k]) entry[k].splice(rec[k], entry[k].length - rec[k]);
+          }
+        }
+      }
+      try {
+        if (typeof p.update === "function") p.update();
+        if (p.node && p.node.count) p.node.count.innerHTML = typeof p.countCards === "function" ? p.countCards("h") : 0;
+      } catch (e) {
+      }
+    }
+    try {
+      const dbg = _status.smartDebug;
+      if (dbg) {
+        for (const k in snap.dbgLens || {}) {
+          if (Array.isArray(dbg[k]) && dbg[k].length > snap.dbgLens[k]) dbg[k].splice(snap.dbgLens[k], dbg[k].length - snap.dbgLens[k]);
+        }
+      }
+    } catch (e) {
+    }
+    try {
+      const history = _status.globalHistory;
+      if (history) {
+        if (history.length > snap.histLen) history.splice(snap.histLen, history.length - snap.histLen);
+        const cur = history.length ? history[history.length - 1] : null;
+        if (cur) {
+          for (const k in snap.curLens || {}) {
+            if (Array.isArray(cur[k]) && cur[k].length > snap.curLens[k]) cur[k].splice(snap.curLens[k], cur[k].length - snap.curLens[k]);
+          }
+        }
+      }
+    } catch (e) {
+    }
+    try {
+      if (_status.discarded && Array.isArray(snap.discarded)) {
+        _status.discarded.clear();
+        for (const c of snap.discarded) _status.discarded.add(c);
+      }
+      if (snap.pileTop) _status.pileTop = snap.pileTop;
+    } catch (e) {
+    }
+    game._smartGuardCount = Object.assign({}, snap.guards);
+    try {
+      if (typeof ui.updateRoundNumber === "function" && ui.cardPile) ui.updateRoundNumber(game.roundNumber, ui.cardPile.childNodes.length);
+    } catch (e) {
+    }
+    try {
+      if (ui.selected) {
+        for (const k of ["cards", "buttons", "targets"]) {
+          if (Array.isArray(ui.selected[k])) ui.selected[k].length = 0;
+        }
+      }
+      const evt = _status.event;
+      if (evt) {
+        delete evt._cardChoice;
+        delete evt._buttonChoice;
+        delete evt._targetChoice;
+        delete evt._skillChoice;
+      }
+      if (typeof ui.updatehl === "function") ui.updatehl();
+      if (typeof ui.update === "function") ui.update();
+      if (typeof game.check === "function") game.check();
+    } catch (e) {
+    }
+    _status.smartUndo = null;
+    get.smartBump("undo");
+    get.smartLogEvent("undo", me, state.what + " 已撤回");
+    const vfy = get.smartUndoVerify(snap);
+    const problems = vfy.problems || [];
+    const afterHand = me.countCards("h"), afterPile = ui.cardPile ? ui.cardPile.childNodes.length : 0;
+    get.smartUndoLog({
+      round: game.roundNumber || 0,
+      who: get.translation(me) || me.name,
+      id: me.identity || "-",
+      what: String(state.what || "出牌"),
+      ok: problems.length === 0,
+      hand: beforeHand + "→" + afterHand,
+      pile: beforePile + "→" + afterPile,
+      hp: me.hp + "/" + me.maxHp,
+      problems: problems.slice(0, 5).join("；"),
+      ghosts: vfy.ghosts || 0
+    });
+    if (problems.length) return { ok: false, retry: false, msg: "已撤回【" + state.what + "】，但自检发现异常：\n" + problems.slice(0, 6).join("\n") + "\n把这句话截图发我。" };
+    return { ok: true, retry: false, msg: "已撤回【" + state.what + "】：牌回到手里，体力 / 手牌 / 装备 / 牌堆都回到这一步之前，可以重新出。" };
+  }
+  /** 幂等挂载：把玩家"使用牌 / 发动技能"的方法包一层，动作前拍快照（每局只装一次） */
+  smartHookUndo() {
+    if (typeof game === "undefined" || !game) return false;
+    if (!lib.element || !lib.element.Player || !lib.element.Player.prototype) return false;
+    const proto = lib.element.Player.prototype;
+    let ok = true;
+    const wrap = (name, isSkill) => {
+      const orig = proto[name];
+      if (typeof orig !== "function") {
+        ok = false;
+        return;
+      }
+      if (orig._smartUndoWrapped) return;
+      const wrapped = function() {
+        try {
+          if (get.smartUndoAllowed && get.smartUndoAllowed(this)) {
+            const arg = arguments[0];
+            const what = isSkill ? get.translation(String(arg)) || "技能" : get.smartUndoCardName(arg);
+            get.smartUndoBefore(this, what);
+          }
+        } catch (e) {
+        }
+        return orig.apply(this, arguments);
+      };
+      wrapped._smartUndoWrapped = true;
+      proto[name] = wrapped;
+    };
+    wrap("useCard", false);
+    wrap("useSkill", true);
+    if (ok) game._smartUndoHooked = true;
+    return ok;
+  }
+  order(item, player = get.player() || game.me) {
+    let cache = CacheContext.requireCacheContext();
+    var info = get.info(item);
+    if (!info) {
+      return -1;
+    }
+    var aii = info.ai;
+    var order;
+    if (aii && aii.order) {
+      order = aii.order;
+    } else if (aii && aii.basic) {
+      order = aii.basic.order;
+    }
+    if (order == void 0) {
+      order = get.smartOrderFallback(item, info);
+      if (order == void 0) {
+        return -1;
+      }
+    }
+    var num = order;
+    if (typeof order == "function") {
+      num = order(item, player);
+    }
+    num += get.smartOrderBonus(item, player);
+    num += get.smartOrderMemoryBonus(item, player);
+    if (typeof item === "object" && player && ["lebu", "bingliang", "shandian"].indexOf(item.name) >= 0) {
+      try {
+        const delay = get.smartDelayEV(player, item);
+        num += Math.max(0, Math.min(2, delay.ev / 3));
+      } catch (e) {
+      }
+    }
+    if (typeof item === "object" && player && !_status._smartBeamCalc) {
+      try {
+        const beam = get.smartBeam(player);
+        if (beam.best && beam.best.card === item) num += Math.max(0.2, Math.min(1, beam.best.total / 10));
+      } catch (e) {
+      }
+    }
+    if (typeof item === "object" && player && get.smartConfig().mode !== "fair" && !_status._smartMCTSCalc) {
+      try {
+        const mcts = get.smartMCTS(player);
+        if (mcts.best && mcts.best.card === item) num += Math.max(0.15, Math.min(0.8, mcts.iterations / 100));
+      } catch (e) {
+      }
+    }
+    if (typeof item == "object" && player) {
+      num = game.checkMod(player, item, num, "aiOrder", player);
+    }
+    return num;
+  }
+  result(item, skill) {
+    var result;
+    var info = get.info(item);
+    if (info.ai) {
+      result = get.copy(info.ai.result);
+    }
+    if (typeof result == "function") {
+      result = result(item);
+    }
+    if (!result) {
+      result = {};
+    }
+    if (skill) {
+      var info2 = get.info(skill);
+      if (info2.ai) {
+        info2 = info2.ai.result;
+        for (var i in info2) {
+          result[i] = info2[i];
+        }
+      }
+    }
+    var smartZhuCard = typeof item === "object" && item && typeof item.name === "string" ? item.name : "";
+    if (smartZhuCard && get.smartZhuDamageNames().indexOf(smartZhuCard) >= 0 && !result.smartZhuGuard) {
+      result.smartZhuGuard = true;
+      var smartZhuOrigTarget = result.target;
+      result.target = function(player, target) {
+        if (typeof _status !== "undefined" && _status._smartAoeCalc) {
+          if (typeof smartZhuOrigTarget === "function") return smartZhuOrigTarget.apply(this, arguments);
+          if (typeof smartZhuOrigTarget === "number") return smartZhuOrigTarget;
+          return 0;
+        }
+        if (player && target && target !== player && target.identity === "zhu") {
+          if (player.identity === "nei") {
+            const fanAlive = get.smartFansLeft(player);
+            if (fanAlive > 0) {
+              let mayHitZhu = false;
+              try {
+                mayHitZhu = get.smartNeiMayHitZhu(player, target);
+              } catch (e) {
+                mayHitZhu = false;
+              }
+              if (mayHitZhu && get.smartZhuAoeNames().indexOf(smartZhuCard) < 0) {
+                get.smartBump("neiZhu");
+                return -2;
+              }
+              if (get.smartZhuAoeNames().indexOf(smartZhuCard) >= 0) {
+                let netOk = false;
+                try {
+                  const netC = get.smartAoeNet(item && typeof item === "object" && item.name ? item : { name: smartZhuCard }, player);
+                  netOk = !!(netC && netC.ok);
+                } catch (e) {
+                  netOk = false;
+                }
+                if (netOk) {
+                  get.smartBump("zhuAoeFree");
+                  return -3;
+                }
+                get.smartBump("zhuAoe");
+                return -200;
+              }
+              get.smartBump("zhu");
+              return -30;
+            }
+          } else if (player.identity === "zhong" || player.identity === "mingzhong") {
+            if (get.smartZhuAoeNames().indexOf(smartZhuCard) >= 0) {
+              let netOk2 = false;
+              try {
+                const netC2 = get.smartAoeNet(item && typeof item === "object" && item.name ? item : { name: smartZhuCard }, player);
+                netOk2 = !!(netC2 && netC2.ok);
+              } catch (e) {
+                netOk2 = false;
+              }
+              if (netOk2) {
+                get.smartBump("zhuAoeFree");
+                return -3;
+              }
+              get.smartBump("zhuAoe");
+              return -200;
+            }
+            get.smartBump("zhu");
+            return -30;
+          }
+        }
+        if (typeof smartZhuOrigTarget === "function") return smartZhuOrigTarget.apply(this, arguments);
+        if (typeof smartZhuOrigTarget === "number") return smartZhuOrigTarget;
+        return 0;
+      };
+    }
+    if (smartZhuCard === "jiedao" && !result.smartJiedaoBoost) {
+      // 修24：借刀杀人的目标评分按"出牌人视角"重算。
+      // 敌方手里有武器、且他能杀到一个敌方 -> 他杀谁我们都赚（杀了掉血，不杀交武器）。
+      // 只对敌方武器手生效；友方武器手保留原判。
+      result.smartJiedaoBoost = true;
+      var smartJiedaoOrigTarget = result.target;
+      result.target = function(player, target) {
+        try {
+          if (player && target && target !== player && typeof game !== "undefined" && game.players) {
+            var jdAttH = get.attitude(player, target);
+            if (jdAttH < -1) {
+              var jdEnemyVictim = false;
+              var jdAllyVictim = false;
+              for (var ji = 0; ji < game.players.length; ji++) {
+                var jp = game.players[ji];
+                if (!jp || jp === target || typeof jp.isAlive === "function" && !jp.isAlive()) continue;
+                var jdOk = false;
+                try {
+                  jdOk = target.inRange(jp) && lib.filter.targetEnabled({ name: "sha" }, target, jp);
+                } catch (e) {
+                  jdOk = false;
+                }
+                if (!jdOk) continue;
+                var jdAttV = get.attitude(player, jp);
+                if (jdAttV < -1) jdEnemyVictim = true;
+                else if (jdAttV > 1) jdAllyVictim = true;
+              }
+              if (jdEnemyVictim) {
+                get.smartBump("jiedaoBoost");
+                return -6;
+              }
+              if (jdAllyVictim) return 4;
+            }
+          }
+        } catch (e) {
+        }
+        if (typeof smartJiedaoOrigTarget === "function") return smartJiedaoOrigTarget.apply(this, arguments);
+        if (typeof smartJiedaoOrigTarget === "number") return smartJiedaoOrigTarget;
+        return 0;
+      };
+    }
+    if (smartZhuCard === "tao" && !result.smartTaoGuard) {
+      result.smartTaoGuard = true;
+      var smartTaoOrigTarget = result.target;
+      result.target = function(player, target) {
+        if (player && target && target !== player) {
+          var pc = get.smartCampOf(player);
+          var tc = "?";
+          try {
+            var tKnown = get.smartKnowId(player, target);
+            if (tKnown) tc = get.smartCampOf({ identity: tKnown });
+          } catch (e) {
+            tc = "?";
+          }
+          if (pc !== "?" && tc !== "?") {
+            if (pc === "M" && tc === "N") {
+              get.smartBump("tao");
+              return -20;
+            }
+            if (pc === "F" && tc === "M") {
+              get.smartBump("tao");
+              return -20;
+            }
+            if (pc === "N" && tc === "M" && player.hp <= 2 && (target.hp || 0) >= 3) {
+              get.smartBump("tao");
+              return -8;
+            }
+          }
+        }
+        if (typeof smartTaoOrigTarget === "function") return smartTaoOrigTarget.apply(this, arguments);
+        if (typeof smartTaoOrigTarget === "number") return smartTaoOrigTarget;
+        return 0;
+      };
+    }
+    var smartNeiCard = typeof item === "object" && item && typeof item.name === "string" ? item.name : "";
+    const smartNeiAtk = ["sha", "juedou", "huogong", "jiedao", "qizha", "jinglei"];
+    if (smartNeiCard && smartNeiAtk.indexOf(smartNeiCard) >= 0 && !result.smartNeiGuard) {
+      result.smartNeiGuard = true;
+      var smartNeiOrigTarget = result.target;
+      result.target = function(player, target) {
+        var smartNeiKnown = null;
+        try {
+          smartNeiKnown = get.smartKnowId(player, target);
+        } catch (e) {
+          smartNeiKnown = null;
+        }
+        if (player && target && target !== player && smartNeiKnown === "nei") {
+          var nc = get.smartCampOf(player);
+          var foeAlive = 0;
+          for (const p of game && game.players || []) {
+            if (!p || p === player) continue;
+            if (typeof p.isAlive === "function" && !p.isAlive()) continue;
+            if (!get.smartIsFoe(player, p)) continue;
+            const known = get.smartKnowId(player, p);
+            const fc = known ? get.smartCampOf({ identity: known }) : nc === "M" ? "F" : "M";
+            if (nc === "M" && fc === "F" || nc === "F" && fc === "M") foeAlive++;
+          }
+          if (nc === "M" || nc === "F") {
+            let evdScore = 0;
+            try {
+              evdScore = get.smartNeiEvidence(target, player).score;
+            } catch (e) {
+              evdScore = 0;
+            }
+            if (evdScore >= 2) {
+              get.smartBump("neiEvidence");
+              if (typeof smartNeiOrigTarget === "function") return smartNeiOrigTarget.apply(this, arguments);
+              if (typeof smartNeiOrigTarget === "number") return smartNeiOrigTarget;
+              return 0;
+            }
+            let neiM = false, neiOpen = false;
+            try {
+              neiM = get.smartNeiMenace(target, nc, player);
+            } catch (e) {
+            }
+            try {
+              neiOpen = get.smartNeiFinishable(target);
+            } catch (e) {
+            }
+            if (neiM || neiOpen) {
+              get.smartBump(neiM ? "neiPass" : "neiOpen");
+              if (typeof smartNeiOrigTarget === "function") return smartNeiOrigTarget.apply(this, arguments);
+              if (typeof smartNeiOrigTarget === "number") return smartNeiOrigTarget;
+              return 0;
+            }
+          }
+          if (nc === "M" && foeAlive >= 1) {
+            get.smartBump("nei");
+            return -30;
+          }
+          if (nc === "F" && foeAlive >= 2) {
+            get.smartBump("nei");
+            return -20;
+          }
+          if (nc === "F" && foeAlive === 1) {
+            get.smartBump("nei");
+            return -8;
+          }
+        }
+        if (typeof smartNeiOrigTarget === "function") return smartNeiOrigTarget.apply(this, arguments);
+        if (typeof smartNeiOrigTarget === "number") return smartNeiOrigTarget;
+        return 0;
+      };
+    }
+    var smartKuangCard = typeof item === "object" && item && typeof item.name === "string" ? item.name : "";
+    if (smartKuangCard === "sha" && !result.smartKuangGuard) {
+      result.smartKuangGuard = true;
+      var smartKuangOrigTarget = result.target;
+      result.target = function(player, target) {
+        if (player && target && target !== player && player.hasSkill && typeof player.hasSkill === "function") {
+          var hasKuang = false;
+          try {
+            hasKuang = player.hasSkill("stdkuangfu") && !player.hasSkill("stdkuangfu_used");
+          } catch (e) {
+            hasKuang = false;
+          }
+          if (hasKuang && typeof player.hp === "number" && typeof target.hp === "number") {
+            var kMyHp = player.hp;
+            var kThp = target.hp;
+            if (kThp >= kMyHp) {
+              var kHeal = 0;
+              try {
+                kHeal = player.countCards("h", "tao") + player.countCards("h", "jiu");
+              } catch (e) {
+                kHeal = 0;
+              }
+              if (kMyHp <= 1 && kHeal <= 0) {
+                get.smartBump("kuangGuard");
+                return -70;
+              }
+              if (kMyHp <= 1) {
+                get.smartBump("kuangGuard");
+                return -40;
+              }
+              if (kMyHp <= 2 && kHeal <= 0) {
+                get.smartBump("kuangGuard");
+                return -14;
+              }
+              if (kMyHp <= 2) {
+                get.smartBump("kuangGuard");
+                return -6;
+              }
+            }
+          }
+        }
+        if (typeof smartKuangOrigTarget === "function") return smartKuangOrigTarget.apply(this, arguments);
+        if (typeof smartKuangOrigTarget === "number") return smartKuangOrigTarget;
+        return 0;
+      };
+    }
+    var smartHealKey = typeof item === "string" ? item : item && item.name || "";
+    if (["jieyin", "qingnang"].indexOf(smartHealKey) >= 0 && !result.smartHealGuard) {
+      result.smartHealGuard = true;
+      var smartHealOrigPlayer = result.player;
+      var smartHealOrigTarget = result.target;
+      result.player = function(player) {
+        var base = 0;
+        if (typeof smartHealOrigPlayer === "function") {
+          try {
+            base = smartHealOrigPlayer(player) || 0;
+          } catch (e) {
+            base = 0;
+          }
+        } else if (typeof smartHealOrigPlayer === "number") base = smartHealOrigPlayer;
+        if (player && player.hp >= player.maxHp) base -= 3;
+        return base;
+      };
+      result.target = function(player, target) {
+        if (player && target && target === player) {
+          // 修33：青囊/结姻先保自己。自己的血就是自己的行动力，华佗更是"红牌＝急救＝命"。
+          const selfMiss = Math.max(0, (player.maxHp || 0) - (player.hp || 0));
+          if (!selfMiss) return -4;
+          return 5 + selfMiss * 2 + (player.hp <= 1 ? 8 : 0);
+        }
+        if (player && target && target !== player) {
+          if (player.identity === "nei" && target.identity === "zhu") return -6;
+          let att = 0;
+          try {
+            att = get.attitude(player, target);
+          } catch (e) {
+            att = 0;
+          }
+          if (att < 0) return 4;
+          const tMiss = Math.max(0, (target.maxHp || 0) - (target.hp || 0));
+          if (!tMiss) return -8;
+          let v = 1 + Math.min(6, Math.max(0, att)) * 0.35;
+          // 血越低越是"技能发不动"的临界点，优先补这些人
+          if (target.hp <= 1) v += 4;
+          else if (target.hp <= 2) v += 1.5;
+          // 自己也残着的时候先顾自己，不给队友抢治疗
+          if (player.hp <= 1) v -= 6;
+          else if (player.hp < player.maxHp) v -= 1.5;
+          try {
+            if (player.hasSkill("jijiu")) {
+              const red = player.getCards("h").filter((c) => get.color(c) === "red").length;
+              if (red <= 2) v -= 2;
+            }
+          } catch (e) {
+          }
+          return Math.min(7, v);
+        }
+        if (typeof smartHealOrigTarget === "function") {
+          try {
+            return smartHealOrigTarget.apply(this, arguments);
+          } catch (e) {
+            return 0;
+          }
+        }
+        if (typeof smartHealOrigTarget === "number") return smartHealOrigTarget;
+        return 0;
+      };
+    }
+    var smartKey = typeof item === "string" ? item : item && (item.name || item.key) || "";
+    if (["fanjian", "lijian", "tiaoxin", "gongxin", "qixi", "mizhao", "quji"].indexOf(smartKey) >= 0 && !result.smartFoeGuard) {
+      result.smartFoeGuard = true;
+      var smartOrigTarget = result.target;
+      result.target = function(player, target) {
+        if (target && target !== player) {
+          var smartA = 0;
+          const smartQuietOld = _status.smartLogQuiet;
+          _status.smartLogQuiet = true;
+          try {
+            smartA = get.attitude(player, target);
+          } catch (e) {
+            smartA = 0;
+          } finally {
+            _status.smartLogQuiet = smartQuietOld;
+          }
+          if (smartA >= 0) return -10;
+        }
+        if (typeof smartOrigTarget === "function") return smartOrigTarget.apply(this, arguments);
+        if (typeof smartOrigTarget === "number") return smartOrigTarget;
+        return 0;
+      };
+    }
+    var smartAllyKey = typeof item === "object" && item && typeof item.name === "string" ? item.name : typeof item === "string" ? item : "";
+    if (smartAllyKey && !result.smartAllyGuard) {
+      var smartAllyDmg = ["sha", "juedou", "huogong", "qizha", "nanman", "wanjian", "luanwu"];
+      var smartAllyCtrl = ["shunshou", "guohe", "lebu", "bingliang"];
+      var smartAllyAoe = ["nanman", "wanjian", "luanwu"];
+      if (smartAllyDmg.indexOf(smartAllyKey) >= 0 || smartAllyCtrl.indexOf(smartAllyKey) >= 0) {
+        result.smartAllyGuard = true;
+        var smartAllyOrigTarget = result.target;
+        result.target = function(player, target) {
+          if (player && target && target !== player && target.identity) {
+            var smartAllyA = player.identity;
+            var smartAllyB = null;
+            try {
+              smartAllyB = get.smartKnowId(player, target);
+            } catch (e) {
+              smartAllyB = null;
+            }
+            var smartAllyMain = function(x) {
+              return x === "zhu" || x === "zhong" || x === "mingzhong";
+            };
+            var smartAllySame = smartAllyMain(smartAllyA) && smartAllyMain(smartAllyB) || smartAllyA === "fan" && smartAllyB === "fan";
+            if (smartAllySame) {
+              var smartAllyHelp = false;
+              var smartAllyLightning = false;
+              if ((smartAllyKey === "guohe" || smartAllyKey === "shunshou") && typeof target.getCards === "function") {
+                try {
+                  const smartJNames = (target.getCards("j") || []).map((c) => c && c.name);
+                  smartAllyHelp = smartJNames.some((n) => n === "lebu" || n === "bingliang");
+                  smartAllyLightning = !smartAllyHelp && smartJNames.indexOf("shandian") >= 0;
+                } catch (e) {
+                  smartAllyHelp = false;
+                  smartAllyLightning = false;
+                }
+              }
+              if (smartAllyLightning) return -25;
+              if (!smartAllyHelp) {
+                if (smartAllyAoe.indexOf(smartAllyKey) >= 0) return -200;
+                if (smartAllyB === "zhu") return -30;
+                if (smartAllyKey === "lebu" || smartAllyKey === "bingliang") return -60;
+                return -20;
+              }
+            }
+          }
+          if (typeof smartAllyOrigTarget === "function") return smartAllyOrigTarget.apply(this, arguments);
+          if (typeof smartAllyOrigTarget === "number") return smartAllyOrigTarget;
+          return 0;
+        };
+      }
+    }
+    if ((smartZhuCard === "shunshou" || smartZhuCard === "guohe") && !result.smartZhuStealGuard) {
+      // 修18：顺手牵羊/过河拆桥 不要对着明确友方用（态度 >=2.5 且对方判定区没牌可拆）
+      result.smartZhuStealGuard = true;
+      const smartStealOrig = result.target;
+      result.target = function(player2, target2) {
+        if (player2 && target2 && target2 !== player2) {
+          let att2 = 0;
+          try {
+            att2 = get.attitude(player2, target2);
+          } catch (e) {
+            att2 = 0;
+          }
+          if (att2 >= 2.5) {
+            let judge2 = 0;
+            try {
+              judge2 = typeof target2.countCards === "function" ? target2.countCards("j") : 0;
+            } catch (e) {
+              judge2 = 0;
+            }
+            if (!judge2) {
+              get.smartBump("zhu");
+              return -30;
+            }
+          }
+        }
+        if (typeof smartStealOrig === "function") return smartStealOrig.apply(this, arguments);
+        if (typeof smartStealOrig === "number") return smartStealOrig;
+        return 0;
+      };
+    }
+    return result;
+  }
+  cacheEffectUse(target, card, player, player2, isLink) {
+    let cache = CacheContext.requireCacheContext();
+    return cache.get.effect_use(target, card, player, player2, isLink);
+  }
+  /**
+   * 计算使用牌或技能时的AI效果分值。
+   *
+   * 与`effect`类似，但会优先读取`player_use`和`target_use`作为使用阶段的基础收益；
+   * 随后叠加发动者和目标的技能修正、目标威胁度、血量、手牌数，以及自然伤害的连环传导收益。
+   * 数值越高，表示该使用行为对评估立场越有利；数值越低，表示越不利。
+   *
+   * @param { Player } [target] - 被作用的目标；无目标牌可省略
+   * @param { string | Card | VCard | CardBaseUIData } [card] - 要评估的牌、虚拟牌、技能名或可被当前事件推断的对象
+   * @param { Player } [player] - 牌或技能的发动者；省略时取当前事件的玩家
+   * @param { Player } [player2] - 评估立场；省略时以`player`立场评估
+   * @param { boolean | Record<string, any> } [linking] - 是否正在计算连环传导，或传导计算时携带的上下文
+   * @returns { number } 综合态度、技能和状态修正后的AI效果分值
+   */
+  effect_use(target, card, player, player2, linking) {
+    const cache = CacheContext.requireCacheContext();
+    const event = _status.event;
+    let eventskill = null;
+    if (player === void 0) {
+      player = _status.event.player;
+    }
+    if (card && typeof card === "object" && "name" in card) {
+      card = get.autoViewAs(card);
+    }
+    if (typeof card !== "string" && (typeof card !== "object" || !card.name)) {
+      const skillinfo = get.info(event.skill);
+      if (event.skill && skillinfo.viewAs === void 0) {
+        card = _status.event.skill;
+      } else {
+        card = get.card();
+        if (skillinfo && skillinfo.viewAs && card.name === skillinfo.viewAs.name) {
+          eventskill = event.skill;
+        }
+      }
+    }
+    const cardInfo = get.info(card);
+    if (typeof card === "object" && cardInfo && cardInfo.changeTarget) {
+      const targets = [target];
+      cardInfo.changeTarget(player, targets);
+      let eff = 0;
+      for (const currentTarget of targets) {
+        eff += cache.get.effect(currentTarget, card, player, player2, linking);
+      }
+      return eff;
+    }
+    const result = get.result(card, eventskill);
+    let result1 = result.player_use || result.player;
+    let result2 = result.target_use || result.target;
+    if (typeof result1 === "function") {
+      result1 = result1(player, target, card, linking);
+    }
+    if (typeof result2 === "function") {
+      result2 = result2(player, target, card, linking);
+    }
+    if (typeof result1 !== "number") {
+      result1 = 0;
+    }
+    if (typeof result2 !== "number") {
+      result2 = 0;
+    }
+    let temp1;
+    let temp2;
+    let temp3;
+    let temp01 = 0;
+    let temp02 = 0;
+    let threaten = 1;
+    const skills1 = player.getSkills().concat(lib.skill.global);
+    game.expandSkills(skills1);
+    let zerotarget = false;
+    let zeroplayer = false;
+    for (const skill of skills1) {
+      const info = get.info(skill);
+      if (!info) {
+        throw new Error(`${skill}不存在的技能`);
+      }
+      temp1 = info.ai;
+      if (temp1 && typeof temp1.effect === "object" && typeof temp1.effect.player_use === "function") {
+        temp1 = cache.delegate(temp1.effect).player_use(card, player, target, result1, linking);
+      } else if (temp1 && typeof temp1.effect === "object" && typeof temp1.effect.player === "function") {
+        temp1 = cache.delegate(temp1.effect).player(card, player, target, result1, linking);
+      } else {
+        temp1 = void 0;
+      }
+      if (typeof temp1 === "object") {
+        if (temp1.length === 2 || temp1.length === 4) {
+          result1 *= temp1[0];
+          temp01 += temp1[1];
+        }
+        if (temp1.length === 4) {
+          result2 *= temp1[2];
+          temp02 += temp1[3];
+        }
+      } else if (typeof temp1 === "number") {
+        result1 *= temp1;
+      } else if (temp1 === "zeroplayer") {
+        zeroplayer = true;
+      } else if (temp1 === "zerotarget") {
+        zerotarget = true;
+      } else if (temp1 === "zeroplayertarget") {
+        zeroplayer = true;
+        zerotarget = true;
+      }
+    }
+    if (target) {
+      const skills2 = target.getSkills().concat(lib.skill.global);
+      game.expandSkills(skills2);
+      for (const skill of skills2) {
+        const info = get.info(skill);
+        if (!info) {
+          throw new Error(`${skill}不存在的技能`);
+        }
+        temp2 = info.ai;
+        if (temp2 && temp2.threaten) {
+          temp3 = temp2.threaten;
+        } else {
+          temp3 = void 0;
+        }
+        if (temp2 && typeof temp2.effect === "function") {
+          if (!player.hasSkillTag("ignoreSkill", true, {
+            card,
+            target,
+            skill,
+            isLink: linking
+          })) {
+            temp2 = cache.delegate(temp2).effect(card, player, target, result2, linking);
+          } else {
+            temp2 = void 0;
+          }
+        } else if (temp2 && typeof temp2.effect === "object" && typeof temp2.effect.target_use === "function") {
+          if (!player.hasSkillTag("ignoreSkill", true, {
+            card,
+            target,
+            skill,
+            isLink: linking
+          })) {
+            temp2 = cache.delegate(temp2.effect).target_use(card, player, target, result2, linking);
+          } else {
+            temp2 = void 0;
+          }
+        } else if (temp2 && typeof temp2.effect === "object" && typeof temp2.effect.target === "function") {
+          if (!player.hasSkillTag("ignoreSkill", true, {
+            card,
+            target,
+            skill,
+            isLink: linking
+          })) {
+            temp2 = cache.delegate(temp2.effect).target(card, player, target, result2, linking);
+          } else {
+            temp2 = void 0;
+          }
+        } else {
+          temp2 = void 0;
+        }
+        if (typeof temp2 === "object") {
+          if (temp2.length === 2 || temp2.length === 4) {
+            result2 *= temp2[0];
+            temp02 += temp2[1];
+          }
+          if (temp2.length === 4) {
+            result1 *= temp2[2];
+            temp01 += temp2[3];
+          }
+        } else if (typeof temp2 === "number") {
+          result2 *= temp2;
+        } else if (temp2 === "zeroplayer") {
+          zeroplayer = true;
+        } else if (temp2 === "zerotarget") {
+          zerotarget = true;
+        } else if (temp2 === "zeroplayertarget") {
+          zeroplayer = true;
+          zerotarget = true;
+        }
+        if (typeof temp3 === "object") {
+          temp3 = temp3.target;
+        }
+        if (typeof temp3 === "function") {
+          temp3 = temp3(player, target);
+        }
+        if (typeof temp3 === "number") {
+          threaten *= temp3;
+        }
+      }
+      result2 += temp02;
+      result1 += temp01;
+      if (typeof card === "object" && !result.ignoreStatus) {
+        if (cache.get.attitude(player, target) < 0) {
+          result2 *= Math.sqrt(threaten);
+        } else {
+          result2 *= Math.sqrt(Math.sqrt(threaten));
+        }
+        if (target.hp === 1) {
+          result2 *= 2.5;
+        }
+        if (target.hp === 2) {
+          result2 *= 1.8;
+        }
+        const countTargetCards = target.countCards("h");
+        if (countTargetCards === 0) {
+          if (get.tag(card, "respondSha") || get.tag(card, "respondShan")) {
+            result2 *= 1.7;
+          } else {
+            result2 *= 1.5;
+          }
+        } else if (countTargetCards === 1) {
+          result2 *= 1.3;
+        } else if (countTargetCards === 2) {
+          result2 *= 1.1;
+        } else if (countTargetCards >= 3) {
+          result2 *= 0.5;
+        }
+        if (target.hp === 4) {
+          result2 *= 0.9;
+        } else if (target.hp === 5) {
+          result2 *= 0.8;
+        } else if (target.hp > 5) {
+          result2 *= 0.6;
+        }
+      }
+    } else {
+      result2 += temp02;
+      result1 += temp01;
+      if (typeof card === "object" && !get.info(card)?.notarget) {
+        console.warn("计算get.effect_use(", target, card, player, player2, linking, ")时缺少target参数");
+      }
+    }
+    if (zeroplayer) {
+      result1 = 0;
+    }
+    if (zerotarget) {
+      result2 = 0;
+    }
+    let final = 0;
+    if (player2) {
+      final = result1 * cache.get.attitude(player2, player) + (target ? result2 * cache.get.attitude(player2, target) : 0);
+    } else {
+      final = result1 * cache.get.attitude(player, player) + (target ? result2 * cache.get.attitude(player, target) : 0);
+    }
+    if (!linking && target && !zerotarget && get.tag(card, "natureDamage")) {
+      const info = get.info(card);
+      if (!info || !info.ai || !info.ai.canLink) {
+        if (target.isLinked()) {
+          game.players.forEach((current) => {
+            if (current !== target && current.isLinked()) {
+              final += cache.get.effect(current, card, player, player2, { source: target });
+            }
+          });
+        }
+      } else {
+        let canLink = info.ai.canLink(player, target, card);
+        if (canLink) {
+          if (typeof canLink !== "object") {
+            canLink = {};
+          }
+          canLink.source = target;
+          game.players.forEach((current) => {
+            if (current !== target && current.isLinked()) {
+              final += cache.get.effect(current, card, player, player2, canLink);
+            }
+          });
+        }
+      }
+    }
+    if (lib.smartAI !== false && target && !linking && typeof card === "object" && player && (!player2 || player2 === player)) {
+      if (target !== player) {
+        const guardName = card.name;
+        const guardMainA = player.identity === "zhu" || player.identity === "zhong" || player.identity === "mingzhong";
+        let guardIdB = null;
+        try {
+          guardIdB = get.smartKnowId(player, target);
+        } catch (e) {
+          guardIdB = null;
+        }
+        const guardMainB = guardIdB === "zhu" || guardIdB === "zhong" || guardIdB === "mingzhong";
+        const guardSame = guardMainA && guardMainB || player.identity === "fan" && guardIdB === "fan";
+        if (guardSame) {
+          if (get.smartZhuDamageNames().indexOf(guardName) >= 0) {
+            if (get.smartZhuAoeNames().indexOf(guardName) >= 0) return -60;
+            return guardIdB === "zhu" ? -15 : -10;
+          }
+          if (guardName === "shunshou" || guardName === "guohe" || guardName === "lebu" || guardName === "bingliang") {
+            let guardHelp = false;
+            let guardLightning = false;
+            if ((guardName === "guohe" || guardName === "shunshou") && typeof target.getCards === "function") {
+              try {
+                const guardJNames = (target.getCards("j") || []).map((c) => c && c.name);
+                guardHelp = guardJNames.some((n) => n === "lebu" || n === "bingliang");
+                guardLightning = !guardHelp && guardJNames.indexOf("shandian") >= 0;
+              } catch (e) {
+                guardHelp = false;
+                guardLightning = false;
+              }
+            }
+            if (guardLightning) return -12;
+            if (!guardHelp) return -10;
+          }
+        }
+      }
+    }
+    if (lib.smartAI !== false && !linking && typeof card === "object" && player && (!player2 || player2 === player)) {
+      if ((!target || target === player) && (card.name === "nanman" || card.name === "wanjian" || card.name === "luanwu")) {
+        const aoeMainSelf = player.identity === "zhu" || player.identity === "zhong" || player.identity === "mingzhong";
+        let aoeZhuSafe = false;
+        try {
+          aoeZhuSafe = !!(game && game.zhu && get.smartImmuneCard(card, player, game.zhu));
+        } catch (e) {
+          aoeZhuSafe = false;
+        }
+        if (aoeMainSelf && !aoeZhuSafe && game && game.zhu && game.zhu.isAlive && game.zhu.isAlive()) return -8;
+      }
+    }
+    if (lib.smartAI !== false && !linking && typeof card === "object" && player && target && target !== player) {
+      const neiCards = ["sha", "juedou", "huogong", "jiedao", "qizha", "jinglei"];
+      let neiKnownId = null;
+      try {
+        neiKnownId = get.smartKnowId(player, target);
+      } catch (e) {
+        neiKnownId = null;
+      }
+      if (neiKnownId === "nei" && neiCards.indexOf(card.name) >= 0) {
+        const nc = get.smartCampOf(player);
+        if (nc === "M" || nc === "F") {
+          let foeAlive = 0;
+          for (const p of game && game.players || []) {
+            if (!p || p === player) continue;
+            if (typeof p.isAlive === "function" && !p.isAlive()) continue;
+            if (!get.smartIsFoe(player, p)) continue;
+            const known = get.smartKnowId(player, p);
+            const fc = known ? get.smartCampOf({ identity: known }) : nc === "M" ? "F" : "M";
+            if (nc === "M" && fc === "F" || nc === "F" && fc === "M") foeAlive++;
+          }
+          let neiM = false, neiOpen = false;
+          try {
+            neiM = get.smartNeiMenace(target, nc, player);
+          } catch (e) {
+          }
+          try {
+            neiOpen = get.smartNeiFinishable(target);
+          } catch (e) {
+          }
+          if (neiM || neiOpen) {
+            get.smartBump(neiM ? "neiPass" : "neiOpen");
+          } else if (nc === "M" && foeAlive >= 1 || nc === "F" && foeAlive >= 2) {
+            get.smartBump("neiUse");
+            return -12;
+          }
+        }
+      }
+    }
+    if (lib.smartAI !== false && !linking && typeof card === "object" && player && (!player2 || player2 === player)) {
+      const holdNames = ["sha", "huosha", "leisha", "bingsha", "juedou", "huogong", "jiedao", "qizha", "jinglei", "tiaoxin", "shunshou", "guohe", "lebu", "bingliang"];
+      if (target && target !== player && holdNames.indexOf(card.name) >= 0) {
+        let holdKnown = null;
+        try {
+          holdKnown = get.smartKnowId(player, target);
+        } catch (e) {
+          holdKnown = null;
+        }
+        if (!holdKnown) {
+          let holdAtt = 0;
+          try {
+            holdAtt = cache.get.attitude(player, target);
+          } catch (e) {
+            holdAtt = 0;
+          }
+          // 修24：手牌已经超过上限（这回合必弃），再"留着"就是白扔，直接不缓手。
+          if (holdAtt > -0.5 && player.countCards("h") <= player.hp) {
+            try {
+              if (get.smartNeiEvidence(target, player).score >= 2) {
+                get.smartBump("neiEvidence");
+                holdKnown = "nei";
+              }
+            } catch (e) {
+            }
+            let holdFree = false;
+            if ((card.name === "shunshou" || card.name === "guohe") && typeof get.smartFoeTakeTarget === "function") {
+              try {
+                holdFree = !get.smartFoeTakeTarget(player, cache);
+              } catch (e) {
+                holdFree = false;
+              }
+              if (player.identity === "zhu") holdFree = false;
+            }
+            if (!holdFree && holdKnown !== "nei") {
+              get.smartBump("unknownHold");
+              return -6;
+            }
+          }
+        }
+      }
+    }
+    if (lib.smartAI !== false && !linking && typeof card === "object" && player && (card.name === "wugu" || card.name === "taoyuan")) {
+      const groupScore = get.smartGroupCardScore(card, player);
+      if (groupScore <= -6) {
+        get.smartBump("group");
+        return -10;
+      }
+    }
+    if (lib.smartAI !== false && target && !linking && typeof card === "object" && player && (!player2 || player2 === player)) {
+      const trickAdd = get.smartTrickDrawBonus(player, card, target);
+      if (trickAdd > 0) {
+        get.smartBump("trickDraw");
+        final += trickAdd;
+      }
+    }
+    if (lib.smartAI !== false && !linking && card.name === "tao" && target === player && player && typeof player.hasSkill === "function" && player.hasSkill("rende") && player.hp > 1 && player.hp < player.maxHp && player.countCards("h") >= 3) {
+      get.smartBump("rendeTao");
+      final -= 4;
+    }
+    if (lib.smartAI !== false && target && !linking && typeof card === "object") {
+      final += get.smartMemoryEffect(target, card, player2 || player);
+    }
+    if (lib.smartAI !== false && target && !linking && typeof card === "object") {
+      const viewer = player2 || player;
+      const att = cache.get.attitude(viewer, target);
+      if (att <= 0 && (get.tag(card, "damage") || card.name === "juedou")) {
+        const ki = get.smartKnownInfo(target);
+        const guarded = ki.count && (ki.names.tao || ki.names.jiu);
+        const open = ki.count >= 2 && ki.cover >= 0.6 && !ki.names.shan && !ki.names.sha;
+        const mul = guarded ? 1.05 : open ? 1.5 : 1.35;
+        if (target.hp <= 1) {
+          final = final < 0 ? final * mul - 1 : final * mul + 1;
+        } else if (target.hp === 2 && final < 0) {
+          final *= guarded ? 1.05 : open ? 1.25 : 1.15;
+        }
+      }
+    }
+    if (lib.smartAI !== false && target && target !== player && typeof card === "object" && player && (!player2 || player2 === player)) {
+      if (get.smartImmuneCard(card, player, target)) {
+        get.smartBump("armor");
+        return -30;
+      }
+    }
+    return final;
+  }
+  cacheEffect(target, card, player, player2, isLink) {
+    let cache = CacheContext.requireCacheContext();
+    return cache.get.effect(target, card, player, player2, isLink);
+  }
+  /**
+   * 计算牌或技能对目标的AI效果分值。
+   *
+   * 该分值会以`player`或`player2`的立场，把牌本身的收益、发动者和目标的技能修正、
+   * 目标威胁度、血量、手牌数，以及自然伤害的连环传导收益合并为一个最终数值。
+   * 数值越高，表示该行为对评估立场越有利；数值越低，表示越不利。
+   *
+   * @param { Player } [target] - 被作用的目标；无目标牌可省略
+   * @param { string | Card | VCard | CardBaseUIData } [card] - 要评估的牌、虚拟牌、技能名或可被推断为当前事件牌的对象
+   * @param { Player } [player] - 牌或技能的发动者；省略时取当前事件的玩家
+   * @param { Player } [player2] - 评估立场；省略时以`player`立场评估
+   * @param { boolean | Record<string, any> } [linking] - 是否正在计算连环传导，或传导计算时携带的上下文
+   * @returns { number } 综合态度、技能和状态修正后的AI效果分值
+   */
+  effect(target, card, player, player2, linking) {
+    const cache = CacheContext.requireCacheContext();
+    const event = _status.event;
+    let eventskill = null;
+    if (player === void 0) {
+      player = _status.event.player;
+    }
+    if (card && typeof card === "object" && "name" in card) {
+      card = get.autoViewAs(card);
+    }
+    if (typeof card !== "string" && (typeof card !== "object" || !card.name)) {
+      const skillinfo = get.info(event.skill);
+      if (event.skill && skillinfo.viewAs === void 0) {
+        card = _status.event.skill;
+      } else {
+        card = get.card();
+        if (skillinfo && skillinfo.viewAs && card.name === skillinfo.viewAs.name) {
+          eventskill = event.skill;
+        }
+      }
+    }
+    const result = get.result(card, eventskill);
+    let result1 = result.player;
+    let result2 = result.target;
+    if (typeof result1 === "function") {
+      result1 = result1(player, target, card, linking);
+    }
+    if (typeof result2 === "function") {
+      result2 = result2(player, target, card, linking);
+    }
+    if (typeof result1 !== "number") {
+      result1 = 0;
+    }
+    if (typeof result2 !== "number") {
+      result2 = 0;
+    }
+    let temp1;
+    let temp2;
+    let temp3;
+    let temp01 = 0;
+    let temp02 = 0;
+    let threaten = 1;
+    const skills1 = player.getSkills().concat(lib.skill.global);
+    game.expandSkills(skills1);
+    let zerotarget = false;
+    let zeroplayer = false;
+    for (const skill of skills1) {
+      const info = get.info(skill);
+      if (!info) {
+        throw new Error(`${skill}不存在的技能`);
+      }
+      temp1 = info.ai;
+      if (temp1 && typeof temp1.effect === "object" && typeof temp1.effect.player === "function") {
+        temp1 = temp1.effect.player(card, player, target, result1, linking);
+      } else {
+        temp1 = void 0;
+      }
+      if (typeof temp1 === "object") {
+        if (temp1.length === 2 || temp1.length === 4) {
+          result1 *= temp1[0];
+          temp01 += temp1[1];
+        }
+        if (temp1.length === 4) {
+          result2 *= temp1[2];
+          temp02 += temp1[3];
+        }
+      } else if (typeof temp1 === "number") {
+        result1 *= temp1;
+      } else if (temp1 === "zeroplayer") {
+        zeroplayer = true;
+      } else if (temp1 === "zerotarget") {
+        zerotarget = true;
+      } else if (temp1 === "zeroplayertarget") {
+        zeroplayer = true;
+        zerotarget = true;
+      }
+    }
+    if (target) {
+      const skills2 = target.getSkills().concat(lib.skill.global);
+      game.expandSkills(skills2);
+      for (const skill of skills2) {
+        const info = get.info(skill);
+        if (!info) {
+          throw new Error(`${skill}不存在的技能`);
+        }
+        temp2 = info.ai;
+        if (!temp2) {
+          continue;
+        }
+        if (temp2.threaten) {
+          temp3 = cache.delegate(temp2).threaten;
+        } else {
+          temp3 = void 0;
+        }
+        if (typeof temp2.effect === "object" && typeof temp2.effect.target === "function") {
+          if (!player.hasSkillTag("ignoreSkill", true, {
+            card,
+            target,
+            skill,
+            isLink: linking
+          })) {
+            temp2 = cache.delegate(temp2.effect).target(card, player, target, result2, linking);
+          } else {
+            temp2 = void 0;
+          }
+        } else {
+          temp2 = void 0;
+        }
+        if (typeof temp2 === "object") {
+          if (temp2.length === 2 || temp2.length === 4) {
+            result2 *= temp2[0];
+            temp02 += temp2[1];
+          }
+          if (temp2.length === 4) {
+            result1 *= temp2[2];
+            temp01 += temp2[3];
+          }
+        } else if (typeof temp2 === "number") {
+          result2 *= temp2;
+        } else if (temp2 === "zeroplayer") {
+          zeroplayer = true;
+        } else if (temp2 === "zerotarget") {
+          zerotarget = true;
+        } else if (temp2 === "zeroplayertarget") {
+          zeroplayer = true;
+          zerotarget = true;
+        }
+        if (typeof temp3 === "function" && temp3(player, target) !== void 0) {
+          threaten *= temp3(player, target);
+        } else if (typeof temp3 === "object") {
+          if (typeof temp3.target === "number") {
+            threaten *= temp3;
+          } else if (typeof temp3.target === "function" && temp3(player, target) !== void 0) {
+            threaten *= temp3(player, target);
+          }
+        } else if (typeof temp3 === "number") {
+          threaten *= temp3;
+        }
+      }
+      result2 += temp02;
+      result1 += temp01;
+      if (typeof card === "object" && !result.ignoreStatus) {
+        if (cache.get.attitude(player, target) < 0) {
+          result2 *= Math.sqrt(threaten);
+        } else {
+          result2 *= Math.sqrt(Math.sqrt(threaten));
+        }
+        if (target.hp === 1) {
+          result2 *= 3;
+        }
+        if (target.hp === 2) {
+          result2 *= 1.8;
+        }
+        const targetCountCards = target.countCards("h");
+        if (targetCountCards === 0) {
+          if (get.tag(card, "respondSha") || get.tag(card, "respondShan")) {
+            result2 *= 2.1;
+          } else {
+            result2 *= 1.5;
+          }
+        }
+        if (targetCountCards === 1) {
+          result2 *= 1.3;
+        } else if (targetCountCards === 2) {
+          result2 *= 1.1;
+        } else if (targetCountCards > 3) {
+          result2 *= 0.5;
+        }
+        if (target.hp === 4) {
+          result2 *= 0.9;
+        } else if (target.hp === 5) {
+          result2 *= 0.8;
+        } else if (target.hp > 5) {
+          result2 *= 0.6;
+        }
+      }
+    } else {
+      result2 += temp02;
+      result1 += temp01;
+      if (typeof card === "object" && !get.info(card)?.notarget) {
+        console.warn("计算get.effect(", target, card, player, player2, linking, ")时缺少target参数");
+      }
+    }
+    if (zeroplayer) {
+      result1 = 0;
+    }
+    if (zerotarget) {
+      result2 = 0;
+    }
+    let final = 0;
+    if (player2) {
+      final = result1 * cache.get.attitude(player2, player) + (target ? result2 * cache.get.attitude(player2, target) : 0);
+    } else {
+      final = result1 * cache.get.attitude(player, player) + (target ? result2 * cache.get.attitude(player, target) : 0);
+    }
+    if (!linking && target && !zerotarget && get.tag(card, "natureDamage")) {
+      const info = get.info(card);
+      if (!info || !info.ai || !info.ai.canLink) {
+        if (target.isLinked()) {
+          game.players.forEach((current) => {
+            if (current !== target && current.isLinked()) {
+              final += cache.get.effect(current, card, player, player2, { source: target });
+            }
+          });
+        }
+      } else {
+        let canLink = info.ai.canLink(player, target, card);
+        if (canLink) {
+          if (typeof canLink !== "object") {
+            canLink = {};
+          }
+          canLink.source = target;
+          game.players.forEach((current) => {
+            if (current !== target && current.isLinked()) {
+              final += cache.get.effect(current, card, player, player2, canLink);
+            }
+          });
+        }
+      }
+    }
+    if (lib.smartAI !== false && target && !linking && typeof card === "object" && player && (!player2 || player2 === player)) {
+      if (target !== player) {
+        const guardName = card.name;
+        const guardMainA = player.identity === "zhu" || player.identity === "zhong" || player.identity === "mingzhong";
+        let guardIdB = null;
+        try {
+          guardIdB = get.smartKnowId(player, target);
+        } catch (e) {
+          guardIdB = null;
+        }
+        const guardMainB = guardIdB === "zhu" || guardIdB === "zhong" || guardIdB === "mingzhong";
+        const guardSame = guardMainA && guardMainB || player.identity === "fan" && guardIdB === "fan";
+        if (guardSame) {
+          if (get.smartZhuDamageNames().indexOf(guardName) >= 0) {
+            if (get.smartZhuAoeNames().indexOf(guardName) >= 0) return -60;
+            return guardIdB === "zhu" ? -15 : -10;
+          }
+          if (guardName === "shunshou" || guardName === "guohe" || guardName === "lebu" || guardName === "bingliang") {
+            let guardHelp = false;
+            let guardLightning = false;
+            if ((guardName === "guohe" || guardName === "shunshou") && typeof target.getCards === "function") {
+              try {
+                const guardJNames = (target.getCards("j") || []).map((c) => c && c.name);
+                guardHelp = guardJNames.some((n) => n === "lebu" || n === "bingliang");
+                guardLightning = !guardHelp && guardJNames.indexOf("shandian") >= 0;
+              } catch (e) {
+                guardHelp = false;
+                guardLightning = false;
+              }
+            }
+            if (guardLightning) return -12;
+            if (!guardHelp) return -10;
+          }
+        }
+      }
+    }
+    if (lib.smartAI !== false && !linking && typeof card === "object" && player && (!player2 || player2 === player)) {
+      if ((!target || target === player) && (card.name === "nanman" || card.name === "wanjian" || card.name === "luanwu")) {
+        const aoeMainSelf = player.identity === "zhu" || player.identity === "zhong" || player.identity === "mingzhong";
+        let aoeZhuSafe = false;
+        try {
+          aoeZhuSafe = !!(game && game.zhu && get.smartImmuneCard(card, player, game.zhu));
+        } catch (e) {
+          aoeZhuSafe = false;
+        }
+        if (aoeMainSelf && !aoeZhuSafe && game && game.zhu && game.zhu.isAlive && game.zhu.isAlive()) return -8;
+      }
+    }
+    if (lib.smartAI !== false && !linking && typeof card === "object" && player && target && target !== player) {
+      const neiCards = ["sha", "juedou", "huogong", "jiedao", "qizha", "jinglei"];
+      let neiKnownId = null;
+      try {
+        neiKnownId = get.smartKnowId(player, target);
+      } catch (e) {
+        neiKnownId = null;
+      }
+      if (neiKnownId === "nei" && neiCards.indexOf(card.name) >= 0) {
+        const nc = get.smartCampOf(player);
+        if (nc === "M" || nc === "F") {
+          let foeAlive = 0;
+          for (const p of game && game.players || []) {
+            if (!p || p === player) continue;
+            if (typeof p.isAlive === "function" && !p.isAlive()) continue;
+            if (!get.smartIsFoe(player, p)) continue;
+            const known = get.smartKnowId(player, p);
+            const fc = known ? get.smartCampOf({ identity: known }) : nc === "M" ? "F" : "M";
+            if (nc === "M" && fc === "F" || nc === "F" && fc === "M") foeAlive++;
+          }
+          let neiM = false, neiOpen = false;
+          try {
+            neiM = get.smartNeiMenace(target, nc, player);
+          } catch (e) {
+          }
+          try {
+            neiOpen = get.smartNeiFinishable(target);
+          } catch (e) {
+          }
+          if (neiM || neiOpen) {
+            get.smartBump(neiM ? "neiPass" : "neiOpen");
+          } else if (nc === "M" && foeAlive >= 1 || nc === "F" && foeAlive >= 2) {
+            get.smartBump("neiUse");
+            return -12;
+          }
+        }
+      }
+    }
+    if (lib.smartAI !== false && !linking && typeof card === "object" && player && (!player2 || player2 === player)) {
+      const holdNames2 = ["sha", "huosha", "leisha", "bingsha", "juedou", "huogong", "jiedao", "qizha", "jinglei", "tiaoxin", "shunshou", "guohe", "lebu", "bingliang"];
+      if (target && target !== player && holdNames2.indexOf(card.name) >= 0) {
+        let holdKnown2 = null;
+        try {
+          holdKnown2 = get.smartKnowId(player, target);
+        } catch (e) {
+          holdKnown2 = null;
+        }
+        if (!holdKnown2) {
+          let holdAtt2 = 0;
+          try {
+            holdAtt2 = cache.get.attitude(player, target);
+          } catch (e) {
+            holdAtt2 = 0;
+          }
+          if (holdAtt2 > -0.5) {
+            let holdFree2 = false;
+            if ((card.name === "shunshou" || card.name === "guohe") && typeof get.smartFoeTakeTarget === "function") {
+              try {
+                holdFree2 = !get.smartFoeTakeTarget(player, cache);
+              } catch (e) {
+                holdFree2 = false;
+              }
+              if (player.identity === "zhu") holdFree2 = false;
+            }
+            if (!holdFree2) {
+              get.smartBump("unknownHold");
+              return -6;
+            }
+          }
+        }
+      }
+    }
+    if (lib.smartAI !== false && !linking && typeof card === "object" && player && (card.name === "wugu" || card.name === "taoyuan")) {
+      const groupScore = get.smartGroupCardScore(card, player);
+      if (groupScore <= -6) {
+        get.smartBump("group");
+        return -10;
+      }
+    }
+    if (lib.smartAI !== false && target && !linking && typeof card === "object" && player && (!player2 || player2 === player)) {
+      const trickAdd = get.smartTrickDrawBonus(player, card, target);
+      if (trickAdd > 0) {
+        get.smartBump("trickDraw");
+        final += trickAdd;
+      }
+    }
+    if (lib.smartAI !== false && !linking && card.name === "tao" && target === player && player && typeof player.hasSkill === "function" && player.hasSkill("rende") && player.hp > 1 && player.hp < player.maxHp && player.countCards("h") >= 3) {
+      get.smartBump("rendeTao");
+      final -= 4;
+    }
+    if (lib.smartAI !== false && target && target !== player && typeof card === "object" && player && get.smartIsFoe(player, target)) {
+      try {
+        const plan = get.smartTeamPlan(player);
+        if (plan.focus === target) final += get.tag(card, "damage") ? 1.2 : 0.6;
+      } catch (e) {
+      }
+    }
+    if (lib.smartAI !== false && target && !linking && typeof card === "object") {
+      final += get.smartMemoryEffect(target, card, player2 || player);
+    }
+    if (lib.smartAI !== false && target && !linking && typeof card === "object") {
+      const viewer = player2 || player;
+      const att = cache.get.attitude(viewer, target);
+      if (att <= 0 && (get.tag(card, "damage") || card.name === "juedou")) {
+        if (target.hp <= 1) {
+          final = final < 0 ? final * 1.35 - 1 : final * 1.35 + 1;
+        } else if (target.hp === 2 && final < 0) {
+          final *= 1.15;
+        }
+      }
+    }
+    if (lib.smartAI !== false && target && target !== player && typeof card === "object" && player && (!player2 || player2 === player)) {
+      if (get.smartImmuneCard(card, player, target)) {
+        get.smartBump("armor");
+        return -30;
+      }
+    }
+    return final;
+  }
+  damageEffect(target, player, viewer, nature) {
+    if (get.itemtype(nature) == "natures") {
+      var natures = get.natureList(nature);
+      return natures.map((n) => get.damageEffect(target, player, viewer, n)).reduce((p, c) => p + c, 0) / (natures.length || 1);
+    }
+    if (!player) {
+      player = target;
+    }
+    if (!viewer) {
+      viewer = target;
+    }
+    var name = "damage";
+    if (nature == "fire") {
+      name = "firedamage";
+    } else if (nature == "thunder") {
+      name = "thunderdamage";
+    } else if (nature == "ice") {
+      name = "icedamage";
+    }
+    var eff = get.effect(target, { name }, player, viewer);
+    if (eff > 0 && target.hujia > 0) {
+      return eff / 1.3;
+    }
+    return eff;
+  }
+  /**
+   * 获取动态变量的实际值。
+   *
+   * 当source为函数时，使用剩余参数执行该函数并返回结果；否则直接返回source。
+   *
+   * > 在我看到本体的用法时，我似乎理解了为什么有这种API
+   * > 但还是很神金，而且命名也有问题
+   *
+   * @template T
+   * @template { any[] } U
+   * @param { T | ((...args: U) => T) } source 动态变量或用于计算动态变量的函数
+   * @param { U } args 传给source函数的参数
+   * @returns { T } source为函数时返回函数执行结果，否则返回source本身
+   */
+  dynamicVariable(source, ...args) {
+    if (typeof source === "function") {
+      return source(...args);
+    }
+    return source;
+  }
+  recoverEffect(target, player, viewer) {
+    if (target.hp == target.maxHp) {
+      return 0;
+    }
+    if (!player) {
+      player = target;
+    }
+    if (!viewer) {
+      viewer = target;
+    }
+    return get.effect(target, { name: "recover" }, player, viewer);
+  }
+  buttonValue(button) {
+    const card = button.link;
+    const player = get.owner(card) || _status.event.player;
+    if (player.getCards("j").includes(card)) {
+      const vcard = get.autoViewAs({ name: card.viewAs || card.name, cards: [card] }, [card]);
+      return get.effect(player, vcard, player, player);
+    }
+    if (player.getCards("e").includes(card)) {
+      const evalue = get.value(card, player);
+      if (player.hasSkillTag("noe")) {
+        return evalue / 1145141919810;
+      }
+      return evalue;
+    }
+    if (!player.getCards("h").includes(card) || player.hasSkillTag("noh")) {
+      return 0.1;
+    }
+    if (!button.classList?.contains("blank")) {
+      return get.value(card);
+    }
+    const nh = player.countCards("h");
+    return 3 * Math.exp(-0.2 * nh) + Math.max(0, 4 - nh) * 0.5 + 0.1;
+  }
+  attitude2(to) {
+    return get.attitude(_status.event.player, to);
+  }
+  /**
+   * Get the number of a skill's item's length
+   *
+   * 获取一个转换技的转换项数
+   * @param {string} skill 技能名
+   * @param {Player} player
+   * @returns {number}
+   */
+  zhuanhuanItemNum(skill, player) {
+    if (!get.is.zhuanhuanji(skill, player)) {
+      return 0;
+    }
+    const info = lib.skill[skill];
+    if ("zhuanhuanLimit" in info) {
+      const { zhuanhuanLimit } = info;
+      if (typeof zhuanhuanLimit === "function") {
+        return parseInt(zhuanhuanLimit(skill, player));
+      }
+      return parseInt(zhuanhuanLimit);
+    }
+    return 2;
+  }
+  // /**
+  //  *
+  //  * 根据id获取一个特殊名词的翻译
+  //  * @param {string} id 特殊名词在lib.poptipMap的id
+  //  * @returns {string}
+  //  */
+  // poptipName(id) {
+  // 	return lib.poptip.getName(id);
+  // }
+  // /**
+  //  *
+  //  * 根据id获取一个特殊名词的解释
+  //  * @param {string} id 特殊名词在lib.poptipMap的id
+  //  * @returns {string}
+  //  */
+  // poptipInfo(id) {
+  // 	return lib.poptip.getInfo(id);
+  // }
+  /**
+   * @overload
+   * @param {string} poptip 特殊名词的id/技能id/卡牌id
+   * @returns {string}
+   */
+  /**
+   * @overload
+   * @param {object} poptip
+   * @param {string} poptip.id 对应特殊名词id
+   * @param {string} poptip.type 特殊名词的类型
+   * @param {string} poptip.name 特殊名词
+   * @param {string} [poptip.info] 对应解释
+   * @param {string | ((dialog: Dialog, poptip: string) => Dialog)} [poptip.dialog] 自定义框
+   * @returns {string}
+   */
+  /**
+   * 生成一个超链接格式用于查看特殊名词的解释
+   * @param {string | object} poptip
+   * @returns {string}
+   */
+  poptip(poptip) {
+    return lib.poptip.getElement(poptip);
+  }
+  /**
+   * 获取角色原皮对应的图片路径
+   * @param { string } name
+   * @returns {string | null}
+   */
+  skinPath(name) {
+    if (!name) {
+      return null;
+    }
+    let src, ext = ".jpg", subfolder = "default";
+    let dbimage = null, extimage = null, modeimage = null, nameinfo = get.character(name), gzbool = false;
+    if (nameinfo.skinPath) {
+      if (nameinfo.skinPath.startsWith("ext:")) {
+        return nameinfo.skinPath.replace(/^ext:/, "extension/");
+      }
+      return nameinfo.skinPath;
+    }
+    const mode = get.mode();
+    if (lib.characterPack[`mode_${mode}`] && lib.characterPack[`mode_${mode}`][name]) {
+      if (mode === "guozhan") {
+        if (name.startsWith("gz_shibing")) {
+          name = name.slice(3, 11);
+        } else {
+          if (lib.config.mode_config.guozhan.guozhanSkin && nameinfo && nameinfo.hasSkinInGuozhan) {
+            gzbool = true;
+          }
+          name = name.slice(3);
+        }
+      } else {
+        modeimage = mode;
+      }
+    } else if (name.includes("::")) {
+      name = name.split("::");
+      modeimage = name[0];
+      name = name[1];
+    }
+    let imgPrefixUrl;
+    if (!modeimage && nameinfo) {
+      if (nameinfo.img) {
+        imgPrefixUrl = nameinfo.img;
+      } else if (nameinfo.trashBin) {
+        for (const value of nameinfo.trashBin) {
+          if (value.startsWith("img:")) {
+            imgPrefixUrl = value.slice(4);
+            break;
+          } else if (value.startsWith("ext:")) {
+            extimage = value;
+            break;
+          } else if (value.startsWith("db:")) {
+            dbimage = value;
+            break;
+          } else if (value.startsWith("mode:")) {
+            modeimage = value.slice(5);
+            break;
+          } else if (value.startsWith("character:")) {
+            name = value.slice(10);
+            break;
+          }
+        }
+      }
+    }
+    if (imgPrefixUrl) {
+      src = imgPrefixUrl;
+    } else if (extimage) {
+      src = extimage.replace(/^ext:/, "extension/");
+    } else if (dbimage) {
+      src = dbimage.slice(3);
+    } else if (modeimage) {
+      src = `image/mode/${modeimage}/character/${name}${ext}`;
+    } else {
+      src = `image/character/${gzbool ? "gz_" : ""}${name}${ext}`;
+    }
+    return `${src.split("/").slice(0, -2).join("/")}/skin/${name}/`;
+  }
+  /**
+   * 将URL转换成相对于无名杀根目录的路径
+   *
+   * ---
+   *
+   * 在无名杀正式过渡到http协议前，无名杀的路径在不同端拥有不同的情况:
+   * - 网页端: 除了`db`外，没任何可能
+   * - 电脑端(electron): 和`node.js`保持一致
+   * - 手机端(cordova): 需要使用`cordova`的`cordova-plugin-file`插件实现，有较为严格的限制
+   *
+   * 故之前的路径API基本如下:
+   * - 网页端完全不考虑
+   * - 使用`lib.assetURL + <relative path>`的形式，其中`lib.assetURL`的值为:
+   *   - 在网页端和电脑端为空字符串
+   *   - 在手机端为无名杀包的`externalApplicationStorageDirectory`里（也就是`Android/data/<app-id>/`）
+   *
+   * 现在无名杀即将踏入http协议，也早已用上了ES Module，故活用`import.meta.url`来提供路径理应被重视，`URL`也理应成为路径的主要构成
+   *
+   * 然而由于之前的API混乱且针对多端有不同的情况，故需要提供函数，来方便提供调用旧API的情况
+   *
+   * @param {URL} url - 需要转换的URL对象
+   * @param {boolean} [addAssetURL=false] - 是否需要在函数内加上`lib.assetURL`，
+   * 默认为`false`，当为`true`时会在协议为`file`时增加`lib.assetURL`
+   * @returns {string}
+   *
+   * @example
+   * // 当前文件以"noname/get/index.js"举例
+   * let parsedPath = get.relativePath(import.meta.url, true);
+   * console.assert(parsedPath == `${lib.assetURL}noname/get/index.js`);
+   */
+  relativePath(url, addAssetURL = false) {
+    let base = lib.path.relative(decodeURI(rootURL.pathname), decodeURI(url.pathname));
+    if (addAssetURL && rootURL.protocol == "file:") {
+      base = `${lib.assetURL}${base}`;
+    }
+    return base;
+  }
+  /**
+   * 通过`FileReader`，将Blob转换成对应内容的[Data URL](https://developer.mozilla.org/zh-CN/docs/Web/HTTP/Basics_of_HTTP/Data_URLs)
+   *
+   * @async
+   * @param {Blob} blob - 需要转换的内容
+   * @returns {Promise<URL>} 对应Blob内容的
+   *
+   * @example
+   * let text = "Hello, World!";
+   * console.assert(btoa(text) === "SGVsbG8sIFdvcmxkIQ==");
+   *
+   * let blob = new Blob([text], { type: "text/plain" });
+   * let url = await get.dataUrlAsync(blob);
+   * console.assert(url.href === "data:text/plain;base64,SGVsbG8sIFdvcmxkIQ==");
+   */
+  dataUrlAsync(blob) {
+    return new Promise((resolve, reject) => {
+      let fileReader = new FileReader();
+      fileReader.onload = resolve;
+      fileReader.onerror = reject;
+      fileReader.readAsDataURL(blob);
+    }).then((event) => new URL(event.target.result));
+  }
+  /**
+   * 通过`Get#blobFromUrl`读取data URL的内容，转换成Blob后返回生成的blob URL
+   *
+   * > 实际上所有的URL都能通过此方法读取
+   *
+   * 该方法具有缓存，同一data URL仅会返回同一blob URL
+   *
+   * 该方法相比`get.objectURL`，会保留文件的类型
+   *
+   * ---
+   *
+   * > 其实我不确定`get.objectURL`是否有实际意义上的需求，我也不确定`get.objectURL`不保留类型是否是刚需，但既然原先就存在，那么就不要动
+   *
+   * @async
+   * @param {string | URL} dataUrl - 需要转换的data URL
+   * @returns {Promise<URL>}
+   */
+  async objectUrlAsync(dataUrl) {
+    let dataString = dataUrl instanceof URL ? dataUrl.href : dataUrl;
+    const objectURLMap = lib.objectURL;
+    if (objectURLMap.has(dataString)) {
+      return new URL(objectURLMap.get(dataString));
+    }
+    let blob = await this.blobFromUrl(dataUrl);
+    const objectURL = URL.createObjectURL(blob);
+    objectURLMap.set(dataString, objectURL);
+    return new URL(objectURL);
+  }
+  /**
+   * 读取给定的URL，将其中的内容转换成Blob
+   *
+   * 在File协议下通过无名杀自带的文件处理函数读取内容，其他协议通过`fetch`读取内容
+   *
+   * @async
+   * @param {string | URL} url - 需要读取的URL
+   * @returns {Promise<Blob>}
+   */
+  blobFromUrl(url) {
+    let link = url instanceof URL ? url : new URL(url);
+    return link.protocol == "file:" ? game.promises.readFile(get.relativePath(link)).then((buffer) => new Blob([buffer])) : fetch(link).then((response) => response.blob());
+  }
+  /**
+   *
+   * @param {[majorVersion: number, minorVersion: number, patchVersion: number]} require 需求的版本号
+   * @param {[majorVersion: number, minorVersion: number, patchVersion: number]} current 浏览器环境本身的版本号
+   * @returns
+   */
+  checkVersion(require2, current) {
+    if (current.length > require2.length) {
+      current.length = require2.length;
+    }
+    let flag = false;
+    for (let i = 0; i < current.length; ++i) {
+      if (isNaN(current[i])) {
+        flag = true;
+        continue;
+      }
+      if (flag) {
+        return false;
+      }
+      if (require2[i] > current[i]) {
+        return false;
+      }
+      if (current[i] > require2[i]) {
+        return true;
+      }
+    }
+    return true;
+  }
+  /**
+   * 获取当前内核版本信息
+   *
+   * 目前仅考虑`chrome`, `firefox`和`safari`三种浏览器的信息，其余均归于其他范畴
+   *
+   * > 其他后续或许会增加，但`IE`永无可能
+   *
+   * @returns {["firefox" | "chrome" | "safari" | "other", number, number, number]}
+   */
+  coreInfo() {
+    if (typeof window.process != "undefined" && typeof window.process.versions == "object") {
+      if (window.process.versions.chrome) {
+        return parseVersion("chrome", window.process.versions.chrome);
+      }
+    }
+    if (typeof navigator.userAgentData != "undefined") {
+      const userAgentData = navigator.userAgentData;
+      if (userAgentData.brands && userAgentData.brands.length) {
+        const brand = userAgentData.brands.find(({ brand: brand2 }) => {
+          let str = brand2.toLowerCase();
+          return str.includes("chrome") || str.includes("chromium");
+        });
+        if (brand) {
+          return ["chrome", parseInt(brand.version), 0, 0];
+        }
+      }
+    }
+    const regex = /(firefox|chrome|safari)\/(\d+(?:\.\d+)+)/;
+    let result = userAgentLowerCase.match(regex);
+    if (result == null) {
+      return ["other", NaN, NaN, NaN];
+    }
+    if (result[1] !== "safari") {
+      return parseVersion(result[1], result[2]);
+    }
+    if (/macintosh/.test(userAgentLowerCase)) {
+      result = userAgentLowerCase.match(/version\/(\d+(?:\.\d+)+).*safari/);
+      if (result == null) {
+        return ["other", NaN, NaN, NaN];
+      }
+    } else {
+      let safariRegex = /(?:iphone|ipad); cpu (?:iphone )?os (\d+(?:_\d+)+)/;
+      result = userAgentLowerCase.match(safariRegex);
+      if (result == null) {
+        return ["other", NaN, NaN, NaN];
+      }
+    }
+    return parseVersion("safari", result[1]);
+    function parseVersion(coreName, versions) {
+      const [major, minor, patch] = versions.split(".");
+      const majorVersion = parseInt(major);
+      if (Number.isNaN(majorVersion)) {
+        return [coreName, NaN, NaN, NaN];
+      }
+      return [coreName, majorVersion, parseInt(minor) || 0, parseInt(patch) || 0];
+    }
+  }
+}
+function freezeSlot(obj, key) {
+  const descriptor = Reflect.getOwnPropertyDescriptor(obj, key);
+  if (!descriptor) {
+    return;
+  }
+  descriptor.writable = false;
+  descriptor.configurable = false;
+  Reflect.defineProperty(obj, key, descriptor);
+}
+freezeSlot(Get.prototype, "isFunctionBody");
+freezeSlot(Get.prototype, "pureFunctionStr");
+freezeSlot(Get.prototype, "funcInfoOL");
+freezeSlot(Get.prototype, "infoFuncOL");
+addDict(dictionary);
+let get = new Get();
+let setGet = (instance) => {
+  get = instance || new Get();
+  if (lib.config.dev) {
+    window.get = get;
+  }
+};
+export {
+  Get,
+  Is,
+  Promises,
+  get,
+  setGet
+};
