@@ -10505,7 +10505,7 @@ ${str}`);
     const version = rounds.length + "|" + useCount + "|" + dmgCount + "|" + (game && game._smartMarkRev || 0);
     if (game._smartHist && game._smartHist.version === version) return game._smartHist;
     const ATK = ["sha", "huosha", "leisha", "bingsha", "juedou", "huogong", "jiedao", "qizha", "jinglei", "tiaoxin", "luanwu"];
-    const anti = {}, pro = {}, hit = {}, first = {}, soft = {}, combo = {}, sell = {};
+    const anti = {}, pro = {}, hit = {}, first = {}, soft = {}, combo = {}, sell = {}, chain = {};
     // 修36：主忠互殴的“配合识别”只在双方都确实是主忠时启用，反贼/内奸打主忠照旧记账。
     const mainId = (x) => x === "zhu" || x === "zhong" || x === "mingzhong";
     const sameMain = (a, b) => !!(a && b && mainId(a.identity) && mainId(b.identity));
@@ -10570,7 +10570,18 @@ ${str}`);
             const dk = sk + ">" + key(t);
             const pk = key(t) + ">" + sk;
             if (dmgPair[dk]) {
-              hitOnce(t, src);
+              // 修36：铁索配合（主忠用属性牌打连环中的队友）由伤害循环单独判，
+              // 这里不再记成“他伤过我”，否则白名单只砍一半。
+              const elemCard = /^(huosha|leisha|bingsha|huogong)$/.test(name);
+              let chainCard = false;
+              try {
+                chainCard = !!(elemCard && sameMain(src, t) && (anti[sk] || 0) <= 1.5 &&
+                  typeof t.isLinked === "function" && t.isLinked() &&
+                  typeof t.hp === "number" && t.hp - (dmgPair[dk] || 1) > 0);
+              } catch (e) {
+                chainCard = false;
+              }
+              if (!chainCard) hitOnce(t, src);
             } else {
               // 修36：打了我但没打中（我闪了/八卦/免伤）。这不足以认定“伤过我”。
               bump(soft, pk, 1);
@@ -10602,9 +10613,34 @@ ${str}`);
         if (forcedHere.indexOf(key(src) + ">" + key(t)) >= 0) continue;
         const num = evt.num || 1;
         const sk = key(src);
-        if (t.identity === "zhu") bump(anti, sk, 1.2 * num);
-        else if (revealed(t)) bump(pro, sk, 0.9 * num);
-        hitOnce(t, src);
+        // 修36：铁索传导——主忠用属性杀打自家连环人，伤害顺着连环导给敌方，这是配合，不是内耗。
+        let chainHit = false;
+        try {
+          const nat = evt.nature;
+          if (sameMain(src, t) && (nat === "fire" || nat === "thunder") && (anti[sk] || 0) <= 1.5 &&
+            typeof t.isLinked === "function" && t.isLinked() &&
+            typeof t.hp === "number" && t.hp - num > 0) {
+            chainHit = true;
+            const pk3 = key(t) + ">" + sk;
+            if (!chain[pk3]) {
+              chain[pk3] = 1;
+              bump(pro, sk, 0.8);
+              try {
+                if (get.smartLogEvent) {
+                  get.smartLogEvent("配合", src, "对连环中的 " + (get.translation(t) || t.name) + " 造成属性伤害 → 判为铁索传导配合，不计敌意");
+                }
+              } catch (e) {
+              }
+            }
+          }
+        } catch (e) {
+          chainHit = false;
+        }
+        if (!chainHit) {
+          if (t.identity === "zhu") bump(anti, sk, 1.2 * num);
+          else if (revealed(t)) bump(pro, sk, 0.9 * num);
+          hitOnce(t, src);
+        }
         // 修36：主忠互砍但砍的是卖血将、这一下又砍不死 —— 这是“换技能”，不是结仇。
         try {
           if (sameMain(src, t) && num <= 1 && typeof t.hp === "number" && t.hp - num > 0 && typeof t.hasSkill === "function") {
@@ -10640,7 +10676,7 @@ ${str}`);
       const k = key(p);
       stance[k] = Math.max(-1, Math.min(1, ((pro[k] || 0) - (anti[k] || 0)) / 2));
     }
-    game._smartHist = { version, stance, hit, anti, pro, first, soft, combo, sell };
+    game._smartHist = { version, stance, hit, anti, pro, first, soft, combo, sell, chain };
     return game._smartHist;
   }
   /**
@@ -10742,6 +10778,13 @@ ${str}`);
           comboHit = get.smartComboHit(from, to);
         } else {
           sellHit = get.smartSellHit(from, to);
+          // 卖血白名单的例外：这人正是当前内奸嫌疑最大的那个，就别按“配合”洗白了
+          if (sellHit) {
+            try {
+              if (get.smartNeiSuspect(from) === to) sellHit = false;
+            } catch (e) {
+            }
+          }
         }
       } catch (e) {
         soft = false;
