@@ -11287,6 +11287,19 @@ ${str}`);
           get.smartBump("groupHold");
           return gscore - 30;
         }
+        // 修37：五谷/桃园是“给全场发牌/回血”。手里还有攻击牌、本回合又一张杀没出时，
+        // 必须先打再发 —— 否则等于先把【闪】塞到对手手里，再拿杀去打他
+        //（魏延酒杀姜维，姜维用的正是五谷里刚拿走的那张闪）。
+        try {
+          const atkNames = ["sha", "huosha", "leisha", "bingsha", "juedou", "huogong"];
+          const hasAtk = player.countCards("h", (c2) => atkNames.indexOf(get.name(c2, player)) >= 0) > 0;
+          const shaUsed = get.smartPhaseShaUsed ? get.smartPhaseShaUsed(player) : 0;
+          if (hasAtk && !shaUsed) {
+            get.smartBump("groupDelay");
+            return Math.min(gscore, 0.6);
+          }
+        } catch (e) {
+        }
         return gscore;
       }
       case "nanman":
