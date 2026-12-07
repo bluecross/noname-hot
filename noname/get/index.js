@@ -7926,7 +7926,7 @@ ${str}`);
       if (allyB < foeB) groupHits.push(`第${selfFlow[gi].round}轮 ${fromN}(${owner}) 放【${cardK}】：己方受益 ${allyB} 人、敌方受益 ${foeB} 人`);
     }
     const gstats = typeof game !== "undefined" && game && game._smartGuardCount || {};
-    lines.push(`【规则触发】主公守卫 ${gstats.zhu || 0} 次、AOE 判负 ${gstats.zhuAoe || 0} 次、AOE 主公让行 ${gstats.zhuAoeFree || 0} 次、救人守卫 ${gstats.tao || 0} 次、打内奸守卫 ${gstats.nei || 0} 次、打内奸拦截 ${gstats.neiUse || 0} 次、内奸已咬我方放行 ${gstats.neiPass || 0} 次、内奸残血收人放行 ${gstats.neiOpen || 0} 次、团体牌拦截 ${gstats.group || 0} 次、集智锦囊加成 ${gstats.trickDraw || 0} 次、仁德桃自食压制 ${gstats.rendeTao || 0} 次、酒前置压制 ${gstats.jiuHold || 0} 次、火攻让位无中 ${gstats.huogongWuzhong || 0} 次、反悔 ${gstats.undo || 0} 次、延时锦囊放行 ${gstats.delayFree || 0} 次、延时锦囊出手 ${gstats.delayUse || 0} 次、延时锦囊让位 ${gstats.delayHold || 0} 次、团体牌让位 ${gstats.groupHold || 0} 次、AOE 净收益放行 ${gstats.aoeNet || 0} 次、AOE 净收益拦下 ${gstats.aoeNetNo || 0} 次、仁德溢出送牌 ${gstats.rendeOverflow || 0} 次、狂斧自伤拦截 ${gstats.kuangGuard || 0} 次、防具免疫让位 ${gstats.armor || 0} 次、团体无懈判定 ${gstats.wuxieGroup || 0} 次、残血吃桃 ${gstats.taoEat || 0} 次、身份未明缓手 ${gstats.unknownHold || 0} 次、内奸证据放行 ${gstats.neiEvidence || 0} 次、内奸打主放开 ${gstats.neiZhu || 0} 次、内奸护盾 ${gstats.neiShield || 0} 次、内奸不拆盾 ${gstats.neiLoyalSave || 0} 次、内奸放弃打主 ${gstats.neiZhuHold || 0} 次、内奸装忠收残 ${gstats.neiEndLoyal || 0} 次、内奸压忠 ${gstats.neiPressureLoyal || 0} 次（按候选目标计数，不是出牌次数）`);
+    lines.push(`【规则触发】主公守卫 ${gstats.zhu || 0} 次、AOE 判负 ${gstats.zhuAoe || 0} 次、AOE 主公让行 ${gstats.zhuAoeFree || 0} 次、救人守卫 ${gstats.tao || 0} 次、打内奸守卫 ${gstats.nei || 0} 次、打内奸拦截 ${gstats.neiUse || 0} 次、内奸已咬我方放行 ${gstats.neiPass || 0} 次、内奸残血收人放行 ${gstats.neiOpen || 0} 次、团体牌拦截 ${gstats.group || 0} 次、集智锦囊加成 ${gstats.trickDraw || 0} 次、仁德桃自食压制 ${gstats.rendeTao || 0} 次、酒前置压制 ${gstats.jiuHold || 0} 次、火攻让位无中 ${gstats.huogongWuzhong || 0} 次、反悔 ${gstats.undo || 0} 次、延时锦囊放行 ${gstats.delayFree || 0} 次、延时锦囊出手 ${gstats.delayUse || 0} 次、延时锦囊让位 ${gstats.delayHold || 0} 次、团体牌让位 ${gstats.groupHold || 0} 次、AOE 净收益放行 ${gstats.aoeNet || 0} 次、AOE 净收益拦下 ${gstats.aoeNetNo || 0} 次、仁德溢出送牌 ${gstats.rendeOverflow || 0} 次、狂斧自伤拦截 ${gstats.kuangGuard || 0} 次、防具免疫让位 ${gstats.armor || 0} 次、团体无懈判定 ${gstats.wuxieGroup || 0} 次、残血吃桃 ${gstats.taoEat || 0} 次、身份未明缓手 ${gstats.unknownHold || 0} 次、内奸证据放行 ${gstats.neiEvidence || 0} 次、内奸打主放开 ${gstats.neiZhu || 0} 次、内奸护盾 ${gstats.neiShield || 0} 次、内奸不拆盾 ${gstats.neiLoyalSave || 0} 次、内奸放弃打主 ${gstats.neiZhuHold || 0} 次、内奸装忠收残 ${gstats.neiEndLoyal || 0} 次、内奸压忠 ${gstats.neiPressureLoyal || 0} 次、内奸清忠 ${gstats.neiClearLoyal || 0} 次、内奸收尾护主 ${gstats.neiClearZhuHold || 0} 次（按候选目标计数，不是出牌次数）`);
     const heals = (typeof _status !== "undefined" && _status.smartDebug && _status.smartDebug.healSmall || []).slice();
     if (heals.length) {
       const badHeal = heals.filter((h) => h.att < 0 || h.who.indexOf("(nei)") >= 0 && h.to.indexOf("(zhu)") >= 0);
@@ -10817,6 +10817,36 @@ ${str}`);
         // 否则无论天平怎么摆，内奸都从“帮主忠打反贼”的起跑线出发。
         att = 0;
         const nb = get.smartNeiBalance(from) || { bias: 0, rebelAlive: 0, mainAlive: 0 };
+        // 修39：反贼配额已经打满（死者身份全场公开），场上不可能再有反贼。
+        // 这时内奸的活是“先清忠臣、再单挑主公”，任何“护反/护忠”的天平都不成立了；
+        // 原来这里还在按“姜维像反贼”护着他，结果内奸被忠臣追着打也不还手（第9~14轮一张牌没出）。
+        let fansGone = false;
+        try {
+          fansGone = !!get.smartFansWiped(from);
+        } catch (e) {
+          fansGone = false;
+        }
+        if (fansGone) {
+          let others = 0;
+          try {
+            for (const p2 of game.players) {
+              if (!p2 || p2 === from || p2 === game.zhu) continue;
+              if (typeof p2.isAlive === "function" && !p2.isAlive()) continue;
+              others++;
+            }
+          } catch (e) {
+            others = 0;
+          }
+          if (to === game.zhu) {
+            if (others > 0) {
+              get.smartBump("neiClearZhuHold");
+              return Math.max(att, 3);
+            }
+            return Math.min(att, 0) - 2.5;
+          }
+          get.smartBump("neiClearLoyal");
+          return -3.5;
+        }
         const loyalish = ev >= 0.25;
         const fanish = ev <= -0.25;
         const lead = typeof nb.bias === "number" ? nb.bias : 0;
@@ -10924,6 +10954,24 @@ ${str}`);
         const lead = typeof nb.bias === "number" ? nb.bias : 0;
         const mainAlive = nb.mainAlive || 0;
         const rebelAlive = nb.rebelAlive || 0;
+        // 修39：反贼已清完 —— 身份已知时同理，直接进收尾：清忠、护主、最后单挑。
+        let fansGone2 = false;
+        try {
+          fansGone2 = !!get.smartFansWiped(from);
+        } catch (e) {
+          fansGone2 = false;
+        }
+        if (fansGone2) {
+          if (idTo === "zhu") {
+            if (thirdAlive > 0) {
+              get.smartBump("neiClearZhuHold");
+              return Math.max(att, 3);
+            }
+            return Math.min(att, 0) - 2.5;
+          }
+          get.smartBump("neiClearLoyal");
+          return -3.5;
+        }
         const finishRebel = rebelAlive <= 1 && mainAlive <= 1;
         const shieldRebel = !finishRebel && rebelAlive >= 1 && (rebelAlive <= 1 || lead >= 0.2);
         const shieldLoyal = !finishRebel && mainAlive >= 1 && lead <= -0.2;
