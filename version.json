@@ -1,11 +1,11 @@
 {
   "ver": "3.0.5",
-  "note": "修34 + 热更面板修复",
-  "built": "2026-12-07 19:57:07",
+  "note": "修34 + 热更面板布局/解压修复",
+  "built": "2026-12-07 20:08:04",
   "files": {
     "noname/get/index.js": {
-      "sha256": "b434673b60b4e0df044776935c35b99089e9c11a4dbe7b1f0cf351f1624bc50f",
-      "size": 506096
+      "sha256": "e78c1b0b95e412dac8a467536a3f90647bc688b43d98f3a818461f1871b8bf0e",
+      "size": 509035
     },
     "card/standard.js": {
       "sha256": "ca9764706ca3c47e31545f836f33a97a7ccbc4419685e776c37ef4b728b47ca7",

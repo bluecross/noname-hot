@@ -7278,25 +7278,104 @@ ${str}`);
     return node;
   }
   /** 热更面板：网络更新 / 本地 zip 导入 / 清除热更 / 改源 / 自检 */
+  /** 不依赖第三方库的 zip 解压：读中央目录 + DecompressionStream(deflate-raw) */
+  async smartHotUnzip(buf) {
+    const u8 = new Uint8Array(buf);
+    const dv = new DataView(buf);
+    let eocd = -1;
+    for (let i = u8.length - 22; i >= Math.max(0, u8.length - 66000); i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) {
+        eocd = i;
+        break;
+      }
+    }
+    if (eocd < 0) {
+      throw new Error("不是有效的 zip（找不到目录结尾）");
+    }
+    const count = dv.getUint16(eocd + 10, true);
+    let off = dv.getUint32(eocd + 16, true);
+    const out = {};
+    for (let k = 0; k < count; k++) {
+      if (dv.getUint32(off, true) !== 0x02014b50) {
+        break;
+      }
+      const method = dv.getUint16(off + 10, true);
+      const csize = dv.getUint32(off + 20, true);
+      const nlen = dv.getUint16(off + 28, true);
+      const elen = dv.getUint16(off + 30, true);
+      const clen = dv.getUint16(off + 32, true);
+      const lho = dv.getUint32(off + 42, true);
+      const name = new TextDecoder().decode(u8.subarray(off + 46, off + 46 + nlen)).replace(/\\/g, "/").replace(/^\.\//, "");
+      off += 46 + nlen + elen + clen;
+      if (!name || name.endsWith("/")) {
+        continue;
+      }
+      if (dv.getUint32(lho, true) !== 0x04034b50) {
+        continue;
+      }
+      const lnlen = dv.getUint16(lho + 26, true);
+      const lelen = dv.getUint16(lho + 28, true);
+      const start = lho + 30 + lnlen + lelen;
+      const raw = u8.subarray(start, start + csize);
+      if (method === 0) {
+        out[name] = new TextDecoder().decode(raw);
+      } else if (method === 8) {
+        if (typeof DecompressionStream !== "function") {
+          throw new Error("系统不支持 DecompressionStream，无法解压");
+        }
+        const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+        out[name] = new TextDecoder().decode(await new Response(stream).arrayBuffer());
+      } else {
+        throw new Error("不支持的压缩方式：" + method);
+      }
+    }
+    return out;
+  }
+  /** 在解出来的文件表里按路径找（容忍 zip 里多一层根目录） */
+  smartHotPick(all, path) {
+    if (all[path] !== undefined) {
+      return all[path];
+    }
+    for (const k of Object.keys(all)) {
+      if (k === path || k.endsWith("/" + path)) {
+        return all[k];
+      }
+    }
+    return undefined;
+  }
+  /** 热更面板：网络更新 / 本地 zip 导入 / 清除热更 / 改源 / 自检 */
   smartHotPanel() {
     const old = document.getElementById("smartHotPanel");
     if (old && old.parentNode) {
       old.parentNode.removeChild(old);
     }
+    if (!document.getElementById("smartHotStyle")) {
+      const st = document.createElement("style");
+      st.id = "smartHotStyle";
+      st.textContent = "#smartHotPanel div{display:block;position:relative;box-sizing:border-box;transition:none}" + "#smartHotPanel div[data-btn]{display:block;width:100%;margin:0 0 8px 0;padding:12px 14px;border-radius:9px;" + "font-size:15px;line-height:1.2;color:#fff;text-align:center;background:#333;border:1px solid #5a5a5a}" + "#smartHotPanel div[data-btn][data-primary]{background:#2f6fd0;border-color:#3f8cff}";
+      document.head.appendChild(st);
+    }
     const box = document.createElement("div");
     box.id = "smartHotPanel";
-    box.style.cssText = "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2147483600;" + "width:min(90vw,440px);max-height:82vh;display:flex;flex-direction:column;padding:14px 16px;border-radius:12px;" + "background:rgba(18,18,20,.97);color:#e8e8e8;font:14px/1.7 system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.75);" + "border:1px solid #4a4a4a;touch-action:manipulation;-webkit-user-select:none;user-select:none";
+    box.style.cssText = "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2147483600;" + "width:min(92vw,420px);max-height:84vh;overflow:auto;-webkit-overflow-scrolling:touch;" + "padding:14px 16px 16px;border-radius:12px;background:rgba(18,18,20,.98);color:#e8e8e8;" + "font:14px/1.65 system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.75);border:1px solid #4a4a4a;" + "touch-action:manipulation;-webkit-user-select:none;user-select:none";
     box.addEventListener("touchstart", (e) => {
       e.stopPropagation();
     }, { passive: true });
     box.addEventListener("touchend", (e) => {
       e.stopPropagation();
     }, { passive: true });
-    const title = document.createElement("div");
-    title.textContent = "AI 热更（不用重装 APK）";
-    title.style.cssText = "font-size:16px;font-weight:700;margin-bottom:6px;flex:none";
+    const mk = (text, css) => {
+      const d = document.createElement("div");
+      if (text !== null && text !== undefined) {
+        d.textContent = String(text);
+      }
+      if (css) {
+        d.style.cssText = css;
+      }
+      return d;
+    };
+    const title = mk("AI 热更（不用重装 APK）", "font-size:16px;font-weight:700;margin-bottom:6px");
     box.appendChild(title);
-    const info = document.createElement("div");
     let cur = "";
     try {
       cur = get.smartHotVersion();
@@ -7315,25 +7394,18 @@ ${str}`);
     } catch (e) {
       hasCache = false;
     }
-    info.textContent = "当前热更版本：" + (cur || "无（用 APK 内置）") + "\n后台接管：" + (ctrl ? "已接管" : "未接管（冷启动一次再看）") + "　缓存接口：" + (hasCache ? "可用" : "不可用") + "\n更新源：" + get.smartHotSource();
-    info.style.cssText = "white-space:pre-wrap;color:#b9c7d6;font-size:12.5px;margin-bottom:8px;flex:none";
+    const info = mk("当前热更版本：" + (cur || "无（用 APK 内置）") + "\n后台接管：" + (ctrl ? "已接管" : "未接管") + "　缓存：" + (hasCache ? "可用" : "不可用") + "\n更新源：" + get.smartHotSource(), "white-space:pre-wrap;color:#b9c7d6;font-size:12.5px;margin-bottom:10px");
     box.appendChild(info);
-    const row = document.createElement("div");
-    row.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;flex:none;margin-bottom:8px";
-    box.appendChild(row);
     const btn = (text, fn, primary) => {
-      const b = document.createElement("div");
-      b.textContent = text;
-      b.style.cssText = "padding:11px 14px;border-radius:9px;font-size:14px;line-height:1;cursor:pointer;" + "border:1px solid " + (primary ? "#3f8cff" : "#5a5a5a") + ";color:#fff;background:" + (primary ? "#2f6fd0" : "#333");
+      const b = mk(text, "");
+      b.setAttribute("data-btn", "1");
+      if (primary) {
+        b.setAttribute("data-primary", "1");
+      }
       get.smartHotTap(b, fn);
-      row.appendChild(b);
+      box.appendChild(b);
       return b;
     };
-    const log = document.createElement("div");
-    log.id = "smartHotLog";
-    log.style.cssText = "white-space:pre-wrap;color:#8ee08e;font-size:12.5px;min-height:2.4em;max-height:28vh;overflow:auto;flex:1 1 auto;border-top:1px solid #3a3a3a;padding-top:6px";
-    log.textContent = "";
-    box.appendChild(log);
     btn("从网络更新", async () => {
       const bases = get.smartHotSources();
       let lastErr = null;
@@ -7350,39 +7422,38 @@ ${str}`);
           get.smartHotSay("这个源不行：" + (e && e.message || e));
         }
       }
-      get.smartHotSay("全部更新源都失败：" + (lastErr && lastErr.message || lastErr || "未知错误"));
-      get.smartHotSay("可以打 zip 用「本地 zip 导入」");
+      get.smartHotSay("全部源都失败：" + (lastErr && lastErr.message || lastErr || "未知"));
     }, true);
     btn("本地 zip 导入", () => {
       const input = document.createElement("input");
       input.type = "file";
-      input.accept = ".zip,application/zip";
-      input.style.cssText = "position:fixed;left:-9999px;top:-9999px";
+      input.accept = ".zip,application/zip,application/octet-stream,*/*";
+      input.style.cssText = "position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0";
       input.onchange = async () => {
         const f = input.files && input.files[0];
         if (!f) {
+          get.smartHotSay("没有选到文件");
           return;
         }
-        get.smartHotSay("读取 " + f.name + " …");
+        get.smartHotSay("读取 " + f.name + "（" + f.size + " B）…");
         try {
-          const mod = await import("/node_modules/.pnpm/jszip@2.7.0/node_modules/jszip/lib/index.js");
-          const JSZip = mod.default || mod;
-          const zip = await JSZip.loadAsync(f);
+          const all = await get.smartHotUnzip(await f.arrayBuffer());
           const files = {};
           for (const p of get.smartHotFiles()) {
-            const e = zip.file(p);
-            if (e) {
-              files[p] = await e.async("string");
+            const v = get.smartHotPick(all, p);
+            if (v !== undefined) {
+              files[p] = v;
             }
           }
           let ver = "";
-          const vf = zip.file("version.json");
-          if (vf) {
+          const vt = get.smartHotPick(all, "version.json");
+          if (vt) {
             try {
-              ver = String(JSON.parse(await vf.async("string")).ver || "");
+              ver = String(JSON.parse(vt).ver || "");
             } catch (e0) {
             }
           }
+          get.smartHotSay("zip 里找到 " + Object.keys(files).length + "/" + get.smartHotFiles().length + " 个目标文件");
           const man = await get.smartHotFromText(files, ver, "zip");
           get.smartHotSay("已写入 " + man.files.length + " 个文件" + (ver ? "，版本 " + ver : ""));
           get.smartHotSay("正在重启游戏…");
@@ -7401,14 +7472,14 @@ ${str}`);
     });
     btn("清除热更", async () => {
       await get.smartHotClear();
-      get.smartHotSay("已清掉热更，重启后回 APK 内置版本");
+      get.smartHotSay("已清掉热更，重启后回内置版本");
       setTimeout(() => location.reload(), 900);
     });
     btn("自检", async () => {
       get.smartHotSay("caches：" + (typeof caches !== "undefined" ? "有" : "无"));
       get.smartHotSay("controller：" + (navigator.serviceWorker && navigator.serviceWorker.controller ? "有" : "无"));
-      const bases = get.smartHotSources();
-      for (const base of bases) {
+      get.smartHotSay("解压接口：" + (typeof DecompressionStream === "function" ? "有" : "无"));
+      for (const base of get.smartHotSources()) {
         try {
           const r = await fetch(base + "/version.json?t=" + Date.now(), { cache: "no-store" });
           get.smartHotSay(base + " → HTTP " + r.status);
@@ -7418,7 +7489,7 @@ ${str}`);
       }
     });
     btn("改更新源", () => {
-      const v = window.prompt("更新源根地址（指向放 version.json 的目录）", get.smartHotSource());
+      const v = window.prompt("更新源根地址（放 version.json 的目录）", get.smartHotSource());
       if (v) {
         try {
           localStorage.setItem("noname_hot_source", String(v).replace(/\/+$/, ""));
@@ -7427,6 +7498,9 @@ ${str}`);
         get.smartHotSay("已保存：" + get.smartHotSource());
       }
     });
+    const log = mk("", "white-space:pre-wrap;color:#8ee08e;font-size:12.5px;min-height:2.2em;max-height:26vh;" + "overflow:auto;-webkit-overflow-scrolling:touch;border-top:1px solid #3a3a3a;padding-top:6px;margin-bottom:10px");
+    log.id = "smartHotLog";
+    box.appendChild(log);
     btn("关闭", () => {
       if (box.parentNode) {
         box.parentNode.removeChild(box);
