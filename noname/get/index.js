@@ -8729,7 +8729,13 @@ ${str}`);
     if (!game || !game.players) return 0;
     try {
       // 本作阵亡角色会被移出 game.players，人数会越打越少，所以配额要按"见过的最大人数"算
-      const n = (game.players || []).length;
+      // 修42：只数 players 会在减员后把 8 人局算成 5 人局，配额跟着缩水；把 game.dead 一起算上。
+      const ids = new Set();
+      for (const p of (game.players || []).concat(game.dead || [])) {
+        if (!p) continue;
+        ids.add(p.playerid != null ? "p" + p.playerid : "n" + (p.name || "?"));
+      }
+      const n = ids.size || (game.players || []).length;
       const maxN = Math.max(n, game._smartFanMaxN || 0) || n;
       game._smartFanMaxN = maxN;
       if (!game._smartFanQuotaCache || game._smartFanQuotaN !== maxN) {
@@ -8750,8 +8756,14 @@ ${str}`);
     if (!game) return 0;
     const seen = game._smartSeen || (game._smartSeen = {});
     const ids = {};
-    for (const p of game.players || []) {
-      if (!p) continue;
+    // 修42：原来只扫 game.players。活着的反贼对 AI 是未知身份（smartKnowId 返回 null），
+    // 标记不上 fan；等人一死又会被移出 players，从此再也扫不到 —— 登记表永远是空的，
+    // smartFansWiped 也就永远 false，内奸收尾（修39）一次都进不去。
+    // 死者身份全场公开，所以这里必须把 game.dead 一起扫。
+    const lists = [];
+    for (const p of game.players || []) if (p) lists.push(p);
+    for (const p of game.dead || []) if (p) lists.push(p);
+    for (const p of lists) {
       const id = p.playerid != null ? "p" + p.playerid : "n" + (p.name || "?");
       ids[id] = 1;
       let kid = "";
