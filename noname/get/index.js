@@ -7229,79 +7229,141 @@ ${str}`);
     return true;
   }
   /** 热更面板：网络更新 / 本地 zip 导入 / 清掉热更回内置 */
+  smartHotSay(msg) {
+    try {
+      const log = document.getElementById("smartHotLog");
+      if (log) {
+        log.textContent += String(msg) + "\n";
+        log.scrollTop = log.scrollHeight;
+      }
+    } catch (e) {
+    }
+  }
+  /** 面板里的按钮：先抢走触摸事件（游戏在 document 上有全局触摸处理），再自己判一次 tap */
+  smartHotTap(node, fn) {
+    let done = false;
+    const fire = () => {
+      if (done) {
+        return;
+      }
+      done = true;
+      setTimeout(() => {
+        done = false;
+      }, 400);
+      try {
+        const r = fn();
+        if (r && typeof r.catch === "function") {
+          r.catch((e) => get.smartHotSay("出错：" + (e && e.message || e)));
+        }
+      } catch (e) {
+        get.smartHotSay("出错：" + (e && e.message || e));
+      }
+    };
+    node.addEventListener("touchstart", (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+    }, { passive: false });
+    node.addEventListener("touchend", (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      fire();
+    }, { passive: false });
+    node.addEventListener("mousedown", (e) => {
+      e.stopPropagation();
+    });
+    node.addEventListener("click", (e) => {
+      e.stopPropagation();
+      fire();
+    });
+    return node;
+  }
+  /** 热更面板：网络更新 / 本地 zip 导入 / 清除热更 / 改源 / 自检 */
   smartHotPanel() {
     const old = document.getElementById("smartHotPanel");
-    if (old) {
+    if (old && old.parentNode) {
       old.parentNode.removeChild(old);
     }
     const box = document.createElement("div");
     box.id = "smartHotPanel";
-    box.style.cssText = "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2147483000;" + "width:min(88vw,430px);max-height:80vh;overflow:auto;padding:14px 16px;border-radius:12px;" + "background:rgba(18,18,20,.97);color:#e8e8e8;font:14px/1.7 system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.7);border:1px solid #4a4a4a";
+    box.style.cssText = "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2147483600;" + "width:min(90vw,440px);max-height:82vh;display:flex;flex-direction:column;padding:14px 16px;border-radius:12px;" + "background:rgba(18,18,20,.97);color:#e8e8e8;font:14px/1.7 system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.75);" + "border:1px solid #4a4a4a;touch-action:manipulation;-webkit-user-select:none;user-select:none";
+    box.addEventListener("touchstart", (e) => {
+      e.stopPropagation();
+    }, { passive: true });
+    box.addEventListener("touchend", (e) => {
+      e.stopPropagation();
+    }, { passive: true });
     const title = document.createElement("div");
     title.textContent = "AI 热更（不用重装 APK）";
-    title.style.cssText = "font-size:16px;font-weight:700;margin-bottom:6px";
+    title.style.cssText = "font-size:16px;font-weight:700;margin-bottom:6px;flex:none";
     box.appendChild(title);
     const info = document.createElement("div");
-    const cur = get.smartHotVersion();
+    let cur = "";
+    try {
+      cur = get.smartHotVersion();
+    } catch (e) {
+      cur = "";
+    }
     let ctrl = false;
     try {
       ctrl = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
     } catch (e) {
       ctrl = false;
     }
-    info.textContent = "当前热更版本：" + (cur || "无（用 APK 内置）") + "\n更新源：" + get.smartHotSource() + "\n后台接管：" + (ctrl ? "已接管" : "未接管（重启一次再看）");
-    info.style.cssText = "white-space:pre-wrap;color:#b9c7d6;font-size:12.5px;margin-bottom:10px";
+    let hasCache = false;
+    try {
+      hasCache = typeof caches !== "undefined";
+    } catch (e) {
+      hasCache = false;
+    }
+    info.textContent = "当前热更版本：" + (cur || "无（用 APK 内置）") + "\n后台接管：" + (ctrl ? "已接管" : "未接管（冷启动一次再看）") + "　缓存接口：" + (hasCache ? "可用" : "不可用") + "\n更新源：" + get.smartHotSource();
+    info.style.cssText = "white-space:pre-wrap;color:#b9c7d6;font-size:12.5px;margin-bottom:8px;flex:none";
     box.appendChild(info);
-    const log = document.createElement("div");
-    log.style.cssText = "white-space:pre-wrap;color:#8ee08e;font-size:12.5px;min-height:1.6em;margin-top:8px";
-    box.appendChild(log);
-    const say = (msg) => {
-      log.textContent += msg + "\n";
-    };
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;flex:none;margin-bottom:8px";
+    box.appendChild(row);
     const btn = (text, fn, primary) => {
-      const b = document.createElement("button");
+      const b = document.createElement("div");
       b.textContent = text;
-      b.style.cssText = "margin:4px 6px 4px 0;padding:7px 12px;border-radius:8px;font-size:13.5px;" + "border:1px solid " + (primary ? "#3f8cff" : "#5a5a5a") + ";color:#fff;" + "background:" + (primary ? "#2f6fd0" : "#333") + ";cursor:pointer";
-      b.onclick = function () {
-        try {
-          fn();
-        } catch (e) {
-          say("出错：" + (e && e.message || e));
-        }
-      };
-      box.appendChild(b);
+      b.style.cssText = "padding:11px 14px;border-radius:9px;font-size:14px;line-height:1;cursor:pointer;" + "border:1px solid " + (primary ? "#3f8cff" : "#5a5a5a") + ";color:#fff;background:" + (primary ? "#2f6fd0" : "#333");
+      get.smartHotTap(b, fn);
+      row.appendChild(b);
       return b;
     };
+    const log = document.createElement("div");
+    log.id = "smartHotLog";
+    log.style.cssText = "white-space:pre-wrap;color:#8ee08e;font-size:12.5px;min-height:2.4em;max-height:28vh;overflow:auto;flex:1 1 auto;border-top:1px solid #3a3a3a;padding-top:6px";
+    log.textContent = "";
+    box.appendChild(log);
     btn("从网络更新", async () => {
       const bases = get.smartHotSources();
       let lastErr = null;
       for (const base of bases) {
-        say("更新源：" + base);
+        get.smartHotSay("更新源：" + base);
         try {
           const man = await get.smartHotFromURL(base);
-          say("已写入 " + man.files.length + " 个文件" + (man.ver ? "，版本 " + man.ver : ""));
-          say("正在重启游戏…");
+          get.smartHotSay("已写入 " + man.files.length + " 个文件" + (man.ver ? "，版本 " + man.ver : ""));
+          get.smartHotSay("正在重启游戏…");
           setTimeout(() => location.reload(), 900);
           return;
         } catch (e) {
           lastErr = e;
-          say("这个源不行：" + (e && e.message || e));
+          get.smartHotSay("这个源不行：" + (e && e.message || e));
         }
       }
-      say("全部更新源都失败：" + (lastErr && lastErr.message || lastErr || "未知错误"));
-      say("可以把 3 个 js + version.json 打成 zip 用「本地 zip 导入」");
+      get.smartHotSay("全部更新源都失败：" + (lastErr && lastErr.message || lastErr || "未知错误"));
+      get.smartHotSay("可以打 zip 用「本地 zip 导入」");
     }, true);
     btn("本地 zip 导入", () => {
       const input = document.createElement("input");
       input.type = "file";
       input.accept = ".zip,application/zip";
-      input.style.display = "none";
+      input.style.cssText = "position:fixed;left:-9999px;top:-9999px";
       input.onchange = async () => {
         const f = input.files && input.files[0];
         if (!f) {
           return;
         }
-        say("读取 " + f.name + " …");
+        get.smartHotSay("读取 " + f.name + " …");
         try {
           const mod = await import("/node_modules/.pnpm/jszip@2.7.0/node_modules/jszip/lib/index.js");
           const JSZip = mod.default || mod;
@@ -7322,20 +7384,38 @@ ${str}`);
             }
           }
           const man = await get.smartHotFromText(files, ver, "zip");
-          say("已写入 " + man.files.length + " 个文件" + (ver ? "，版本 " + ver : ""));
-          say("正在重启游戏…");
+          get.smartHotSay("已写入 " + man.files.length + " 个文件" + (ver ? "，版本 " + ver : ""));
+          get.smartHotSay("正在重启游戏…");
           setTimeout(() => location.reload(), 900);
         } catch (e) {
-          say("失败：" + (e && e.message || e));
+          get.smartHotSay("失败：" + (e && e.message || e));
         }
       };
       document.body.appendChild(input);
-      input.click();
+      try {
+        input.click();
+      } catch (e) {
+        get.smartHotSay("打不开文件选择器：" + (e && e.message || e));
+      }
+      get.smartHotSay("等待选择 zip…");
     });
     btn("清除热更", async () => {
       await get.smartHotClear();
-      say("已清掉热更，重启后回 APK 内置版本");
+      get.smartHotSay("已清掉热更，重启后回 APK 内置版本");
       setTimeout(() => location.reload(), 900);
+    });
+    btn("自检", async () => {
+      get.smartHotSay("caches：" + (typeof caches !== "undefined" ? "有" : "无"));
+      get.smartHotSay("controller：" + (navigator.serviceWorker && navigator.serviceWorker.controller ? "有" : "无"));
+      const bases = get.smartHotSources();
+      for (const base of bases) {
+        try {
+          const r = await fetch(base + "/version.json?t=" + Date.now(), { cache: "no-store" });
+          get.smartHotSay(base + " → HTTP " + r.status);
+        } catch (e) {
+          get.smartHotSay(base + " → 失败 " + (e && e.message || e));
+        }
+      }
     });
     btn("改更新源", () => {
       const v = window.prompt("更新源根地址（指向放 version.json 的目录）", get.smartHotSource());
@@ -7344,7 +7424,7 @@ ${str}`);
           localStorage.setItem("noname_hot_source", String(v).replace(/\/+$/, ""));
         } catch (e) {
         }
-        say("已保存：" + get.smartHotSource() + "（关掉面板再点开可刷新显示）");
+        get.smartHotSay("已保存：" + get.smartHotSource());
       }
     });
     btn("关闭", () => {
@@ -7354,7 +7434,6 @@ ${str}`);
     });
     document.body.appendChild(box);
   }
-
   /**
    * 生成对战日志文本（敌友判定记录 + 玩家快照 + 最近若干轮的出牌/伤害）。
    */

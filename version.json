@@ -1,11 +1,11 @@
 {
   "ver": "3.0.5",
-  "note": "修34 内奸嫌疑三条口径 + AI 热更",
-  "built": "2026-12-07 19:23:55",
+  "note": "修34 + 热更面板修复",
+  "built": "2026-12-07 19:57:07",
   "files": {
     "noname/get/index.js": {
-      "sha256": "de90839966b15473a2c1f161fe3c850e11552f84191461d934ff9e70a10abbfb",
-      "size": 503166
+      "sha256": "b434673b60b4e0df044776935c35b99089e9c11a4dbe7b1f0cf351f1624bc50f",
+      "size": 506096
     },
     "card/standard.js": {
       "sha256": "ca9764706ca3c47e31545f836f33a97a7ccbc4419685e776c37ef4b728b47ca7",
