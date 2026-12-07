@@ -7743,6 +7743,7 @@ ${str}`);
     const selfForced = ["离间", "驱虎", "挑衅", "蛊惑", "借刀杀人", "流离", "乱武", "破怠", "焚城", "密诏", "危坠"];
     const selfHits = [];
     const selfHelp = [];
+    const selfCombo = [];
     const selfNei = [];
     const selfAoe = [];
     const selfJudge = {};
@@ -7793,7 +7794,21 @@ ${str}`);
                 for (const sk of selfForced) if (pt.indexOf("【" + sk + "】") >= 0) forced = sk;
               }
             }
+            // 修36：目标闪了、并且紧接着发动了技能（雷击/刚烈/遗计这类“先挨一下才发动”的）
+            // → 这是配合，不是敌意。
+            let combo2 = "";
+            if (!helped && !forced) {
+              let sawShan = false;
+              for (let k = fi + 1; k < Math.min(fi + 8, selfFlow.length); k++) {
+                const pt = selfStrip(selfFlow[k].text);
+                if (!sawShan && pt.indexOf(toN + "使用了闪") >= 0) sawShan = true;
+                const skm = pt.match(/^(.+?)(?:对(.+?))?发动了【([^】]+)】/);
+                if (sawShan && skm && skm[1].trim() === toN) { combo2 = skm[3]; break; }
+                if (pt.indexOf(toN) >= 0 && pt.indexOf("伤害") >= 0) break;
+              }
+            }
             if (helped) selfHelp.push(`第${selfFlow[fi].round}轮 ${fromN}(${aI})→${toN}(${bI}) ${cardN}　[帮忙：拆判定区]`);
+            else if (combo2) selfCombo.push(`第${selfFlow[fi].round}轮 ${fromN}(${aI})→${toN}(${bI}) ${cardN}　[配合：${toN}闪后发动${combo2}，不计敌意]`);
             else selfHits.push(`第${selfFlow[fi].round}轮 ${fromN}(${aI})→${toN}(${bI}) ${cardN}${forced ? "　[技能强制：" + forced + "]" : "　[AI 主动]"}`);
           }
         }
@@ -7875,6 +7890,11 @@ ${str}`);
       lines.push(`【敌友自检·帮忙】同阵营拆判定区 ${selfHelp.length} 条（拆乐/兵/闪电属于帮忙，不计入敌意）`);
       for (const h of selfHelp.slice(0, 10)) lines.push("  +" + h);
       if (selfHelp.length > 10) lines.push(`  ...另有 ${selfHelp.length - 10} 条`);
+    }
+    if (selfCombo.length) {
+      lines.push(`【敌友自检·配合】同阵营"砍一下换技能" ${selfCombo.length} 条（闪后发动技能，属于配合，不计入敌意）`);
+      for (const h of selfCombo.slice(0, 10)) lines.push("  =" + h);
+      if (selfCombo.length > 10) lines.push(`  ...另有 ${selfCombo.length - 10} 条`);
     }
     const groupHits = [];
     for (let gi = 0; gi < selfFlow.length; gi++) {
@@ -10485,7 +10505,12 @@ ${str}`);
     const version = rounds.length + "|" + useCount + "|" + dmgCount + "|" + (game && game._smartMarkRev || 0);
     if (game._smartHist && game._smartHist.version === version) return game._smartHist;
     const ATK = ["sha", "huosha", "leisha", "bingsha", "juedou", "huogong", "jiedao", "qizha", "jinglei", "tiaoxin", "luanwu"];
-    const anti = {}, pro = {}, hit = {}, first = {};
+    const anti = {}, pro = {}, hit = {}, first = {}, soft = {}, combo = {}, sell = {};
+    // 修36：主忠互殴的“配合识别”只在双方都确实是主忠时启用，反贼/内奸打主忠照旧记账。
+    const mainId = (x) => x === "zhu" || x === "zhong" || x === "mingzhong";
+    const sameMain = (a, b) => !!(a && b && mainId(a.identity) && mainId(b.identity));
+    // 卖血/受击触发类技能：被人砍一下反而是收益（奸雄、反馈、刚烈、遗计、放逐、节命、悲歌、英魂、悲歌…）
+    const SELL = ["jianxiong", "fankui", "ganglie", "yiji", "fangzhu", "jieming", "beige", "yinghun", "chengxiang", "enyuan", "buqu", "tianxiang", "xinsheng"];
     const key = (p) => p && (p.playerid || p.name) || "?";
     const bump = (obj, k, v) => {
       obj[k] = (obj[k] || 0) + v;
@@ -10503,6 +10528,17 @@ ${str}`);
       // 修35：离间/驱虎这类"被别人技能逼着出的牌"是虚拟牌（没有实体牌），
       // 不能当成出牌者本人的敌意证据，否则主公会把被离间决斗过的忠臣当成反贼打。
       const forcedHere = [];
+      // 修36：本轮“真的掉了血”的攻击对，以及“谁对别人造成了伤害”。
+      // 只有真掉血才算“伤过我”；朝我扔了张杀、被我闪掉的，只算提防。
+      const dmgPair = {}, dmgOut = {};
+      for (const evt of round.damage || []) {
+        const s0 = evt && evt.source, t0 = evt && evt.player;
+        if (!s0 || !t0 || s0 === t0) continue;
+        const n0 = evt.num || 1;
+        const p0 = key(s0) + ">" + key(t0);
+        dmgPair[p0] = (dmgPair[p0] || 0) + n0;
+        dmgOut[key(s0)] = (dmgOut[key(s0)] || 0) + n0;
+      }
       for (const evt of round.useCard || []) {
         const src = evt && evt.player;
         if (!src) continue;
@@ -10531,7 +10567,31 @@ ${str}`);
           }
           if (atk) {
             if (revealed(t)) bump(pro, sk, 0.8);
-            hitOnce(t, src);
+            const dk = sk + ">" + key(t);
+            const pk = key(t) + ">" + sk;
+            if (dmgPair[dk]) {
+              hitOnce(t, src);
+            } else {
+              // 修36：打了我但没打中（我闪了/八卦/免伤）。这不足以认定“伤过我”。
+              bump(soft, pk, 1);
+              // 如果他打完这一下之后，我反而对别人造成了伤害 —— 说明这是“先挨一下才能发动”的配合
+              // （张角雷击要闪、夏侯惇刚烈/郭嘉遗计/曹操奸雄要挨伤），判为配合，不记仇。
+              if (sameMain(src, t) && (dmgOut[key(t)] || 0) > 0 && (anti[sk] || 0) <= 1.5 && !combo[pk]) {
+                combo[pk] = 1;
+                bump(pro, sk, 1.2);
+                try {
+                  if (get.smartLogEvent) {
+                    game._smartComboLog = game._smartComboLog || {};
+                    if (!game._smartComboLog[pk]) {
+                      game._smartComboLog[pk] = 1;
+                      get.smartLogEvent("配合", src, "对 " + (get.translation(t) || t.name) + " 使用" +
+                        (get.translation(name) || name) + "未造成伤害，对方随即对敌出手 → 判为技能配合，不计敌意");
+                    }
+                  }
+                } catch (e) {
+                }
+              }
+            }
           }
         }
       }
@@ -10545,6 +10605,28 @@ ${str}`);
         if (t.identity === "zhu") bump(anti, sk, 1.2 * num);
         else if (revealed(t)) bump(pro, sk, 0.9 * num);
         hitOnce(t, src);
+        // 修36：主忠互砍但砍的是卖血将、这一下又砍不死 —— 这是“换技能”，不是结仇。
+        try {
+          if (sameMain(src, t) && num <= 1 && typeof t.hp === "number" && t.hp - num > 0 && typeof t.hasSkill === "function") {
+            for (const s2 of SELL) {
+              if (t.hasSkill(s2)) {
+                const pk2 = key(t) + ">" + sk;
+                if (!sell[pk2]) {
+                  sell[pk2] = 1;
+                  try {
+                    if (get.smartLogEvent) {
+                      get.smartLogEvent("配合", src, "对 " + (get.translation(t) || t.name) + " 造成 1 点伤害（" +
+                        (get.translation(s2) || s2) + "） → 判为卖血配合，只降罚");
+                    }
+                  } catch (e) {
+                  }
+                }
+                break;
+              }
+            }
+          }
+        } catch (e) {
+        }
       }
     }
     for (const m2 of game && game._smartMarks || []) {
@@ -10558,8 +10640,35 @@ ${str}`);
       const k = key(p);
       stance[k] = Math.max(-1, Math.min(1, ((pro[k] || 0) - (anti[k] || 0)) / 2));
     }
-    game._smartHist = { version, stance, hit, anti, pro, first };
+    game._smartHist = { version, stance, hit, anti, pro, first, soft, combo, sell };
     return game._smartHist;
+  }
+  /**
+   * 修36：主忠互砍卖血将（奸雄/反馈/刚烈/遗计/放逐/节命…），砍一下换技能——不按结仇算。
+   */
+  smartSellHit(viewer, other) {
+    if (!viewer || !other) return false;
+    const c = get.smartHistoryCache();
+    if (!c || !c.sell) return false;
+    return !!c.sell[(viewer.playerid || viewer.name) + ">" + (other.playerid || other.name)];
+  }
+  /**
+   * 修36：他朝我扔过牌、但我没掉血（闪了/免伤）——只算提防，不算结仇。
+   */
+  smartSoftHit(viewer, other) {
+    if (!viewer || !other) return false;
+    const c = get.smartHistoryCache();
+    if (!c || !c.soft) return false;
+    return !!c.soft[(viewer.playerid || viewer.name) + ">" + (other.playerid || other.name)];
+  }
+  /**
+   * 修36：这一下是配合（我闪了之后立刻对敌出手），不是敌意。
+   */
+  smartComboHit(viewer, other) {
+    if (!viewer || !other) return false;
+    const c = get.smartHistoryCache();
+    if (!c || !c.combo) return false;
+    return !!c.combo[(viewer.playerid || viewer.name) + ">" + (other.playerid || other.name)];
   }
   smartStance(target) {
     if (!target) return 0;
@@ -10625,13 +10734,27 @@ ${str}`);
       } catch (e) {
         hit = false;
       }
+      // 修36：没打中的攻击只算“提防”；打完之后对方反手对敌出手的，算配合
+      let soft = false, comboHit = false, sellHit = false;
+      try {
+        if (!hit) {
+          soft = get.smartSoftHit(from, to);
+          comboHit = get.smartComboHit(from, to);
+        } else {
+          sellHit = get.smartSellHit(from, to);
+        }
+      } catch (e) {
+        soft = false;
+        comboHit = false;
+        sellHit = false;
+      }
       let evd0 = null;
       try {
         evd0 = get.smartNeiEvidence(to, from);
       } catch (e) {
         evd0 = null;
       }
-      if (!ev && !hit && !(evd0 && evd0.score >= 2)) return att;
+      if (!ev && !hit && !soft && !(evd0 && evd0.score >= 2)) return att;
       let add = 0;
       const neiFrom = idFrom === "nei";
       let neiSpare = false;
@@ -10673,16 +10796,25 @@ ${str}`);
           add = ev * 0.8;
         }
       }
-      if (hit) {
-        let back = false;
-        try {
-          back = get.smartHitMe(to, from);
-        } catch (e) {
-          back = false;
-        }
+      let back = false;
+      try {
+        back = get.smartHitMe(to, from);
+      } catch (e) {
+        back = false;
+      }
+      if (comboHit) {
+        // 配合：他先朝我扔一下、我闪了才对敌出手（雷击/刚烈/遗计这类）——不但不记仇，还该记一笔好
+        add += 0.8;
+      } else if (hit) {
         // 内奸不能因为挨一下就把“盾牌”记死，报复上限压到 1.5
         if (neiFrom) add -= back ? 0.8 : 1.5;
+        else if (sellHit) add -= back ? 0.6 : 1.5;
         else add -= back ? 1.5 : 5;
+      } else if (soft) {
+        // 修36：朝我扔了杀、但没打中：只是“提防”，不能当“结仇”（原来一律按 -5 算，
+        // 结果忠臣为了让张角发动雷击砍主公一下，主公转头就把忠臣当反贼砍了）
+        if (neiFrom) add -= 0.3;
+        else add -= back ? 0.3 : 1.2;
       }
       if (isMainId(idFrom) && to !== game.zhu) {
         let susp = 0;
