@@ -9056,12 +9056,25 @@ ${str}`);
     let usedSha = 0;
     try {
       const stat = player.getStat ? player.getStat().card : null;
-      if (stat && stat.sha) usedSha = stat.sha;
+      // 修41：火杀/雷杀/冰杀都算“本回合出过杀”，原来只查 stat.sha，出了火杀却被记成“一张杀没出”。
+      if (stat) usedSha = (stat.sha || 0) + (stat.huosha || 0) + (stat.leisha || 0) + (stat.bingsha || 0);
     } catch (e) {
     }
     if (shaNum >= 2 && usedSha === 0 && get.smartHasReachableFoe(player)) add += 1.5;
-    if (names.indexOf("tao") >= 0 && player.hp < player.maxHp) add += 2;
-    if (names.indexOf("wuxie") >= 0 && names.length <= 2) add += 1;
+    // 修41：残血弃桃、牌少弃无懈都是“出牌阶段/弃牌阶段的选择失误”，属于 AI 自己没打好，
+    // 不是内奸身份的证据。原来记进 extra 会污染 smartTraitorScore，只保留自检日志。
+    if (names.indexOf("tao") >= 0 && player.hp < player.maxHp) {
+      try {
+        if (get.smartLogEvent) get.smartLogEvent("弃牌自检", player, "残血弃桃（" + player.hp + "/" + player.maxHp + "），应先吃桃，不计嫌疑");
+      } catch (e) {
+      }
+    }
+    if (names.indexOf("wuxie") >= 0 && names.length <= 2) {
+      try {
+        if (get.smartLogEvent) get.smartLogEvent("弃牌自检", player, "牌少还弃无懈，应先留着防锦囊，不计嫌疑");
+      } catch (e) {
+      }
+    }
     if (add > 0 && st.extra < 8) {
       st.extra = Math.min(8, st.extra + add);
       if (get.smartLogEvent) get.smartLogEvent("弃牌", player, names.map((n) => get.translation(n) || n).join("、") + "（+" + add + "）");
@@ -10519,7 +10532,17 @@ ${str}`);
     const mainId = (x) => x === "zhu" || x === "zhong" || x === "mingzhong";
     const sameMain = (a, b) => !!(a && b && mainId(a.identity) && mainId(b.identity));
     // 卖血/受击触发类技能：被人砍一下反而是收益（奸雄、反馈、刚烈、遗计、放逐、节命、悲歌、英魂、悲歌…）
-    const SELL = ["jianxiong", "fankui", "ganglie", "yiji", "fangzhu", "jieming", "beige", "yinghun", "chengxiang", "enyuan", "buqu", "tianxiang", "xinsheng"];
+    // 修41：张角【雷击】是“出闪即反击”，砍他一下等于送一张闪给他打敌人，同属这一类。
+    const SELL = ["jianxiong", "fankui", "ganglie", "yiji", "fangzhu", "jieming", "beige", "yinghun", "chengxiang", "enyuan", "buqu", "tianxiang", "xinsheng", "leiji"];
+    const hasCounter = (p) => {
+      if (!p || typeof p.hasSkill !== "function") return false;
+      try {
+        for (const s of SELL) if (p.hasSkill(s)) return true;
+      } catch (e) {
+        return false;
+      }
+      return false;
+    };
     const key = (p) => p && (p.playerid || p.name) || "?";
     const bump = (obj, k, v) => {
       obj[k] = (obj[k] || 0) + v;
@@ -10548,6 +10571,16 @@ ${str}`);
         dmgPair[p0] = (dmgPair[p0] || 0) + n0;
         dmgOut[key(s0)] = (dmgOut[key(s0)] || 0) + n0;
       }
+      // 修41：这个人在本轮有没有对“除某人以外”的第三方打出过伤害（张角雷击要打第三方才算送闪）。
+      const hitOtherThan = (who, except) => {
+        const pre = key(who) + ">";
+        for (const kk in dmgPair) {
+          if (kk.indexOf(pre) !== 0) continue;
+          const other = kk.slice(pre.length);
+          if (other && other !== except) return true;
+        }
+        return false;
+      };
       for (const evt of round.useCard || []) {
         const src = evt && evt.player;
         if (!src) continue;
@@ -10571,8 +10604,36 @@ ${str}`);
         for (const t of evt.targets || []) {
           if (!t || t === src) continue;
           if (t.identity === "zhu") {
-            if (atk) bump(anti, sk, 1);
-            else if (name === "tao") bump(pro, sk, 1.5);
+            if (atk) {
+              // 修41：打有“被闪/受伤即反击”技能的主公（张角【雷击】要的就是这一下闪），
+              // 只要他反手对第三方打出了伤害，这一下就是送闪配合，不是反水。
+              let counterZhu = false;
+              try {
+                counterZhu = hasCounter(t) && (anti[sk] || 0) <= 1.5 && hitOtherThan(t, sk);
+              } catch (e) {
+                counterZhu = false;
+              }
+              if (counterZhu) {
+                const ck = key(t) + ">" + sk;
+                if (!combo[ck]) {
+                  combo[ck] = 1;
+                  bump(pro, sk, 1.2);
+                  try {
+                    if (get.smartLogEvent) {
+                      game._smartComboLog = game._smartComboLog || {};
+                      if (!game._smartComboLog[ck]) {
+                        game._smartComboLog[ck] = 1;
+                        get.smartLogEvent("配合", src, "对 " + (get.translation(t) || t.name) + " 使用" +
+                          (get.translation(name) || name) + "，触发其反击技能打第三方 → 判为送闪配合，不计反水");
+                      }
+                    }
+                  } catch (e) {
+                  }
+                }
+              } else {
+                bump(anti, sk, 1);
+              }
+            } else if (name === "tao") bump(pro, sk, 1.5);
           }
           if (atk) {
             if (revealed(t)) bump(pro, sk, 0.8);
@@ -10593,10 +10654,11 @@ ${str}`);
               if (!chainCard) hitOnce(t, src);
             } else {
               // 修36：打了我但没打中（我闪了/八卦/免伤）。这不足以认定“伤过我”。
-              bump(soft, pk, 1);
+              // 修41：已经判成“送闪配合”的（combo 已置 1）不再记提防。
+              if (!combo[pk]) bump(soft, pk, 1);
               // 如果他打完这一下之后，我反而对别人造成了伤害 —— 说明这是“先挨一下才能发动”的配合
               // （张角雷击要闪、夏侯惇刚烈/郭嘉遗计/曹操奸雄要挨伤），判为配合，不记仇。
-              if (sameMain(src, t) && (dmgOut[key(t)] || 0) > 0 && (anti[sk] || 0) <= 1.5 && !combo[pk]) {
+              if ((sameMain(src, t) || hasCounter(t)) && (dmgOut[key(t)] || 0) > 0 && hitOtherThan(t, sk) && (anti[sk] || 0) <= 1.5 && !combo[pk]) {
                 combo[pk] = 1;
                 bump(pro, sk, 1.2);
                 try {
@@ -11327,10 +11389,16 @@ ${str}`);
     if (card.name === "tao") {
       try {
         if (player.isDamaged && player.isDamaged()) {
+          // 修41：1 血留着桃不吃、弃牌阶段又因手牌上限把它扔掉＝白掉 1 血 + 1 张手牌上限。
+          // 原来 return 6 在排序里常被火杀/酒压过去，这里直接拉到最高优先级。
+          if (player.hp <= 1) {
+            get.smartBump("taoEat");
+            return 40;
+          }
           const overNow = player.countCards("h") - Math.max(1, player.hp);
           if (overNow >= 1) {
             get.smartBump("taoEat");
-            return 6;
+            return 20;
           }
         }
       } catch (e) {
