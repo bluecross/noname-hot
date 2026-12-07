@@ -10500,11 +10500,27 @@ ${str}`);
     for (const round of rounds) {
       if (!round) continue;
       ri++;
+      // 修35：离间/驱虎这类"被别人技能逼着出的牌"是虚拟牌（没有实体牌），
+      // 不能当成出牌者本人的敌意证据，否则主公会把被离间决斗过的忠臣当成反贼打。
+      const forcedHere = [];
       for (const evt of round.useCard || []) {
         const src = evt && evt.player;
         if (!src) continue;
         const name = evt.card && evt.card.name;
         if (!name) continue;
+        let virtualCard = false;
+        try {
+          const cs = evt.card && evt.card.cards;
+          virtualCard = !cs || !cs.length;
+        } catch (e) {
+          virtualCard = false;
+        }
+        if (virtualCard) {
+          for (const t of evt.targets || []) {
+            if (t && t !== src) forcedHere.push(key(src) + ">" + key(t));
+          }
+          continue;
+        }
         const sk = key(src);
         const atk = ATK.indexOf(name) >= 0;
         for (const t of evt.targets || []) {
@@ -10523,6 +10539,7 @@ ${str}`);
         const src = evt && evt.source;
         const t = evt && evt.player;
         if (!src || !t || src === t) continue;
+        if (forcedHere.indexOf(key(src) + ">" + key(t)) >= 0) continue;
         const num = evt.num || 1;
         const sk = key(src);
         if (t.identity === "zhu") bump(anti, sk, 1.2 * num);
@@ -11053,7 +11070,8 @@ ${str}`);
     const hand = player.getCards("h");
     if (!hand || !hand.length) return 0;
     const aggressive = ["sha", "juedou", "huogong", "guohe", "shunshou", "jiedao", "nanman", "wanjian", "luanwu", "bingliang", "lebu", "qizha"];
-    if (aggressive.indexOf(card.name) >= 0 && get.smartFoeLevel) {
+    const isAoeName = card.name === "nanman" || card.name === "wanjian" || card.name === "luanwu";
+    if (aggressive.indexOf(card.name) >= 0 && !isAoeName && get.smartFoeLevel) {
       const needRange = card.name === "sha";
       const lv = get.smartFoeLevel(player, needRange);
       if (!needRange && (card.name === "lebu" || card.name === "bingliang") && get.smartFoeLevel(player, true) === 0) {
