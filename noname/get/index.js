@@ -7357,7 +7357,7 @@ ${str}`);
     }
     const box = document.createElement("div");
     box.id = "smartHotPanel";
-    box.style.cssText = "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2147483600;" + "width:min(92vw,420px);max-height:84vh;overflow:auto;-webkit-overflow-scrolling:touch;" + "padding:14px 16px 16px;border-radius:12px;background:rgba(18,18,20,.98);color:#e8e8e8;" + "font:14px/1.65 system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.75);border:1px solid #4a4a4a;" + "touch-action:manipulation;-webkit-user-select:none;user-select:none";
+    box.style.cssText = "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2147483600;" + "box-sizing:border-box;width:min(92vw,420px);max-height:84vh;overflow:auto;-webkit-overflow-scrolling:touch;" + "padding:14px 16px 16px;border-radius:12px;background:rgba(18,18,20,.98);color:#e8e8e8;" + "font:14px/1.65 system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.75);border:1px solid #4a4a4a;" + "touch-action:manipulation;-webkit-user-select:none;user-select:none";
     box.addEventListener("touchstart", (e) => {
       e.stopPropagation();
     }, { passive: true });
@@ -7394,7 +7394,7 @@ ${str}`);
     } catch (e) {
       hasCache = false;
     }
-    const info = mk("当前热更版本：" + (cur || "无（用 APK 内置）") + "\n后台接管：" + (ctrl ? "已接管" : "未接管") + "　缓存：" + (hasCache ? "可用" : "不可用") + "\n更新源：" + get.smartHotSource(), "white-space:pre-wrap;color:#b9c7d6;font-size:12.5px;margin-bottom:10px");
+    const info = mk("当前热更版本：" + (cur || "无（用 APK 内置）") + "\n后台接管：" + (ctrl ? "已接管" : "未接管") + "　缓存：" + (hasCache ? "可用" : "不可用") + "\n更新源：" + get.smartHotSource(), "white-space:pre-wrap;word-break:break-all;color:#b9c7d6;font-size:12.5px;margin-bottom:10px");
     box.appendChild(info);
     const btn = (text, fn, primary) => {
       const b = mk(text, "");
