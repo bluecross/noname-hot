@@ -7349,15 +7349,20 @@ ${str}`);
     if (old && old.parentNode) {
       old.parentNode.removeChild(old);
     }
-    if (!document.getElementById("smartHotStyle")) {
+    try {
+      const oldSt = document.getElementById("smartHotStyle");
+      if (oldSt && oldSt.parentNode) {
+        oldSt.parentNode.removeChild(oldSt);
+      }
       const st = document.createElement("style");
       st.id = "smartHotStyle";
-      st.textContent = "#smartHotPanel div{display:block;position:relative;box-sizing:border-box;transition:none}" + "#smartHotPanel div[data-btn]{display:block;width:100%;margin:0 0 8px 0;padding:12px 14px;border-radius:9px;" + "font-size:15px;line-height:1.2;color:#fff;text-align:center;background:#333;border:1px solid #5a5a5a}" + "#smartHotPanel div[data-btn][data-primary]{background:#2f6fd0;border-color:#3f8cff}";
+      st.textContent = "#smartHotPanel div{display:block !important;position:relative !important;box-sizing:border-box !important;transition:none !important}" + "#smartHotPanel div[data-btn]{display:block !important;width:100% !important;margin:0 0 8px 0 !important;padding:12px 14px !important;border-radius:9px !important;" + "font-size:15px !important;line-height:1.2 !important;color:#fff !important;text-align:center !important;background:#333 !important;border:1px solid #5a5a5a !important}" + "#smartHotPanel div[data-btn][data-primary]{background:#2f6fd0 !important;border-color:#3f8cff !important}";
       document.head.appendChild(st);
+    } catch (e) {
     }
     const box = document.createElement("div");
     box.id = "smartHotPanel";
-    box.style.cssText = "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2147483600;" + "box-sizing:border-box;width:min(92vw,420px);max-height:84vh;overflow:auto;-webkit-overflow-scrolling:touch;" + "padding:14px 16px 16px;border-radius:12px;background:rgba(18,18,20,.98);color:#e8e8e8;" + "font:14px/1.65 system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.75);border:1px solid #4a4a4a;" + "touch-action:manipulation;-webkit-user-select:none;user-select:none";
+    box.style.cssText = "display:block;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2147483600;" + "box-sizing:border-box;width:420px;max-width:92vw;max-height:84vh;overflow:auto;-webkit-overflow-scrolling:touch;" + "padding:14px 16px 16px;border-radius:12px;background:rgba(18,18,20,.98);color:#e8e8e8;" + "font:14px/1.65 system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.75);border:1px solid #4a4a4a;" + "touch-action:manipulation;-webkit-user-select:none;user-select:none";
     box.addEventListener("touchstart", (e) => {
       e.stopPropagation();
     }, { passive: true });
@@ -7366,11 +7371,9 @@ ${str}`);
     }, { passive: true });
     const mk = (text, css) => {
       const d = document.createElement("div");
+      d.style.cssText = "display:block;position:relative;box-sizing:border-box;transition:none;" + (css || "");
       if (text !== null && text !== undefined) {
         d.textContent = String(text);
-      }
-      if (css) {
-        d.style.cssText = css;
       }
       return d;
     };
@@ -7397,7 +7400,7 @@ ${str}`);
     const info = mk("当前热更版本：" + (cur || "无（用 APK 内置）") + "\n后台接管：" + (ctrl ? "已接管" : "未接管") + "　缓存：" + (hasCache ? "可用" : "不可用") + "\n更新源：" + get.smartHotSource(), "white-space:pre-wrap;word-break:break-all;color:#b9c7d6;font-size:12.5px;margin-bottom:10px");
     box.appendChild(info);
     const btn = (text, fn, primary) => {
-      const b = mk(text, "");
+      const b = mk(text, "display:block;width:100%;margin:0 0 8px 0;padding:12px 14px;border-radius:9px;" + "font-size:15px;line-height:1.2;color:#fff;text-align:center;" + (primary ? "background:#2f6fd0;border:1px solid #3f8cff;" : "background:#333;border:1px solid #5a5a5a;"));
       b.setAttribute("data-btn", "1");
       if (primary) {
         b.setAttribute("data-primary", "1");
