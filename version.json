@@ -1,19 +1,19 @@
 {
- "ver": "3.0.10",
- "note": "3.0.10 热更（修48）：大乔【流离】在敌人打你时从不发动",
- "built": "2026-12-08 20:44:51",
- "files": {
-  "noname/get/index.js": {
-   "sha256": "728e6665b6d182a6bc459d9c75a574a7f7d5226eb69c293805508dce3f109168",
-   "size": 528129
-  },
-  "card/standard.js": {
-   "sha256": "ca9764706ca3c47e31545f836f33a97a7ccbc4419685e776c37ef4b728b47ca7",
-   "size": 163541
-  },
-  "character/standard.js": {
-   "sha256": "54ad3c184e3f3e3568b464db96976fad6699c233604e6a69692950c81c252dc0",
-   "size": 99808
+  "ver": "3.0.10",
+  "note": "3.0.10 热更 r49：iOS 改走沙盒覆盖层（本地 zip 导入即生效），安卓/PC 仍用 SW 缓存",
+  "built": "2026-12-08 23:46:11",
+  "files": {
+    "noname/get/index.js": {
+      "sha256": "5bb6078738a4bcf368cfbc6d77e44d0981f6ccf27d90e7a05b0375963627f71c",
+      "size": 530924
+    },
+    "card/standard.js": {
+      "sha256": "ca9764706ca3c47e31545f836f33a97a7ccbc4419685e776c37ef4b728b47ca7",
+      "size": 163541
+    },
+    "character/standard.js": {
+      "sha256": "54ad3c184e3f3e3568b464db96976fad6699c233604e6a69692950c81c252dc0",
+      "size": 99808
+    }
   }
- }
 }

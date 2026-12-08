@@ -7118,6 +7118,78 @@ ${str}`);
     });
   }
   /* ================= 3.0.5 热更：不重装 APK 也能换 AI 文件 ================= */
+  /** Capacitor 原生 HTTP：iOS 自定义 scheme 下 fetch 跨源会被 WebKit 拒绝，改走原生请求 */
+  smartHotNativeHTTP() {
+    try {
+      const cap = window.Capacitor;
+      const p = cap && cap.Plugins && cap.Plugins.CapacitorHttp;
+      return p && typeof p.request === "function" ? p : null;
+    } catch (e) {
+      return null;
+    }
+  }
+  async smartHotReadText(url) {
+    const http = get.smartHotNativeHTTP();
+    if (http) {
+      const r = await http.request({ url, method: "GET", responseType: "text", connectTimeout: 10000, readTimeout: 20000 });
+      const status = r && r.status !== undefined ? r.status : 200;
+      if (status >= 400) throw new Error("HTTP " + status);
+      const data = r && r.data;
+      if (typeof data === "string") {
+        return data;
+      }
+      if (data && typeof data === "object" && typeof data.data === "string") {
+        return data.data;
+      }
+      return JSON.stringify(data);
+    }
+    const res = await fetch(url, { cache: "no-store" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    return await res.text();
+  }
+  /** iOS/Android 壳的 Documents 覆盖层：写文件即生效，不必依赖 service worker */
+  smartHotNativeFS() {
+    try {
+      const cap = window.Capacitor;
+      const p = cap && cap.Plugins && cap.Plugins.Filesystem;
+      return p && typeof p.writeFile === "function" ? p : null;
+    } catch (e) {
+      return null;
+    }
+  }
+  async smartHotWriteDocuments(entries) {
+    const fs = get.smartHotNativeFS();
+    if (!fs) {
+      return 0;
+    }
+    let n = 0;
+    for (const it of entries) {
+      await fs.writeFile({
+        path: String(it.path).replace(/^\/+/, ""),
+        data: it.text,
+        directory: "DOCUMENTS",
+        encoding: "utf8",
+        recursive: true
+      });
+      n++;
+    }
+    return n;
+  }
+  async smartHotClearDocuments() {
+    const fs = get.smartHotNativeFS();
+    if (!fs || typeof fs.deleteFile !== "function") {
+      return 0;
+    }
+    let n = 0;
+    for (const p of get.smartHotFiles()) {
+      try {
+        await fs.deleteFile({ path: p, directory: "DOCUMENTS" });
+        n++;
+      } catch (e) {
+      }
+    }
+    return n;
+  }
   /** 会随热更替换的文件（相对 APK 内 assets/public 的路径） */
   smartHotFiles() {
     return ["noname/get/index.js", "card/standard.js", "character/standard.js"];
@@ -7180,6 +7252,12 @@ ${str}`);
     }
     const manifest = { ver: ver || "", note: note || "", at: Date.now(), files: done };
     try {
+      manifest.native = await get.smartHotWriteDocuments(entries);
+    } catch (e) {
+      manifest.native = 0;
+      manifest.nativeErr = String(e && e.message || e);
+    }
+    try {
       await cache.put(new Request(new URL("/hot-version.json", location.origin).href), new Response(JSON.stringify(manifest), {
         headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }
       }));
@@ -7203,20 +7281,25 @@ ${str}`);
   async smartHotFromURL(base) {
     base = String(base || get.smartHotSource()).replace(/\/+$/, "");
     const stamp = "?t=" + Date.now();
-    const r = await fetch(base + "/version.json" + stamp, { cache: "no-store" });
-    if (!r.ok) throw new Error("读不到 version.json（HTTP " + r.status + "）");
-    const man = await r.json();
+    let man = null;
+    try {
+      man = JSON.parse(await get.smartHotReadText(base + "/version.json" + stamp));
+    } catch (e) {
+      throw new Error("读不到 version.json（" + (e && e.message || e) + "）");
+    }
     const list = man && man.files && typeof man.files === "object" ? man.files : {};
     const files = {};
     for (const p of get.smartHotFiles()) {
       if (!list[p]) continue;
-      const fr = await fetch(base + "/" + p + stamp, { cache: "no-store" });
-      if (!fr.ok) throw new Error(p + " 下载失败（HTTP " + fr.status + "）");
-      files[p] = await fr.text();
+      files[p] = await get.smartHotReadText(base + "/" + p + stamp);
     }
     return await get.smartHotFromText(files, String(man && man.ver || ""), "url:" + base);
   }
   async smartHotClear() {
+    try {
+      await get.smartHotClearDocuments();
+    } catch (e) {
+    }
     if (typeof caches === "undefined") return false;
     try {
       await caches.delete("noname-hot-306");
@@ -7397,7 +7480,21 @@ ${str}`);
     } catch (e) {
       hasCache = false;
     }
-    const info = mk("当前热更版本：" + (cur || "无（用 APK 内置）") + "\n后台接管：" + (ctrl ? "已接管" : "未接管") + "　缓存：" + (hasCache ? "可用" : "不可用") + "\n更新源：" + get.smartHotSource(), "white-space:pre-wrap;word-break:break-all;color:#b9c7d6;font-size:12.5px;margin-bottom:10px");
+    const swErr = (() => {
+      try {
+        return localStorage.getItem("noname_sw_err") || "";
+      } catch (e) {
+        return "";
+      }
+    })();
+    let nativeFS = false;
+    try {
+      nativeFS = !!get.smartHotNativeFS();
+    } catch (e) {
+      nativeFS = false;
+    }
+    const takeover = ctrl ? "已接管（SW）" : nativeFS ? "已接管（沙盒覆盖层）" : "未接管";
+    const info = mk("当前热更版本：" + (cur || "无（用 APK 内置）") + "\n后台接管：" + takeover + "　缓存：" + (hasCache ? "可用" : "不可用") + "\n页面地址：" + location.origin + "\n更新源：" + get.smartHotSource() + (swErr ? "\nSW 注册错误：" + swErr : ""), "white-space:pre-wrap;word-break:break-all;color:#b9c7d6;font-size:12.5px;margin-bottom:10px");
     box.appendChild(info);
     const btn = (text, fn, primary) => {
       const b = mk(text, "display:block;width:100%;margin:0 0 8px 0;padding:12px 14px;border-radius:9px;" + "font-size:15px;line-height:1.2;color:#fff;text-align:center;" + (primary ? "background:#2f6fd0;border:1px solid #3f8cff;" : "background:#333;border:1px solid #5a5a5a;"));
