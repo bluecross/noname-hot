@@ -9710,16 +9710,20 @@ ${str}`);
     const st = player.storage.smartTraitor || (player.storage.smartTraitor = { score: 0, extra: 0, version: "" });
     if (typeof st.extra !== "number") st.extra = 0;
     if (isNei && st.extra >= 8) return;
-    let used = 0, statUsed = 0;
+    let used = 0, statUsed = 0, atkUsed = 0;
     if (typeof player.getStat === "function") {
       const stat = player.getStat().card;
-      if (stat) for (const key in stat) statUsed += Math.max(0, stat[key] || 0);
+      if (stat) {
+        for (const key in stat) statUsed += Math.max(0, stat[key] || 0);
+        // 修40：本阶段已经出过进攻/控制类牌（顺拆、兵乐、决斗、火攻）的，属于正常控场，不算摆烂
+        for (const k of ["sha", "juedou", "huogong", "shunshou", "guohe", "lebu", "bingliang"]) atkUsed += Math.max(0, stat[k] || 0);
+      }
       const skillStat = player.getStat().skill;
       if (skillStat) for (const key in skillStat) statUsed += Math.max(0, skillStat[key] || 0);
     }
     used = statUsed;
-    // ②有杀不出：只在"本阶段真的一张杀没出"时判
-    if (used > 0) {
+    // ②有杀不出：只在"本阶段真的一张杀没出、也没用别的进攻牌"时判
+    if (used > 0 && atkUsed === 0) {
       if (!get.smartPhaseShaUsed(player) && player.countCards && player.countCards("h", "sha") > 0) {
         let canSha = false;
         try {
@@ -13517,7 +13521,9 @@ ${str}`);
             holdAtt = 0;
           }
           // 修24：手牌已经超过上限（这回合必弃），再"留着"就是白扔，直接不缓手。
-          if (holdAtt > -0.5 && player.countCards("h") <= player.hp) {
+          // 修25：只在开局前 4 轮缓手；此后身份该明不明，继续攥着杀就是摆烂（本地长跑实测第 9~28 轮多次"有杀不出"）。
+          // 修26：明显高收益的进攻（final>=2，多为打残血/打主公）不因"身份不明"压掉，否则反贼攥杀不出。
+          if (holdAtt > -0.5 && player.countCards("h") <= player.hp && (game.roundNumber || 1) <= 4 && final < 2) {
             try {
               if (get.smartNeiEvidence(target, player).score >= 2) {
                 get.smartBump("neiEvidence");
@@ -13926,7 +13932,8 @@ ${str}`);
           } catch (e) {
             holdAtt2 = 0;
           }
-          if (holdAtt2 > -0.5) {
+          // 修26：明显高收益的进攻（final>=2）不因"身份不明"压掉。
+          if (holdAtt2 > -0.5 && player.countCards("h") <= player.hp && (game.roundNumber || 1) <= 4 && final < 2) {
             let holdFree2 = false;
             if ((card.name === "shunshou" || card.name === "guohe") && typeof get.smartFoeTakeTarget === "function") {
               try {
