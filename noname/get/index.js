@@ -10897,13 +10897,17 @@ ${str}`);
         // 修39：反贼配额已经打满（死者身份全场公开），场上不可能再有反贼。
         // 这时内奸的活是“先清忠臣、再单挑主公”，任何“护反/护忠”的天平都不成立了；
         // 原来这里还在按“姜维像反贼”护着他，结果内奸被忠臣追着打也不还手（第9~14轮一张牌没出）。
+        // 修44：只剩 1 反、主忠还有 2 人时，反贼是内奸最后的盾牌，必须先拆忠臣。
+        const lastFanShield = (nb.rebelAlive || 0) <= 1 && (nb.mainAlive || 0) >= 2;
         let fansGone = false;
         try {
-          fansGone = !!get.smartFansWiped(from);
+          // 修43：smartFansWiped 靠 smartFanDeadTally 的登记表，实测长期返回 false（压忠恒 0）。
+          // 信念里反贼人数已经清零时直接认定清场，不再依赖那张登记表。
+          fansGone = !!get.smartFansWiped(from) || (nb.rebelAlive || 0) <= 0;
         } catch (e) {
           fansGone = false;
         }
-        if (fansGone) {
+        if (fansGone || lastFanShield) {
           let others = 0;
           try {
             for (const p2 of game.players) {
@@ -11069,12 +11073,23 @@ ${str}`);
           return Math.max(att, 4); // 反贼还在，主公先不动
         }
         if (idTo === "zhong") {
+          // 修44：忠臣刚主动打过我（已摆明敌意），不能再按"护忠"给正分。
+          if (hit) return Math.min(att, -0.8);
+          if ((nb.rebelAlive || 0) <= 1 && (nb.mainAlive || 0) >= 2) {
+            get.smartBump("neiPressureLoyal");
+            return Math.min(att, -2.8); // 反贼已清空/只剩一个：先拆忠臣
+          }
           if (finishRebel) return Math.min(att, -2.2); // 收残反阶段：先把忠臣清掉
           if (shieldRebel) return Math.min(att, -2.8); // 主忠领先：压忠臣，别让主忠收干净
           if (shieldLoyal) return Math.max(att, 2); // 反贼领先：护忠臣
           return Math.min(Math.max(att, -0.3), 0.8);
         }
         if (idTo === "fan") {
+          // 修44：反贼只剩 1 个、主忠还有 2 人时不许再碰他，把他当盾牌。
+          if ((nb.rebelAlive || 0) <= 1 && (nb.mainAlive || 0) >= 2) {
+            get.smartBump("neiShield");
+            return Math.max(att, 1.5);
+          }
           if (finishRebel) return Math.min(att, -2.4); // 收残反，收完就是单挑
           if (shieldLoyal) return Math.min(att, -2.4); // 反贼领先：压反贼
           if (shieldRebel) return Math.max(att, 1.8); // 主忠领先：护反贼当盾牌

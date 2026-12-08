@@ -1,19 +1,19 @@
 {
-  "ver": "3.0.6",
-  "note": "3.0.6 热更（修41+42）：送闪配合不计反水 / 残血必吃桃 / 弃牌失误不计嫌疑 / 反贼清空判定修好，内奸收尾生效",
-  "built": "2026-12-08 06:46:44",
-  "files": {
-    "noname/get/index.js": {
-      "sha256": "f8504d88a02887437110f150ffaba450846eda99376bf2ad3c1b9a190c7f27b3",
-      "size": 526935
-    },
-    "card/standard.js": {
-      "sha256": "ca9764706ca3c47e31545f836f33a97a7ccbc4419685e776c37ef4b728b47ca7",
-      "size": 163541
-    },
-    "character/standard.js": {
-      "sha256": "cf7dbe27c4292f167545e3ed9512ec3c9b8d341dcc7d2b0b2200f6300ff6f24a",
-      "size": 99125
-    }
+ "ver": "3.0.7",
+ "note": "3.0.7 热更（修43+44）：反贼清空后内奸真会压忠 / 一反两忠先拆忠保反 / 被表内立刻还手",
+ "built": "2026-12-08 11:32:50",
+ "files": {
+  "noname/get/index.js": {
+   "sha256": "1f5c6345f2e5850da55b685f4896d0d9faadd3f43c74a19437f9560ffa6ff3a4",
+   "size": 528026
+  },
+  "card/standard.js": {
+   "sha256": "ca9764706ca3c47e31545f836f33a97a7ccbc4419685e776c37ef4b728b47ca7",
+   "size": 163541
+  },
+  "character/standard.js": {
+   "sha256": "cf7dbe27c4292f167545e3ed9512ec3c9b8d341dcc7d2b0b2200f6300ff6f24a",
+   "size": 99125
   }
+ }
 }
