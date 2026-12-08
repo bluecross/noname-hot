@@ -10926,6 +10926,7 @@ ${str}`);
             return Math.min(att, 0) - 2.5;
           }
           get.smartBump("neiClearLoyal");
+          get.smartBump("neiPressureLoyal");
           return -3.5;
         }
         const loyalish = ev >= 0.25;
@@ -10946,7 +10947,7 @@ ${str}`);
           if (!loyalish) neiSpare = true;
           if (loyalish) get.smartBump("neiPressureLoyal");
         } else if (shieldLoyal) {
-          add = fanish ? -2.4 : loyalish ? 2 : ev < 0 ? -1.2 : 0.9;
+          add = fanish ? -2.4 : loyalish ? 2 : ev < 0 ? -1.2 : ev > 0 ? 0.9 : 0;
           if (!fanish) {
             neiSpare = true;
             get.smartBump("neiShield");
@@ -10974,7 +10975,7 @@ ${str}`);
         // 修36：朝我扔了杀、但没打中：只是“提防”，不能当“结仇”（原来一律按 -5 算，
         // 结果忠臣为了让张角发动雷击砍主公一下，主公转头就把忠臣当反贼砍了）
         if (neiFrom) add -= 0.3;
-        else add -= back ? 0.3 : 1.2;
+        else add -= back ? 0.2 : 0.5;
       }
       if (isMainId(idFrom) && to !== game.zhu) {
         let susp = 0;
@@ -11051,6 +11052,7 @@ ${str}`);
             return Math.min(att, 0) - 2.5;
           }
           get.smartBump("neiClearLoyal");
+          get.smartBump("neiPressureLoyal");
           return -3.5;
         }
         const finishRebel = rebelAlive <= 1 && mainAlive <= 1;

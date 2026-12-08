@@ -2072,14 +2072,21 @@ const skills = {
           }
           let min = 1;
           const friend = get.attitude(player, target) > 0;
+          // 修48：原逻辑在“敌人打你”时直接 return 0（不发动），而“朋友打你”的分支又要求
+          // get.effect(转移目标, 杀, 使用者, 使用者) > 0 —— 转移目标是我的敌人，对使用者（敌人）恰好不利，
+          // 两个条件自相矛盾，等于永远不发动。改为：敌人打我、手里没闪、攻击范围内有自己的敌人 → 发动流离。
+          if (!friend && !target.hasCards("h", "shan")) {
+            for (const current of game.filterPlayer()) {
+              if (player != current && current != target && get.attitude(target, current) < 0 && target.canUse(card, current)) {
+                return 0.1;
+              }
+            }
+          }
           const vcard = { name: "shacopy", nature: card.nature, suit: card.suit };
           const players = game.filterPlayer();
           for (const current of players) {
             if (player != current && get.attitude(target, current) < 0 && target.canUse(card, current)) {
-              if (!friend) {
-                return 0;
-              }
-              if (get.effect(current, vcard, player, player) > 0) {
+              if (friend && get.effect(current, vcard, player, player) > 0) {
                 if (!player.canUse(card, players[0])) {
                   return [0, 0.1];
                 }
