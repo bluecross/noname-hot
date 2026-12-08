@@ -1,11 +1,11 @@
 {
   "ver": "3.0.10",
-  "note": "3.0.10 热更 r50：修25/26 身份未明缓手只在开局前4轮且高收益进攻不压；修40 摆烂自检口径收紧（出过控场牌不算有杀不出）",
-  "built": "2026-12-09 06:38:11",
+  "note": "3.0.10 热更 r51：iOS 本地 zip 导入改 FileReader 兜底（WKWebView arrayBuffer 偶发 0 字节）+ 读入字节数提示；含修25/26 身份未明缓手收敛、修40 摆烂自检口径收紧",
+  "built": "2026-12-09 06:53:48",
   "files": {
     "noname/get/index.js": {
-      "sha256": "155ee55cb930c8e6b2f5665e25f29952e6bd630c241346f3f048f468a2eaf73c",
-      "size": 531798
+      "sha256": "6d92722b7f798c525bc4682f7bda9164e947a33afbf9e7ef477f849fa7396372",
+      "size": 532973
     },
     "card/standard.js": {
       "sha256": "ca9764706ca3c47e31545f836f33a97a7ccbc4419685e776c37ef4b728b47ca7",

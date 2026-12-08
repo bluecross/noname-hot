@@ -7362,6 +7362,38 @@ ${str}`);
   }
   /** 热更面板：网络更新 / 本地 zip 导入 / 清除热更 / 改源 / 自检 */
   /** 不依赖第三方库的 zip 解压：读中央目录 + DecompressionStream(deflate-raw) */
+  /** 读 File 的字节：WKWebView 里 f.arrayBuffer() 偶发返回 0 字节（iCloud 文件未下载/安全作用域没拿到），
+   *  再用 FileReader 兜一次；两条都失败才抛错。 */
+  async smartHotReadFile(f) {
+    let buf = null;
+    try {
+      buf = await f.arrayBuffer();
+    } catch (e0) {
+      buf = null;
+    }
+    if (buf && buf.byteLength > 0) {
+      return buf;
+    }
+    buf = await new Promise((res, rej) => {
+      const fr = new FileReader();
+      const timer = setTimeout(() => rej(new Error("读取超时（文件可能还没从 iCloud 下载完）")), 20000);
+      fr.onload = () => {
+        clearTimeout(timer);
+        res(fr.result);
+      };
+      fr.onerror = () => {
+        clearTimeout(timer);
+        rej(fr.error || new Error("FileReader 读取失败"));
+      };
+      try {
+        fr.readAsArrayBuffer(f);
+      } catch (e1) {
+        clearTimeout(timer);
+        rej(e1);
+      }
+    });
+    return buf;
+  }
   async smartHotUnzip(buf) {
     const u8 = new Uint8Array(buf);
     const dv = new DataView(buf);
@@ -7373,7 +7405,7 @@ ${str}`);
       }
     }
     if (eocd < 0) {
-      throw new Error("不是有效的 zip（找不到目录结尾）");
+      throw new Error("不是有效的 zip（找不到目录结尾；只读到 " + u8.length + " 字节" + (u8.length === 0 ? "，文件没读进来" : "") + "）");
     }
     const count = dv.getUint16(eocd + 10, true);
     let off = dv.getUint32(eocd + 16, true);
@@ -7537,7 +7569,9 @@ ${str}`);
         }
         get.smartHotSay("读取 " + f.name + "（" + f.size + " B）…");
         try {
-          const all = await get.smartHotUnzip(await f.arrayBuffer());
+          const buf = await get.smartHotReadFile(f);
+          get.smartHotSay("已读入 " + buf.byteLength + " / " + f.size + " B");
+          const all = await get.smartHotUnzip(buf);
           const files = {};
           for (const p of get.smartHotFiles()) {
             const v = get.smartHotPick(all, p);
