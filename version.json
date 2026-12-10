@@ -1,19 +1,39 @@
 {
-  "ver": "3.0.10",
-  "note": "3.0.10 热更 r51：iOS 本地 zip 导入改 FileReader 兜底（WKWebView arrayBuffer 偶发 0 字节）+ 读入字节数提示；含修25/26 身份未明缓手收敛、修40 摆烂自检口径收紧",
-  "built": "2026-12-09 06:53:48",
+  "ver": "3.0.11",
+  "note": "3.0.11 热更（修52~63）：反贼认队友 / 内奸不许补刀最后一个忠臣 / 身份排除法定人 / 偷看手牌清零 20 处 / 版本号与更新说明随热更生效",
+  "built": "2026-12-11 06:56:22",
   "files": {
     "noname/get/index.js": {
-      "sha256": "6d92722b7f798c525bc4682f7bda9164e947a33afbf9e7ef477f849fa7396372",
-      "size": 532973
+      "sha256": "35788b1c9e4ecc3ab7c197f068c5308ae89b91195902993564d6d110aad7d569",
+      "size": 565355
     },
-    "card/standard.js": {
-      "sha256": "ca9764706ca3c47e31545f836f33a97a7ccbc4419685e776c37ef4b728b47ca7",
-      "size": 163541
+    "noname/get/audio.js": {
+      "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
+      "size": 13240
     },
-    "character/standard.js": {
-      "sha256": "54ad3c184e3f3e3568b464db96976fad6699c233604e6a69692950c81c252dc0",
-      "size": 99808
+    "game/update.js": {
+      "sha256": "d3853c8b981f393f3ecbd363baf6c8b953dc376c180f92de90092e3036c49284",
+      "size": 52453
+    },
+    "character/tw.js": {
+      "sha256": "b9013852cc7dc6de42fd08dd72f7343d1e62c38ba5a5611fae8a61cd1781dfbf",
+      "size": 1226948
+    },
+    "character/xianding.js": {
+      "sha256": "7fd6a144f47ebb1d6f8ff07e3400fc353dda651878423d410bbaa4cf50cb7501",
+      "size": 2068857
+    },
+    "card/jiubian.js": {
+      "sha256": "5e506acfe7a863c952fc1ae612eb2bdac34d62694ae5a5812a28b16930d970e5",
+      "size": 689016
+    },
+    "mode/guozhan.js": {
+      "sha256": "be9046fdb330e4ff50befc829b5eceeaba689826a8464602b94bb5c0e4745d2d",
+      "size": 1594108
+    },
+    "mode/boss.js": {
+      "sha256": "a3ed8aa03422c01a7dca2965190abd37e96312f222e56c1f662b69e9797651c9",
+      "size": 384546
     }
   }
 }

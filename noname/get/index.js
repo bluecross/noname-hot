@@ -6659,33 +6659,64 @@ ${str}`);
     for (let i = 0; i < n; i++) miss *= (N - K - i) / (N - i);
     return 1 - miss;
   }
+  /**
+   * 修54：未知牌池只取"公开知识"——整副牌表（lib.card.list）扣掉明牌与弃牌堆，
+   * 不再把任何人的真实手牌算进去。
+   * 旧实现把 game.players 的 p.getCards("h") 全塞进池子：它不读"某个人手里有什么"，
+   * 但池子里有多少张杀/闪会随真实手牌浮动，等于把"谁手里没杀"这种隐情带回概率估计，
+   * 属于软作弊（姜维案后自查发现）。牌表是公开的，弃牌堆是公开的，明牌是公开的。
+   */
   smartUnknownPool(viewer) {
     const empty = { total: 0, counts: {} };
-    if (typeof ui === "undefined" || !game || !game.players || !viewer) return empty;
-    const known = new Set();
+    if (lib.smartAI === false) return empty;
+    let list = null;
     try {
-      for (const p of game.players) {
-        if (!p) continue;
-        for (const c of get.smartKnownCards(p, viewer)) known.add(c);
+      list = lib.card && lib.card.list;
+    } catch (e) {
+      list = null;
+    }
+    if (!Array.isArray(list)) return empty;
+    const counts = {};
+    let total = 0;
+    const known = [];
+    try {
+      for (const p of game.players || []) {
+        for (const c of get.smartKnownCards(p, viewer) || []) known.push(c && c.name);
       }
     } catch (e) {
     }
-    const counts = {};
-    let total = 0;
-    const add = (c) => {
-      if (!c || !c.name || known.has(c)) return;
-      total++;
-      counts[c.name] = (counts[c.name] || 0) + 1;
-    };
-    const pileCards = Array.from(ui.cardPile.childNodes);
-    pileCards.forEach(add);
-    for (const p of game.players) {
-      if (!p || typeof p.getCards !== "function") continue;
-      const hand = p.getCards("h") || [];
-      hand.forEach(add);
+    const disc = [];
+    try {
+      if (typeof ui !== "undefined" && ui.discardPile) {
+        for (const c of Array.from(ui.discardPile.childNodes)) disc.push(c && (c.name || (c.viewAs && c.viewAs.name)));
+      }
+    } catch (e) {
     }
-    if (!pileCards.length && ui.discardPile) Array.from(ui.discardPile.childNodes).forEach(add);
-    return { total, counts };
+    let histN = 0;
+    try {
+      histN = (_status.globalHistory || []).length;
+    } catch (e) {
+      histN = 0;
+    }
+    const key = list.length + "|" + known.length + "|" + disc.length + "|" + histN + "|" + (get._smartPoolStamp || 0);
+    const cache = get._smartPoolCache;
+    if (cache && cache.key === key) return cache.val;
+    for (const item of list) {
+      const nm = item && item[2];
+      if (!nm) continue;
+      counts[nm] = (counts[nm] || 0) + 1;
+      total++;
+    }
+    const drop = (nm) => {
+      if (!nm || !counts[nm]) return;
+      counts[nm]--;
+      total--;
+    };
+    for (const nm of known) drop(nm);
+    for (const nm of disc) drop(nm);
+    const val = { total: Math.max(0, total), counts };
+    get._smartPoolCache = { key, val };
+    return val;
   }
   smartOddsStore() {
     const key = get.smartBeliefKey(game.me);
@@ -7192,7 +7223,65 @@ ${str}`);
   }
   /** 会随热更替换的文件（相对 APK 内 assets/public 的路径） */
   smartHotFiles() {
-    return ["noname/get/index.js", "card/standard.js", "character/standard.js"];
+    return [
+      "noname/get/index.js",
+      "noname/get/audio.js",
+      "game/update.js",
+      "card/standard.js",
+      "character/standard.js",
+      "character/tw.js",
+      "character/xianding.js",
+      "card/jiubian.js",
+      "mode/guozhan.js",
+      "mode/boss.js"
+    ];
+  }
+  /** 热更自带版本号：APK 里的 game/update.js 换不掉，界面版本与更新说明由这里接管 */
+  smartHotBannerVer() {
+    return "3.0.11";
+  }
+  smartHotBannerLog() {
+    return [
+      "※ 3.0.11-hot（修52～63：偷看清零 + 反贼认队友 + 内奸护忠 + 身份排除法）※",
+      "修【反贼围杀已跳反的队友】：反贼原来只按“伤害”判敌友，过河拆桥/顺手/乐/兵这种控制牌不算数。现在“对主忠侧的伤害或控制牌”都算跳反证据，反贼对这类目标态度 ≥3.2，且判断放在零证据提前返回之前。",
+      "修【内奸补刀最后一个忠臣】：反贼满编、主忠只剩 1 血主公时，内奸却用杀补掉 1 血忠臣，拆掉自己最后的盾牌。现在内奸不再走“没打过我的人就放行”这条早返回：1 血疑似忠臣按盾牌护（4.5）。",
+      "修【身份推断排除法】：新增人数配额 + 公开行为 + 二分图匹配的排除法（主1/内1/反⌈n/2⌉/忠余）：4 个人打过主忠就当场定死剩下的是忠；拆/顺/乐/兵两次以上也算。报告新增【身份推断】双视角。",
+      "修【内奸对身份不明者没有立场】：内奸对“没出过手的人”原来恒为 0，只剩“砍他一刀值多少分”。现在内奸对所有人都要过护忠/压反天平。",
+      "修【偷看手牌清零（批1～批5）】：技能里“直接数对手手牌”换成记牌估算 smartCountEstimate / smartCardOdds，共 20 处。",
+      "修【死亡音效刷屏 / 脚本异常分支自崩】：无名武将没死亡语音时不再每死一个人写整段堆栈；长跑脚本开局失败不再把原因盖成 errs is not defined。"
+    ];
+  }
+  /**
+   * 版本接管：只有“热更版本号（localStorage noname_hot_ver）== 本文件自带版本”时才接管，
+   * 避免把旧热更说成新版本。接管后 lib.version 与 lib.changeLog 同步换成新版本，
+   * 这样开局 showChangeLog 能正常弹“3.0.11 更新内容”。
+   * 返回值：true = 已处理（可以停止重试），false = lib 还没就绪（稍后再试）。
+   */
+  smartHotTakeover() {
+    try {
+      if (typeof lib === "undefined" || !lib || !lib.version) {
+        return false;
+      }
+      const ver = get.smartHotBannerVer();
+      const hot = get.smartHotVersion();
+      if (!hot || String(hot) !== ver) {
+        return true;
+      }
+      if (lib.version === ver) {
+        return true;
+      }
+      lib.version = ver;
+      const log = get.smartHotBannerLog();
+      if (Array.isArray(lib.changeLog)) {
+        const rest = lib.changeLog.filter((x) => log.indexOf(x) < 0);
+        lib.changeLog = log.concat(rest);
+      } else {
+        lib.changeLog = log.slice();
+      }
+      return true;
+    } catch (e) {
+      return true;
+    }
   }
   smartHotDefaultSources() {
     // 依次尝试：GitHub 原始文件 → jsDelivr CDN → ghproxy 镜像（国内哪个通就用哪个）
@@ -7735,7 +7824,7 @@ ${str}`);
     }
     lines.push("");
     const evAll = dbg.events || [];
-    const evIdle = evAll.filter((ev) => ev.type !== "内奸证据" && ev.type !== "内奸认定");
+    const evIdle = evAll.filter((ev) => ev.type !== "内奸证据" && ev.type !== "内奸认定" && ev.type !== "内奸锁定");
     const evNei = evAll.filter((ev) => ev.type === "内奸证据");
     lines.push(`【摆烂行为记录】共 ${evIdle.length} 条`);
     for (const ev of evIdle.slice().sort((a, b) => a.round - b.round)) {
@@ -7775,7 +7864,7 @@ ${str}`);
       if (ts) lines.push(`  弃牌取证：检查 ${ts.checked || 0} 次 / 未明朗 ${ts.unclear || 0} / 无敌人 ${ts.foe || 0} / 已明反 ${ts.fan || 0} / 非关键牌 ${ts.nocat || 0} / 记分 ${ts.pts || 0}`);
     } catch (e) {
     }
-    const evWipe = evAll.filter((ev) => ev.type === "内奸认定");
+    const evWipe = evAll.filter((ev) => ev.type === "内奸认定" || ev.type === "内奸锁定");
     if (evWipe.length) {
       lines.push("");
       lines.push(`【内奸认定记录】共 ${evWipe.length} 条`);
@@ -8060,7 +8149,42 @@ ${str}`);
       if (allyB < foeB) groupHits.push(`第${selfFlow[gi].round}轮 ${fromN}(${owner}) 放【${cardK}】：己方受益 ${allyB} 人、敌方受益 ${foeB} 人`);
     }
     const gstats = typeof game !== "undefined" && game && game._smartGuardCount || {};
-    lines.push(`【规则触发】主公守卫 ${gstats.zhu || 0} 次、AOE 判负 ${gstats.zhuAoe || 0} 次、AOE 主公让行 ${gstats.zhuAoeFree || 0} 次、救人守卫 ${gstats.tao || 0} 次、打内奸守卫 ${gstats.nei || 0} 次、打内奸拦截 ${gstats.neiUse || 0} 次、内奸已咬我方放行 ${gstats.neiPass || 0} 次、内奸残血收人放行 ${gstats.neiOpen || 0} 次、团体牌拦截 ${gstats.group || 0} 次、集智锦囊加成 ${gstats.trickDraw || 0} 次、仁德桃自食压制 ${gstats.rendeTao || 0} 次、酒前置压制 ${gstats.jiuHold || 0} 次、火攻让位无中 ${gstats.huogongWuzhong || 0} 次、反悔 ${gstats.undo || 0} 次、延时锦囊放行 ${gstats.delayFree || 0} 次、延时锦囊出手 ${gstats.delayUse || 0} 次、延时锦囊让位 ${gstats.delayHold || 0} 次、团体牌让位 ${gstats.groupHold || 0} 次、AOE 净收益放行 ${gstats.aoeNet || 0} 次、AOE 净收益拦下 ${gstats.aoeNetNo || 0} 次、仁德溢出送牌 ${gstats.rendeOverflow || 0} 次、狂斧自伤拦截 ${gstats.kuangGuard || 0} 次、防具免疫让位 ${gstats.armor || 0} 次、团体无懈判定 ${gstats.wuxieGroup || 0} 次、残血吃桃 ${gstats.taoEat || 0} 次、身份未明缓手 ${gstats.unknownHold || 0} 次、内奸证据放行 ${gstats.neiEvidence || 0} 次、内奸打主放开 ${gstats.neiZhu || 0} 次、内奸护盾 ${gstats.neiShield || 0} 次、内奸不拆盾 ${gstats.neiLoyalSave || 0} 次、内奸放弃打主 ${gstats.neiZhuHold || 0} 次、内奸装忠收残 ${gstats.neiEndLoyal || 0} 次、内奸压忠 ${gstats.neiPressureLoyal || 0} 次、内奸清忠 ${gstats.neiClearLoyal || 0} 次、内奸收尾护主 ${gstats.neiClearZhuHold || 0} 次（按候选目标计数，不是出牌次数）`);
+    lines.push(`【规则触发】主公守卫 ${gstats.zhu || 0} 次、AOE 判负 ${gstats.zhuAoe || 0} 次、AOE 主公让行 ${gstats.zhuAoeFree || 0} 次、救人守卫 ${gstats.tao || 0} 次、打内奸守卫 ${gstats.nei || 0} 次、打内奸拦截 ${gstats.neiUse || 0} 次、内奸已咬我方放行 ${gstats.neiPass || 0} 次、内奸残血收人放行 ${gstats.neiOpen || 0} 次、团体牌拦截 ${gstats.group || 0} 次、集智锦囊加成 ${gstats.trickDraw || 0} 次、仁德桃自食压制 ${gstats.rendeTao || 0} 次、酒前置压制 ${gstats.jiuHold || 0} 次、火攻让位无中 ${gstats.huogongWuzhong || 0} 次、反悔 ${gstats.undo || 0} 次、延时锦囊放行 ${gstats.delayFree || 0} 次、延时锦囊出手 ${gstats.delayUse || 0} 次、延时锦囊让位 ${gstats.delayHold || 0} 次、团体牌让位 ${gstats.groupHold || 0} 次、AOE 净收益放行 ${gstats.aoeNet || 0} 次、AOE 净收益拦下 ${gstats.aoeNetNo || 0} 次、仁德溢出送牌 ${gstats.rendeOverflow || 0} 次、狂斧自伤拦截 ${gstats.kuangGuard || 0} 次、防具免疫让位 ${gstats.armor || 0} 次、团体无懈判定 ${gstats.wuxieGroup || 0} 次、残血吃桃 ${gstats.taoEat || 0} 次、身份未明缓手 ${gstats.unknownHold || 0} 次、内奸证据放行 ${gstats.neiEvidence || 0} 次、内奸打主放开 ${gstats.neiZhu || 0} 次、内奸护盾 ${gstats.neiShield || 0} 次、内奸不拆盾 ${gstats.neiLoyalSave || 0} 次、内奸放弃打主 ${gstats.neiZhuHold || 0} 次、内奸装忠收残 ${gstats.neiEndLoyal || 0} 次、内奸压忠 ${gstats.neiPressureLoyal || 0} 次、内奸清忠 ${gstats.neiClearLoyal || 0} 次、内奸收尾护主 ${gstats.neiClearZhuHold || 0} 次、内奸锁定集火 ${gstats.neiLockHit || 0} 次、内奸锁定护忠 ${gstats.neiLockHold || 0} 次、友伤闸门拦下 ${gstats.friendFire || 0} 次、反贼认队友 ${gstats.fanMate || 0} 次、内奸兜底被真打否决 ${gstats.neiHoldHit || 0} 次（按候选目标计数，不是出牌次数）`);
+      // 修59：把"排除法当场定死了谁"写进报告，方便对照日志核账
+      try {
+        const label59 = { zhu: "主", zhong: "忠", fan: "反", nei: "内" };
+        const views59 = [];
+        if (game && game.zhu) views59.push(game.zhu);
+        let neiP59 = null;
+        try {
+          neiP59 = (game.players || []).find((p) => p && p.identity === "nei" && (typeof p.isAlive !== "function" || p.isAlive()));
+        } catch (e) {
+          neiP59 = null;
+        }
+        if (neiP59 && neiP59 !== game.zhu) views59.push(neiP59);
+        for (const vp of views59) {
+          const forced59 = get.smartCensusForce(vp) || {};
+          const keys59 = Object.keys(forced59);
+          const dbg59 = get._smartCensusLast;
+          if (keys59.length) {
+            lines.push(`【身份推断】${name(vp)} 视角排除法定死 ${keys59.length} 人（人数配额 + 公开行为）`);
+            for (const k of keys59.slice(0, 10)) {
+              let p59 = null;
+              try {
+                p59 = (game.players || []).concat(game.dead || []).find((q) => q && String(q.playerid || q.name) === String(k));
+              } catch (e) {
+                p59 = null;
+              }
+              lines.push(`  ${p59 ? name(p59) : k} = ${label59[forced59[k]] || forced59[k]}`);
+            }
+          } else if (dbg59 && dbg59.left) {
+            // 修61：未知 0 人时不再打"暂未定死 0 人（0/0/0）"
+            if (!dbg59.unknown) lines.push(`【身份推断】${name(vp)} 视角：全场身份已明（配额 忠${dbg59.left.zhong || 0}/反${dbg59.left.fan || 0}/内${dbg59.left.nei || 0} 余 0）`);
+            else lines.push(`【身份推断】${name(vp)} 视角暂未定死：未知 ${dbg59.unknown} 人（忠位余 ${dbg59.left.zhong || 0} / 反位余 ${dbg59.left.fan || 0} / 内位余 ${dbg59.left.nei || 0}，已定死 ${dbg59.forced || 0} 人）`);
+          }
+        }
+      } catch (e) {
+      }
     const heals = (typeof _status !== "undefined" && _status.smartDebug && _status.smartDebug.healSmall || []).slice();
     if (heals.length) {
       const badHeal = heals.filter((h) => h.att < 0 || h.who.indexOf("(nei)") >= 0 && h.to.indexOf("(zhu)") >= 0);
@@ -8070,6 +8194,16 @@ ${str}`);
     }
     const aoeDbg = (dbg.aoe || []).slice(-6);
     if (aoeDbg.length) {
+      try {
+        const trAll = (typeof _status !== "undefined" && _status._smartTrAll) || [];
+        lines.push(`【选目标评估】最近 ${trAll.length} 次出牌候选（按估值降序；att 为当时的敌友态度）`);
+        for (const tr of trAll) {
+          const rows = (tr.rows || []).slice().sort((a, b) => b.v - a.v);
+          const txt = rows.map((r) => `${name(r.t)} att${r.att} → ${r.v}`).join("　|　");
+          lines.push(`  第${tr.round}轮 ${name(tr.who)} 用【${get.translation(tr.card)}】：${txt || "-"}`);
+        }
+      } catch (e) {
+      }
       lines.push(`【AOE 判定明细】`);
       for (const a of aoeDbg) lines.push(`  第${a.round}轮 ${a.who} 的${get.translation(a.card)}：敌命中${a.eHits} 己命中${a.aHits} 敌方收益${Math.round(a.enemy * 10) / 10} 己方损失${Math.round(a.ally * 10) / 10} 净${Math.round(a.net * 10) / 10}`);
     }
@@ -8227,6 +8361,165 @@ ${str}`);
     const zhong = Math.max(0, total - fan - nei - 1);
     return { zhu: 1, zhong, fan, nei };
   }
+  /**
+   * 修59：身份排除法（人数配额 + 公开行为），给每个视角算出"整批能定死的人"。
+   * 身份局的坑位是固定的：主 1、内 1、反 ceil(n/2)、忠 n-2-反。先把自己、主公、已亮明、已阵亡的人填进配额，
+   * 再看剩下的坑和剩下的人：
+   *   1) 坑位用完的角色直接划掉（反贼确认齐了，剩下的人就不可能是反）；
+   *   2) 某角色剩下的坑位正好等于"还能当这个角色"的人数时，这批人整批定死；
+   *   3) 真打过主公/明忠的人不可能是忠臣；真打过已确认反贼的人不像反贼（门槛 2，反贼内讧也会发生）；
+   *   4) 只有一种可能的人收尾定死；定之前做一次"剩余人能不能填满剩余坑"的匹配校验，填不满就不定。
+   * 内奸视角因此能一次定死"打主忠的 4 个是反、剩下 2 个是忠"，不用等谁亮身份。
+   */
+  smartCensusForce(viewer) {
+    if (!viewer || !game || !game.players || lib.smartAI === false) return {};
+    let key = "";
+    try {
+      key = get.smartBeliefKey(viewer) + "|" + (viewer.playerid || viewer.name || "?");
+    } catch (e) {
+      key = "";
+    }
+    const store = get._smartCensusStore || (get._smartCensusStore = {});
+    if (key && store[key]) {
+      get._smartCensusLast = store[key].info || null;
+      return store[key].f || {};
+    }
+    if (_status._smartCensusCalc) return {};
+    _status._smartCensusCalc = true;
+    try {
+      // 座位要连阵亡的一起算：死了的人身份全场公开，正好用来填配额
+      const all = [];
+      for (const p of (game.players || []).concat(game.dead || [])) {
+        if (!p || all.indexOf(p) >= 0) continue;
+        all.push(p);
+      }
+      const tpl = get.smartRoleTemplate(all.length);
+      const left = { zhu: tpl.zhu || 0, zhong: tpl.zhong || 0, fan: tpl.fan || 0, nei: tpl.nei || 0 };
+      const unknown = [];
+      for (const p of all) {
+        const id = get.smartKnowId(viewer, p);
+        if (id) left[id] = (left[id] || 0) - 1;
+        else unknown.push(p);
+      }
+      let out = {};
+      if (!unknown.length) {
+        if (key) store[key] = out;
+        return out;
+      }
+      // 公开行为：对主忠侧 / 对已确认反贼 的真伤害（smartTraitorParts 的账本，只含打出来的牌）
+      const dmgVs = (p, side) => {
+        let d = 0;
+        try {
+          const parts = get.smartTraitorParts(p);
+          const v = (parts && parts.v) || {};
+          for (const k in v) {
+            const e = v[k];
+            if (e && e.side === side) d += e.dmg || 0;
+          }
+        } catch (e) {
+          d = 0;
+        }
+        return d;
+      };
+      const cand = {};
+      for (const p of unknown) {
+        const c = { zhong: 1, fan: 1, nei: 1 };
+        if (left.zhong <= 0) c.zhong = 0;
+        if (left.fan <= 0) c.fan = 0;
+        if (left.nei <= 0) c.nei = 0;
+        // 打主忠的伤害要排掉"为触发雷击/刚烈砍主公"和"卖血配合"——那两种忠臣也干
+        let combo = false, sell = false;
+        try {
+          combo = !!get.smartComboHit(p, game.zhu);
+          sell = !!get.smartSellHit(p, game.zhu);
+        } catch (e) {
+          combo = false;
+          sell = false;
+        }
+        // 修60：控制牌（拆主/顺主/贴乐贴兵）也算明跳反，两次以上才按反贼算
+        let hurt60c = { dmg: 0, ctrl: 0 };
+        try {
+          hurt60c = get.smartHurtMain(p) || { dmg: 0, ctrl: 0 };
+        } catch (e) {
+          hurt60c = { dmg: 0, ctrl: 0 };
+        }
+        if ((dmgVs(p, "M") >= 1 || hurt60c.ctrl >= 2) && !combo && !sell) c.zhong = 0;
+        if (dmgVs(p, "F") >= 2) c.fan = 0;
+        if (!c.zhong && !c.fan && !c.nei) {
+          // 证据打架（比如刚被反贼打、又去打了主公）：至少"不是忠臣"这条保留，其余放宽
+          c.fan = 1;
+          c.nei = 1;
+        }
+        cand[p.playerid] = c;
+      }
+      // 剩余的人能不能把剩余的坑填满（匈牙利匹配，规模很小）
+      const feasible = () => {
+        const slots = [];
+        for (const r of ["zhong", "fan", "nei"]) for (let i = 0; i < left[r]; i++) slots.push(r);
+        const free = unknown.filter((p) => !out[p.playerid]);
+        if (slots.length !== free.length) return false;
+        const match = new Array(slots.length).fill(-1);
+        const tryK = (pi, seen) => {
+          for (let si = 0; si < slots.length; si++) {
+            if (seen[si]) continue;
+            if (!cand[free[pi].playerid][slots[si]]) continue;
+            seen[si] = 1;
+            if (match[si] === -1 || tryK(match[si], seen)) {
+              match[si] = pi;
+              return true;
+            }
+          }
+          return false;
+        };
+        for (let pi = 0; pi < free.length; pi++) if (!tryK(pi, [])) return false;
+        return true;
+      };
+      for (let pass = 0; pass < 4; pass++) {
+        let changed = false;
+        for (const r of ["nei", "zhong", "fan"]) {
+          if (left[r] <= 0) continue;
+          const ps = unknown.filter((p) => !out[p.playerid] && cand[p.playerid][r]);
+          if (ps.length !== left[r] || !ps.length) continue;
+          const snapOut = { ...out };
+          const snapLeft = { ...left };
+          const snapCand = {};
+          for (const p of unknown) snapCand[p.playerid] = { ...cand[p.playerid] };
+          for (const p of ps) {
+            out[p.playerid] = r;
+            cand[p.playerid] = { zhong: r === "zhong" ? 1 : 0, fan: r === "fan" ? 1 : 0, nei: r === "nei" ? 1 : 0 };
+          }
+          left[r] = 0;
+          for (const p of unknown) if (!out[p.playerid]) cand[p.playerid][r] = 0;
+          if (!feasible()) {
+            // 这一批定死之后，剩下的人填不满剩下的坑——说明还有别的可能，撤回
+            out = snapOut;
+            for (const k of Object.keys(left)) left[k] = snapLeft[k];
+            for (const k in snapCand) cand[k] = snapCand[k];
+            continue;
+          }
+          changed = true;
+        }
+        if (!changed) break;
+      }
+      for (const p of unknown) {
+        if (out[p.playerid]) continue;
+        const c = cand[p.playerid];
+        const opts = ["zhong", "fan", "nei"].filter((r) => c[r]);
+        if (opts.length === 1) out[p.playerid] = opts[0];
+      }
+      const info = { viewer: viewer.playerid || viewer.name, total: all.length, left: { ...left }, unknown: unknown.length, forced: Object.keys(out).length };
+      get._smartCensusLast = info;
+      if (key) {
+        store[key] = { f: out, info };
+        if (Object.keys(store).length > 60) for (const k in store) delete store[k];
+      }
+      return out;
+    } catch (e) {
+      return {};
+    } finally {
+      _status._smartCensusCalc = false;
+    }
+  }
   smartRoleProbs(viewer, target) {
     const roles = ["zhu", "zhong", "fan", "nei"];
     if (_status._smartRoleProbsCalc) return { zhu: 0.25, zhong: 0.25, fan: 0.25, nei: 0.25 };
@@ -8234,6 +8527,13 @@ ${str}`);
     try {
     const known = get.smartKnowId(viewer, target);
     if (known) return Object.fromEntries(roles.map((r) => [r, r === known ? 1 : 0]));
+    // 修59：排除法定死的人，直接按定死的身份算，不再走软证据
+    try {
+      const forcedAll = get.smartCensusForce(viewer) || {};
+      const forcedRole = forcedAll[target.playerid];
+      if (forcedRole) return Object.fromEntries(roles.map((r) => [r, r === forcedRole ? 1 : 0]));
+    } catch (e) {
+    }
     const total = game.players.length;
     const template = get.smartRoleTemplate(total);
     const remaining = { ...template };
@@ -8247,10 +8547,17 @@ ${str}`);
       remaining[id]--;
     }
     const priors = {};
-    for (const r of roles) priors[r] = Math.max(0.02, (remaining[r] || 0) / Math.max(1, unknownNum));
+    // 修59：坑位用完的角色先验直接给 0（原来压到 0.02，等于"反贼满了还留着 2% 的可能当反"）
+    let anyLeft = 0;
+    for (const r of roles) {
+      const q = remaining[r] || 0;
+      priors[r] = q > 0 ? q / Math.max(1, unknownNum) : 0;
+      if (q > 0) anyLeft = 1;
+    }
+    if (!anyLeft) for (const r of roles) priors[r] = 0.25;
     const zhu = game.zhu;
     const scores = {};
-    for (const r of roles) scores[r] = Math.log(priors[r]);
+    for (const r of roles) scores[r] = priors[r] > 0 ? Math.log(priors[r]) : -50;
     try {
       const attZhu = get.attitude(target, zhu);
       if (attZhu < -0.5) {
@@ -8970,6 +9277,199 @@ ${str}`);
     }
   }
   /**
+   * 修48：反贼清完后，全场只认一个内奸（共识锁定），忠臣之间不再互相开火。
+   * 旧逻辑 smartNeiSuspect 是"每个 AI 各算各的"：忠臣 A 算嫌疑时先把自己排除在外，
+   * 于是把忠臣 B 定成内奸；忠臣 B 同样把 A 定成内奸 —— 两个人对打，真内奸在旁边看
+   * （r1838 第13~16轮：反贼已清，王衍与谋刘赪互指内奸，火攻/杀/决斗轮着上，唐咨晾在一边）。
+   * 这里只用公开信息（行为立场/弃牌/护主）算一份全场共用的名单，缓存到 game 上：
+   * 同一时刻所有主忠拿到的是同一个人，最多"集火错人"，不会再出现互相开火。
+   */
+  smartNeiLock() {
+    if (lib.smartAI === false || !game || !game.players || !game.zhu) return null;
+    if (_status._smartNeiLockCalc) return null;
+    let wiped = false;
+    try {
+      wiped = !!get.smartFansWiped(game.zhu);
+    } catch (e) {
+      wiped = false;
+    }
+    if (!wiped) {
+      // 修43 提过登记表可能失灵，补一条：主公视角下场上已经没有反贼了，也算清场
+      try {
+        const nb = get.smartNeiBalance(game.zhu);
+        if (nb && (nb.rebelAlive || 0) <= 0 && (nb.mainAlive || 0) > 0) wiped = true;
+      } catch (e) {
+      }
+    }
+    if (!wiped) return null;
+    // 修56：局面已经终结（主忠胜/反贼胜）就别再算"谁是内奸"了，算出来的只会是残局噪声。
+    try {
+      if (game.over || (typeof _status !== "undefined" && _status.gameOver)) return null;
+    } catch (e) {
+    }
+    // 修49：本轮已锁定的内奸若在轮内阵亡（反贼已清即局面终结），本轮不再改锁别人，
+    // 否则 pool 里只剩主忠，会把一个忠臣锁成内奸，污染【内奸认定记录】与可疑统计。
+    const prevLock = game._smartNeiLock;
+    if (prevLock && prevLock.who && prevLock.round === (game.roundNumber || 0)) {
+      let prevDead = false;
+      try {
+        prevDead = typeof prevLock.who.isAlive === "function" ? !prevLock.who.isAlive() : false;
+      } catch (e) {
+        prevDead = false;
+      }
+      if (prevDead) return null;
+    }
+    const pool = [];
+    for (const p of game.players || []) {
+      if (!p || p === game.zhu) continue;
+      if (typeof p.isAlive === "function" && !p.isAlive()) continue;
+      pool.push(p);
+    }
+    if (!pool.length) return null;
+    if (pool.length === 1) return pool[0];
+    _status._smartNeiLockCalc = true;
+    let rows;
+    try {
+      rows = pool.map((p) => {
+        let score = 0, toss = 0, helper = 0, hard = 0, hardAlive = 0;
+        let parts = null;
+        try {
+          score = get.smartTraitorScoreExcluding(p, null) || 0;
+        } catch (e) {
+          score = 0;
+        }
+        try {
+          toss = Math.min(6, (p.storage && p.storage.smartToss && p.storage.smartToss.pts) || 0);
+        } catch (e) {
+          toss = 0;
+        }
+        try {
+          parts = get.smartTraitorParts(p) || {};
+          helper = parts.helper || 0;
+        } catch (e) {
+          parts = null;
+          helper = 0;
+        }
+        // 修52：硬证据＝对主忠侧（主公/忠臣）的真伤害与控制，不含"弃牌""打过两边"这类软证据。
+        try {
+          const v = (parts && parts.v) || {};
+          const totalRounds = (_status.globalHistory || []).length;
+          for (const k in v) {
+            const e = v[k];
+            if (!e) continue;
+            let d = 0, c = 0;
+            if (e.side === "M") {
+              d += e.dmg;
+              c += e.ctrl;
+            }
+            const snap = e.bySide && e.bySide.M;
+            if (snap) {
+              const w = Math.exp(-Math.max(0, totalRounds - snap.round) / 3);
+              d += snap.dmg * w;
+              c += snap.ctrl * w;
+            }
+            hard += d + c * 0.5;
+            // 修56：分开记"打的是活人"的那部分——打一个已经死了的人，不能当作现在锁他的理由。
+            if (d + c > 0) {
+              let tp = null;
+              try {
+                for (const q of (game.players || []).concat(game.dead || [])) {
+                  if (q && (q.playerid || q.name) === k) {
+                    tp = q;
+                    break;
+                  }
+                }
+              } catch (e) {
+                tp = null;
+              }
+              const alive = tp && typeof tp.isAlive === "function" ? !!tp.isAlive() : true;
+              if (alive) hardAlive += d + c * 0.5;
+            }
+          }
+        } catch (e) {
+          hard = 0;
+          hardAlive = 0;
+        }
+        hard = Math.round(hard * 100) / 100;
+        hardAlive = Math.round(hardAlive * 100) / 100;
+        return { p: p, score: Math.round(score * 100) / 100, toss: toss, helper: helper, hard: hard, hardAlive: hardAlive };
+      });
+    } finally {
+      _status._smartNeiLockCalc = false;
+    }
+    const ver = (game.roundNumber || 0) + "|" + rows.map((r) => (r.p.playerid || r.p.name) + ":" + r.score + ":" + r.toss + ":" + r.helper + ":" + r.hard).join(",");
+    const cache = game._smartNeiLock;
+    if (cache && cache.ver === ver) return cache.who;
+    // 排序：嫌疑分高 > 弃牌分高 > 护主少（越不像忠）> 座位号小（固定裁决，保证全场同一人）
+    rows.sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      if (b.toss !== a.toss) return b.toss - a.toss;
+      if (a.helper !== b.helper) return a.helper - b.helper;
+      return (a.p.playerid || 0) - (b.p.playerid || 0);
+    });
+    // 修50：弱证据不出锁。0 证据时"锁定"等于瞎指认——r1875 锁族王广、r1884 锁曹羲、
+    // r1894 锁阿尔达希尔，日志全是"嫌疑 0 / 弃牌 0 / 护主 0"，主忠转头把忠臣当内奸打。
+    // 证据不足就不锁，退回"主忠互护"（见 smartAttitudeAdjustInner 的 floor）。
+    const top = rows[0];
+    if (top.score < 1 && top.toss === 0 && top.helper === 0) {
+      try {
+        const sKey = "s|" + (game.roundNumber || 0);
+        game._smartNeiLockLog = game._smartNeiLockLog || {};
+        if (!game._smartNeiLockLog[sKey]) {
+          game._smartNeiLockLog[sKey] = 1;
+          get.smartLogEvent("内奸锁定", game.zhu, "反贼已清但证据不足（最高嫌疑 " + top.score + " / 弃牌 " + top.toss + " / 护主 " + top.helper + "），本轮不锁定");
+        }
+      } catch (e) {
+      }
+      return null;
+    }
+    // 修52：锁定必须有"硬证据"——真的打过主公/忠臣（伤害或控制），而不是只扔了几张牌。
+    // r1984：李世民 嫌疑 4.2 ＝ 弃牌 3 ＋ "打过两边"的 1.2，hard＝0，却被锁成内奸；
+    // 主公对他的态度是 +9.70（全场最高），锁一开就把唯一的忠臣打死，内奸朱铁雄躺赢 17 轮。
+    // 只有弃牌证据时，除非强到 ≥4（明显攥着攻击牌往出扔），否则不锁，退回主忠互护。
+    // 修56：硬证据必须至少有一项指向"现在活着的主忠侧目标"。
+    // 只打过一个已经死了的人，多半说明"当时全场都在围剿他"，那不是内奸独有的罪证：
+    // 内奸孙尚香被打死后，卧龙（忠臣）的嫌疑全靠打她攒出来，pool 剔掉死者就把他锁成内奸。
+    const topHardAlive = rows[0].hardAlive || 0;
+    if (topHardAlive < 0.5 && rows[0].toss < 4) {
+      try {
+        const alKey = "a|" + (game.roundNumber || 0);
+        game._smartNeiLockLog = game._smartNeiLockLog || {};
+        if (!game._smartNeiLockLog[alKey]) {
+          game._smartNeiLockLog[alKey] = 1;
+          get.smartLogEvent("内奸锁定", game.zhu, "反贼已清但硬证据只指向已阵亡的人（围剿残留，活人硬证据 " + topHardAlive + " / 弃牌 " + rows[0].toss + "），本轮不锁定");
+        }
+      } catch (e) {
+      }
+      return null;
+    }
+    const topHard = rows[0].hard || 0;
+    if (topHard < 0.5 && rows[0].toss < 4) {
+      try {
+        const hardKey = "h|" + (game.roundNumber || 0);
+        game._smartNeiLockLog = game._smartNeiLockLog || {};
+        if (!game._smartNeiLockLog[hardKey]) {
+          game._smartNeiLockLog[hardKey] = 1;
+          get.smartLogEvent("内奸锁定", game.zhu, "反贼已清但只弃牌、未真打主忠（硬证据 " + topHard + " / 弃牌 " + rows[0].toss + "），本轮不锁定");
+        }
+      } catch (e) {
+      }
+      return null;
+    }
+    const who = rows[0].p;
+    game._smartNeiLock = { ver: ver, who: who, round: (game.roundNumber || 0) };
+    try {
+      const key = "l|" + (who.playerid || who.name) + "|" + (game.roundNumber || 0);
+      game._smartNeiLockLog = game._smartNeiLockLog || {};
+      if (!game._smartNeiLockLog[key]) {
+        game._smartNeiLockLog[key] = 1;
+        get.smartLogEvent("内奸锁定", game.zhu, "反贼已清，全场统一锁定 " + (get.translation(who) || who.name) + "（嫌疑 " + rows[0].score + " / 弃牌 " + rows[0].toss + " / 护主 " + rows[0].helper + "）");
+      }
+    } catch (e) {
+    }
+    return who;
+  }
+  /**
    * 修32：当前的"内奸"就是公开弃牌证据分最高的那个人——分高即认定，不再要求领先幅度。
    * 前提是局面已经明朗；并列最高（分不出谁高）时不认定。每次现算，不做缓存。
    */
@@ -9019,6 +9519,14 @@ ${str}`);
       wiped = false;
     }
     if (wiped) {
+      // 修48：先取全场共识锁定的那一个，各算各的会算出一对互相指认的忠臣
+      let lock = null;
+      try {
+        lock = get.smartNeiLock();
+      } catch (e) {
+        lock = null;
+      }
+      if (lock) return lock;
       const alive = [];
       for (const p of game.players || []) {
         if (!p || p === game.zhu || p === viewer) continue;
@@ -9740,10 +10248,11 @@ ${str}`);
   smartNoteIdle(player, event) {
     if (lib.smartAI === false || !player || !player.storage || !game || !game.zhu) return;
     if (!event || event.skipped) return;
-    const isNei = player.identity === "nei";
+    // 修56：删掉 `player.identity === "nei"` 这层身份判断。原来只有真内奸"空过"才 +1.5 嫌疑，
+    // 等于拿底牌当证据；而"手里有几张进攻牌"本来就是别人看不见的信息，同一个动作忠臣做了只留一行日志。
+    // 现在全场同口径：只记录公开可见的"出牌阶段一张没出 + 场上有人可打"，不记分，只留痕。
     const st = player.storage.smartTraitor || (player.storage.smartTraitor = { score: 0, extra: 0, version: "" });
     if (typeof st.extra !== "number") st.extra = 0;
-    if (isNei && st.extra >= 8) return;
     let used = 0, statUsed = 0, atkUsed = 0;
     if (typeof player.getStat === "function") {
       const stat = player.getStat().card;
@@ -9829,11 +10338,8 @@ ${str}`);
       if (bits.length) detail = "｜" + bits.join(" ");
     } catch (e2) {
     }
-    if (isNei) {
-      st.extra = Math.min(8, st.extra + 1.5);
-      if (get.smartLogEvent) get.smartLogEvent("空过", player, "手里有 " + atkNum + " 张进攻牌却一张没出（+1.5）" + detail);
-    } else if (get.smartLogEvent) {
-      get.smartLogEvent("空过", player, "手里有 " + atkNum + " 张进攻牌、有可打目标，出牌阶段一张没出（stat=" + statUsed + "）" + detail);
+    if (get.smartLogEvent) {
+      get.smartLogEvent("空过", player, "出牌阶段一张没出（stat=" + statUsed + "）；自查用：当时能用的进攻牌 " + atkNum + " 张" + detail);
     }
   }
   /**
@@ -10186,6 +10692,29 @@ ${str}`);
     if (s >= 0.3) return "M";
     if (s <= -0.3) return "F";
     return "?";
+  }
+  // 修60：某人对"主忠侧"的实际伤害 / 控制牌数（拆、顺、乐、兵）
+  smartHurtMain(p) {
+    const out = { dmg: 0, ctrl: 0 };
+    try {
+      const parts = get.smartTraitorParts(p);
+      const v = (parts && parts.v) || {};
+      for (const k in v) {
+        const e = v[k];
+        if (!e) continue;
+        if (e.side === "M") {
+          out.dmg += e.dmg || 0;
+          out.ctrl += e.ctrl || 0;
+        }
+        const old = e.bySide && e.bySide.M;
+        if (old) {
+          out.dmg += old.dmg || 0;
+          out.ctrl += old.ctrl || 0;
+        }
+      }
+    } catch (e) {
+    }
+    return out;
   }
   smartTraitorParts(player) {
     if (lib.smartAI === false || !player || !player.storage) return null;
@@ -11015,12 +11544,44 @@ ${str}`);
       } catch (e) {
         evd0 = null;
       }
-      if (!ev && !hit && !soft && !(evd0 && evd0.score >= 2)) return att;
+      // 修58：内奸不能在这里提前放行。原来"没打过我的人"直接原样返回（内奸对未明身份基本是 0），
+      // 护忠/压反的天平根本没机会算，选目标时就只剩"砍他一刀的收益"这一个数。
+      // r20261210-223753 第5轮：反贼 4 个全在、主忠只剩 1 血曹操，袁绍(内) 却用【杀】补掉 1 血诸葛亮(忠)，
+      // 诸葛亮一死，曹操当轮就被四个反贼围死——内奸自己把最后一块盾牌拆了。
+      // 修60：反贼的"队友认领"要抢在这个提前返回前面，否则零证据的人 0 分直接放行
+      let fanMate60 = false;
+      let hurt60pre = { dmg: 0, ctrl: 0 };
+      if (idFrom === "fan") {
+        try {
+          hurt60pre = get.smartHurtMain(to) || { dmg: 0, ctrl: 0 };
+        } catch (e) {
+          hurt60pre = { dmg: 0, ctrl: 0 };
+        }
+        try {
+          fanMate60 = (get.smartCensusForce(from) || {})[to.playerid] === "fan";
+        } catch (e) {
+          fanMate60 = false;
+        }
+        if (hurt60pre.dmg >= 1 || hurt60pre.ctrl >= 1) fanMate60 = true;
+      }
+      if (!ev && !hit && !soft && !(evd0 && evd0.score >= 2)) {
+        if (idFrom !== "nei" && !fanMate60) return att;
+      }
       let add = 0;
+      let shieldLoyalNow = false; // 修58：供后面的"1 血护盾"守卫判断当前是不是反贼领先
       const neiFrom = idFrom === "nei";
       let neiSpare = false;
       if (isMainId(idFrom)) add = ev * 4;
-      else if (idFrom === "fan") add = -ev * 4;
+      else if (idFrom === "fan") {
+        add = -ev * 4;
+        if (fanMate60) {
+          add = Math.max(add, 3.2);
+          try {
+            get.smartBump("fanMate");
+          } catch (e) {
+          }
+        }
+      }
       else if (neiFrom) {
         // 修28：内奸的目标不是“帮谁”，而是把两边按在同一高度上：
         // 反贼多就帮主忠收掉一个反，主忠多就帮反收掉一个忠；反贼只剩一个时也要护住，
@@ -11082,10 +11643,28 @@ ${str}`);
           if (!loyalish) neiSpare = true;
           if (loyalish) get.smartBump("neiPressureLoyal");
         } else if (shieldLoyal) {
+          shieldLoyalNow = true;
           add = fanish ? -2.4 : loyalish ? 2 : ev < 0 ? -1.2 : ev > 0 ? 0.9 : 0;
           if (!fanish) {
             neiSpare = true;
             get.smartBump("neiShield");
+          }
+          // 修58：身份还没摆明的人，只要信念里像主忠，就按"盾牌"处理。
+          // 上面 loyalish 只看行为（帮过主忠没有），诸葛亮这类"没出过手"的忠臣永远是 0，
+          // 于是内奸只要看到"杀他收益 3.59 > 杀反贼 0.17"就动手了。
+          if (!fanish && !loyalish) {
+            let pz = 0;
+            try {
+              const bb = get.smartBelief(from);
+              const pr = (bb && bb.roles && bb.roles[to.playerid || to.name]) || {};
+              pz = (pr.zhu || 0) + (pr.zhong || 0) + (pr.mingzhong || 0);
+            } catch (e) {
+              pz = 0;
+            }
+            if (pz >= 0.45) {
+              add = Math.max(add, 2.2);
+              get.smartBump("neiShield");
+            }
           }
         } else {
           // 均势：几乎中立，只轻微跟行为，谁也别想拉内奸当打手
@@ -11146,11 +11725,43 @@ ${str}`);
           }
         }
       }
-      if (neiFrom && neiSpare && typeof to.hp === "number" && to.hp <= 1 && ev < 0.25 && ev >= -0.4) {
+      // 修58：反贼领先时"留盾牌"只管主忠那一侧；这时候 1 血的反贼正是该收的人，
+      // 不能被这条守卫反过来保下来（否则内奸在反贼满编时反而一个都不敢动）。
+      if (neiFrom && neiSpare && !(shieldLoyalNow && ev <= -0.25) && typeof to.hp === "number" && to.hp <= 1 && ev < 0.25 && ev >= -0.4) {
         // 目标残血、又不像敌对一方：这一刀下去等于自断盾牌
         get.smartBump("neiShield");
         get.smartBump("neiLoyalSave");
         return Math.max(att + add, 4.5);
+      }
+      // 修48：反贼清完后主忠只打共识锁定的那一个内奸，其他人一律按队友处理。
+      // 忠臣之间不再因为"我怀疑你是内奸"互殴，主公也不去打自己忠臣。
+      if (isMainId(idFrom)) {
+        let lock = null;
+        try {
+          lock = get.smartNeiLock();
+        } catch (e) {
+          lock = null;
+        }
+        if (lock && to === lock) {
+          get.smartBump("neiLockHit");
+          return Math.min(att + add, -2.5);
+        }
+        // 修50：锁空（0 证据）时主忠照样互护，不因为"内奸是谁说不准"就拿忠臣开刀；
+        // 真内奸总会动手，敌意由 add 里记的实际敌对行为自己涨上来，涨够了下一轮就出锁。
+        // 修57：这道"队友兜底"不能盖住"他真的打了我"。
+        // 原来这里无条件把 att+add 抬到 4（主公）/2.5（忠臣）：反贼一刀砍在主公身上，
+        // 主公对他的态度反而被抬成 +4，接着【节命】就把他当队友发牌
+        // （r20261210-215007 第1轮：荀彧→孙尚香 -3.80 → 4.00，孙尚香刚火攻+过河+杀过荀彧）。
+        // 例外照旧保留：comboHit（为触发雷击/刚烈而砍）与 sellHit（卖血配合）不算敌意。
+        if ((hit || soft) && !comboHit && !sellHit) {
+          get.smartBump("neiHoldHit");
+          return att + add;
+        }
+        const floor = idFrom === "zhu" ? 4 : 2.5;
+        if (att + add < floor) {
+          get.smartBump(lock ? "neiLockHold" : "neiHoldWeak");
+          return floor;
+        }
       }
       return att + add;
     }
@@ -14030,6 +14641,64 @@ ${str}`);
         return -30;
       }
     }
+    // 修53：出牌层友伤闸门。态度表算得对，是选目标时根本没读：
+    //   r1951 颜良 对 主公 +10.00 照杀；r1956 蒋钦 对 队友 +8.75 连打 4 轮；
+    //   r1973 整队反贼互评 6.75 仍互砍 9 次。这里在 effect 出口统一拦一次：
+    // 对态度 ≥1（明确友军）的目标用【杀】系/【决斗】/【火攻】，判为极差，宁可不打。
+    // 例外：① 被 [内奸锁定] 的共识目标（修48/49 集火要靠它）；② 内奸自己（收官要杀主公）。
+    if (lib.smartAI !== false && !linking && target && target !== player && typeof card === "object" && player && (!player2 || player2 === player)) {
+      const ffNames = get._smartFfNames || (get._smartFfNames = ["sha", "huosha", "leisha", "bingsha", "juedou", "huogong"]);
+      if (ffNames.indexOf(card.name) >= 0) {
+        const lockWho = game && game._smartNeiLock && game._smartNeiLock.who;
+        let isNei = false;
+        try {
+          isNei = player.identity === "nei" || (typeof get.smartCampOf === "function" && get.smartCampOf(player) === "N");
+        } catch (e) {
+          isNei = false;
+        }
+        if (!isNei && (!lockWho || target !== lockWho)) {
+          let gAtt = 0;
+          try {
+            gAtt = cache.get.attitude(player2 || player, target);
+          } catch (e) {
+            gAtt = 0;
+          }
+          if (gAtt >= 1) {
+            get.smartBump("friendFire");
+            return final - 14;
+          }
+        }
+      }
+    }
+    // 修55：把"这张牌打谁"的候选评估记下来，一局里只留最近 6 组、每组最多 12 个候选。
+    // 目的：以后有人问"为什么打他"，日志里能直接看到当时每个候选的 态度 / 估值。
+    if (lib.smartAI !== false && !linking && target && target !== player && typeof card === "object" && player) {
+      try {
+        const trNames = get._smartTrNames || (get._smartTrNames = ["sha", "huosha", "leisha", "bingsha", "juedou", "huogong", "jiedao", "qizha", "jinglei", "tiaoxin"]);
+        if (trNames.indexOf(card.name) >= 0) {
+          const st = _status;
+          const key = (player.playerid || player.name || "?") + "|" + card.name + "|" + (game.roundNumber || 0) + "|" + (st.turn || 0);
+          let tr = st._smartTr;
+          if (!tr || tr.key !== key) {
+            tr = { key, round: game.roundNumber || 0, who: player, card: card.name, rows: [] };
+            st._smartTr = tr;
+            st._smartTrAll = st._smartTrAll || [];
+            st._smartTrAll.push(tr);
+            if (st._smartTrAll.length > 6) st._smartTrAll.shift();
+          }
+          if (tr.rows.length < 12 && !tr.rows.some((r) => r.t === target)) {
+            let att = 0;
+            try {
+              att = cache.get.attitude(player2 || player, target);
+            } catch (e) {
+              att = 0;
+            }
+            tr.rows.push({ t: target, v: Math.round(final * 100) / 100, att: Math.round(att * 100) / 100 });
+          }
+        }
+      } catch (e) {
+      }
+    }
     return final;
   }
   damageEffect(target, player, viewer, nature) {
@@ -14467,3 +15136,25 @@ export {
   get,
   setGet
 };
+
+/* 热更版本接管：APK 内置的 game/update.js 不会随热更更新，界面版本号会一直停在安装包版本。
+   这里等 lib 初始化完成后接管一次，让“游戏版本”和“更新说明”跟热更版本对齐。 */
+try {
+  if (typeof document !== "undefined") {
+    let tries = 0;
+    const tick = () => {
+      if (typeof get !== "undefined" && get && get.smartHotTakeover && get.smartHotTakeover()) {
+        return;
+      }
+      if (++tries < 120) {
+        setTimeout(tick, 500);
+      }
+    };
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", () => setTimeout(tick, 200));
+    } else {
+      setTimeout(tick, 200);
+    }
+  }
+} catch (e) {}
+
