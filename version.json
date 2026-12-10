@@ -1,7 +1,7 @@
 {
   "ver": "3.0.11",
   "note": "3.0.11 热更（修52~63）：反贼认队友 / 内奸不许补刀最后一个忠臣 / 身份排除法定人 / 偷看手牌清零 20 处 / 版本号与更新说明随热更生效",
-  "built": "2026-12-11 06:56:22",
+  "built": "2026-12-11 06:57:26",
   "files": {
     "noname/get/index.js": {
       "sha256": "35788b1c9e4ecc3ab7c197f068c5308ae89b91195902993564d6d110aad7d569",
@@ -16,8 +16,8 @@
       "size": 52453
     },
     "character/tw.js": {
-      "sha256": "b9013852cc7dc6de42fd08dd72f7343d1e62c38ba5a5611fae8a61cd1781dfbf",
-      "size": 1226948
+      "sha256": "b365d2d2e04e595a6963e4f0c7ebffe4618946f2785973dc463046ae6d319316",
+      "size": 1226947
     },
     "character/xianding.js": {
       "sha256": "7fd6a144f47ebb1d6f8ff07e3400fc353dda651878423d410bbaa4cf50cb7501",
