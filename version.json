@@ -1,19 +1,23 @@
 {
-  "ver": "3.0.11",
-  "note": "3.0.11 热更（修52~63）：反贼认队友 / 内奸不许补刀最后一个忠臣 / 身份排除法定人 / 偷看手牌清零 20 处 / 版本号与更新说明随热更生效",
-  "built": "2026-12-11 06:57:26",
+  "ver": "3.0.12",
+  "note": "3.0.12 热更（修64）：缔盟 AI 崩溃 / 忠臣给跳反者发牌 / 拆顺乐兵算敌意 / 反贼清空后主忠收内奸；清单补 character/shenhua.js",
+  "built": "2026-12-11 09:22:51",
   "files": {
     "noname/get/index.js": {
-      "sha256": "35788b1c9e4ecc3ab7c197f068c5308ae89b91195902993564d6d110aad7d569",
-      "size": 565355
+      "sha256": "e650b2f74646548baa8b9cc8f727e9e9d2a95ca744e4497207b3554bdb7f4cfb",
+      "size": 569192
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "d3853c8b981f393f3ecbd363baf6c8b953dc376c180f92de90092e3036c49284",
-      "size": 52453
+      "sha256": "894de411aa4e36694003cf3469c4f0bbee066b4a776fc414b314e0f4a7071a5e",
+      "size": 53832
+    },
+    "character/shenhua.js": {
+      "sha256": "c1c2c047c7a012bd7df8838fef33983a3678261228f706eb8f420df3caa7ccd5",
+      "size": 356908
     },
     "character/tw.js": {
       "sha256": "b365d2d2e04e595a6963e4f0c7ebffe4618946f2785973dc463046ae6d319316",
