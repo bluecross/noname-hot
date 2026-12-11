@@ -7034,20 +7034,11 @@ ${str}`);
     const round = game && game.roundNumber || 0;
     d.flow.push({ round, text });
     try {
-      if (actor && text.indexOf("弃置了") >= 0) {
-        const HARMFUL = ["juedou", "huogong", "nanman", "wanjian"];
-        const pool = [];
-        for (const v of args || []) {
-          if (Array.isArray(v)) pool.push(...v);
-          else pool.push(v);
-        }
-        for (const v of pool) {
-          if (v && typeof v === "object" && typeof v.name === "string" && HARMFUL.indexOf(v.name) >= 0) {
-            get.smartRecordLoyalMark(actor, "pro", v.name, 0.6);
-            break;
-          }
-        }
-      }
+      // 修67：弃牌不再当作表忠。原来只要"弃置了"南蛮/万箭/决斗/火攻就给他记 +0.6 亲主忠分，
+      // 而弃牌阶段的弃置是手牌溢出、被拆被顺也会触发"弃置了"、技能弃牌（骁果弃杀）同样算——
+      // 反贼因为"范围里没敌人"扔掉顺手+南蛮，反而在主忠账本里洗白（r20261211-144848 标乐进）。
+      // 真正的表忠只有两条：把牌给别人、对敌人出手，都由 useCard/damage/skill 账本负责。
+
       if (actor && text.indexOf("发动了【") >= 0) {
         // 修19：技能使用方向统计（技能 × 施放方阵营 → 目标阵营），用来查"技能用反"
         try {
@@ -7087,6 +7078,10 @@ ${str}`);
             const knownId = get.smartKnowId(actor, tgt);
             if (knownId === "zhu") get.smartRecordLoyalMark(actor, "anti", hit, 2);
             else if (knownId) get.smartRecordLoyalMark(actor, "pro", hit, 0.7);
+            // 修67：技能打人也要进敌意账本。原来只在目标身份已知时记一条 marks，主忠视角等于没看见：
+            // 标乐进(反)用【骁果】弃主公一张基本牌（不产生伤害），useCard 与 damage 都是空的，
+            // dirMain 一直是 0，主忠的"队友兜底"照样把他抬到 +2.5，还两次【直谏】送装备。
+            get.smartRecordSkillHit(actor, tgt, hit);
           }
         }
       }
@@ -7227,22 +7222,38 @@ ${str}`);
       "noname/get/index.js",
       "noname/get/audio.js",
       "game/update.js",
-      "card/standard.js",
-      "character/standard.js",
+      "card/jiubian.js",
+      "character/shenhua.js",
       "character/tw.js",
       "character/xianding.js",
-      "card/jiubian.js",
       "mode/guozhan.js",
-      "mode/boss.js",
-      "character/shenhua.js"
+      "mode/boss.js"
     ];
   }
   /** 热更自带版本号：APK 里的 game/update.js 换不掉，界面版本与更新说明由这里接管 */
   smartHotBannerVer() {
-    return "3.0.14";
+    return "3.0.23";
   }
   smartHotBannerLog() {
     return [
+    	"※ 3.0.23-hot（修77：顺手牵羊/过河拆桥不再对着同伙拿手牌）※",
+    	"修【同伙互顺】：原版 lib.card.shunshou.ai.result.target 里，态度 > 1 的“自己人”只要判定区没负收益牌就给 0 分、判定区有乐/兵才给 1.5——本来是帮队友解判定。但 0 < 态度 ≤ 1 的“疑似友方”仍按普通收益 1 计算，于是会顺/拆友方的手牌装备，看着就是内斗。现在把同伙护栏从“态度 ≥ 2.5 且无判定牌”收紧为“态度 > 0.3 且无判定牌 → −30”，即对任何正态度的人只允许帮他清判定区，其余一律不碰。原版估值公式本身没有改动，仍然是最底层。",
+    	"※ 3.0.22-hot（修76：被判乐跳过出牌阶段的人，弃杀不再算“装忠”）※",
+    	"修【主忠互砍·第五类】：弃牌定案（修30）把“本回合一张杀没出、弃牌阶段却扔掉杀”记成摆烂装忠，一次 3 分。但被判【乐不思蜀】的人出牌阶段整个被跳过，杀根本打不出去，弃牌阶段扔杀是规则强制。r2169：TW张宁(忠) 第2轮判定青釭剑♠6 被乐跳过，被迫弃杀×3+诸葛连弩 → 嫌疑 3 → 反贼清完时她成了“全场共识内奸” → 王皑(忠) 按内奸定格把她压到 −2.50 并【火攻】。现在弃牌定案先看出牌阶段是否被跳过（skipList 有 phaseUse），跳过就整阶段不计分。",
+    	"※ 3.0.21-hot（修75：拆主公判定区的帮忙不再记成打主公）※",
+    	"修【主公杀忠·第四类】：判定区是“现在”的状态，而敌我账本是事后重算的——忠臣第 1 轮帮主公拆掉头上的【乐不思蜀】，拆完判定区就空了，重算时 `t.judging.length` 为 0，这次拆反而被记成“打主公”（dirMain +1）。r2166 就是这样：界虞翻(忠) 拆掉曹叡(主) 的乐，账本记他反水，第 2 轮主公火杀把他烧死。现在补一条判据：主公本轮丢掉过乐/兵/闪电 → 这次拆/顺就算帮忙，不进敌意账本。",
+    	"※ 3.0.20-hot（修73：主公/主忠不再砍自己人）※",
+    	"修【主公杀忠】：三处漏口。① 出牌层友伤闸门（修53）只拦“态度≥1”，实测张飞(主)对 1 血 0 牌的曹丕(忠)、态度 +0.90 时照样出雷杀——铁索连环把伤害传导给 3 个反贼的收益被算进同一张牌的估值（+8.89 压过打张辽的 +6.63），主公亲手砍死忠臣、还弃光全部手牌。② 内奸嫌疑里的“闪电”证据方向写反了：原来统计的是“把闪电贴给自己”（自保/换牌的常规动作），实测夏侯惇(忠) 贴自己闪电后嫌疑 2.88，主公对他的态度从 5.70 被夹到 −1.60，第 3 轮一刀砍死；现在只统计“把闪电送给主公/主忠方”。③ 主忠之间的弱敌意（−2.0 < 态度 ≤ 0.15）基本是兜底夹钳 foeFloor 的产物，实测玄司马昭(主) 对张怀(忠) 态度 −1.60（嫌疑仅 0.9、没有任何挨打记录）连出雷杀+杀把人打死；现在主忠视角下只要没有“他真打过我/真打过主公”的硬证据，弱敌意一律按友军处理，返回值改硬负（主 −40 / 忠 −20），传导收益再多也翻不回来。真反贼是 −3.8~−9.5 量级、内奸锁定 −2.5，都不受影响。日志新增【友伤闸门拦下】计数。",
+    	"※ 3.0.19-hot（修72：补 get.situation，闪电 AI 不再抛错）※",
+    	"修【get.situation is not a function】：card/standard.js 的闪电 AI 会调 get.situation()，但这个函数在本分支里从来没定义过，走到“闪电池 + 身份局 + 非内奸目标”这条窄路径就抛 TypeError（报错文件 card/standard.js 第 3091 行，0.18 及以前一直存在）。现在在 noname/get/index.js 里补上：口径与 smartSituation 一致（按身份后验概率分摊主忠/反贼的 material），不做 ±1 夹取、乘 2 让“明显优势”越过调用点 ±1 的门槛，全程 try/catch 兜底返回 0。",
+    	"修【热更清单只有 3 项】：smartHotFiles() 一直只列 index.js、card/standard.js、character/standard.js，而实际热包有 9 个 js，于是 shenhua/tw/xianding/jiubian/guozhan/boss 这些文件每次导入都被丢掉 —— 直谏/固政的送牌护栏、武将 AI 改动根本没上过机。现在清单与实际包完全对齐 9 项。",
+    	"修【Cache key 硬用 location.origin】：origin 不是 http(s) 时（capacitor:// / ionic:// / file://）拼出来的 key 让 new Request 直接抛“Request url is not HTTP/HTTPS”。现在统一走 smartHotCacheBase()，http(s) 保持原域，非 http 用虚拟域；自检新增“页面 / 缓存域”两行。",
+    	"修【苹果端导入热包失败】：iPhone/iPad 的 WKWebView 老版本没有 DecompressionStream，导入 zip 直接报“系统不支持 DecompressionStream，无法解压”。现在自带一份纯 JS 的 inflate 解码（Huffman + LZ77 全手写），没有原生接口时自动走它，两种环境下解出来的字节完全一致；自检行也从“有/无”改成显示当前用的是“原生”还是“JS 兜底”。",
+    	"本次包体本身用 store（不压缩）打包，所以即使你机器上还是老代码，这次也能一次装进去；装完之后再有 deflate 压缩包也不怕了。",
+    	"修【为主公送技能反被当反贼】：甄宓用杀打张角，本意是让他出闪发动【雷击】打反贼，账本却把“打主公”直接记进 dirMain（铁证），态度压到 −4.50，张角转头就用【雷击】把 2 血的她打倒。现在只要主公是受击反击型（雷击/奸雄/刚烈…）且本轮反手打了别人，这一下就判为“送技能”：不记 dirMain、不记 anti，只记 0.6 表忠分；日志新增“送技能豁免”计数。有前科（已负 1.5 以上）的人不享受。",
+    	"修【打暗反不算表忠】：甄宓第 1 轮杀张郃（反贼，未亮明）一分不得，内奸打主公却稳稳扣分，天平单向倾斜。现在按信念给出的反贼概率（≥0.6）折算表忠分，真忠臣开局动手就能被看见。",
+    	"修【卖血/反击技能白名单漏新 id】：原来只写裸 id（leiji），张角拿到 xinleiji 时 hasCounter 一律 false，“送闪配合”永远判不出来。已补 xinleiji/xinguidao/releiji/refankui/reganglie 等。",
+    	"修【被闪一次就永远不兜底】：soft（朝你扔了杀、被你闪掉）原来一票否决队友兜底，等于扔过一张杀的人再也进不了队友档。现在只有真掉血才否决，被闪那一下本来就在 add 里扣了 0.5。",
     	"※ 3.0.14-hot（修66：敌我判别整体收敛，不再把“替人挨的刀”算到出牌人头上）※",
     	"修【流离/借刀/雷击的伤害算错人】：大乔把杀【流离】给刘备，刘备却记了标乐进的仇，第 3 轮兵粮+雷杀打了已经表忠的内奸。现在伤害必须能对上“他本轮直接对这个人出的那张牌”，流离、借刀、离间、刚烈、雷击、铁索传导一律不计敌意。",
     	"修【队友贴错乐/兵被当成进攻】：张昭给关羽贴了张乐不思蜀（AI 自己的失误），关羽就把他当死敌，一刀砍掉 1 血忠臣。现在同阵营的乐/兵、同阵营 AOE 波及只算“提防”，不进敌意账本。",
@@ -7322,8 +7333,22 @@ ${str}`);
       }
     });
   }
+  /** 热更缓存用的 URL 前缀：页面不是 http(s) 时（iOS 本地文件模式）退回虚拟域 */
+  smartHotCacheBase() {
+    try {
+      const o = String(location.origin || "");
+      if (/^https?:\/\//i.test(o)) return o.replace(/\/+$/, "");
+      const p = String(location.protocol || "");
+      if ((p === "http:" || p === "https:") && location.host) return p + "//" + location.host;
+    } catch (e) {
+    }
+    return "https://noname-hot.local";
+  }
   /** 把若干文件写进 Cache Storage（service-worker 会优先从这里取） */
   async smartHotWrite(entries, ver, note) {
+    if (!/^https?:/i.test(String(location.protocol || ""))) {
+      throw new Error("本机页面是 " + location.protocol + "（本地文件模式），缓存热更在这上面不生效；请用覆盖安装包文件的方式更新");
+    }
     if (typeof caches === "undefined") throw new Error("当前环境不支持 caches（PC 版请直接替换文件）");
     const cache = await caches.open("noname-hot-306");
     const done = [];
@@ -7333,8 +7358,14 @@ ${str}`);
       if (it.sha256 && sha && sha.toLowerCase() !== String(it.sha256).toLowerCase()) {
         throw new Error(it.path + " 校验不通过（下载不完整）");
       }
-      const key = new URL("/" + String(it.path).replace(/^\/+/, ""), location.origin).href;
-      await cache.put(new Request(key), new Response(body, {
+      const key = get.smartHotCacheBase() + "/" + String(it.path).replace(/^\/+/, "");
+      let req = null;
+      try {
+        req = new Request(key);
+      } catch (e0) {
+        throw new Error("本机不支持 Cache 写入（页面是 " + location.protocol + "，热更需要 http/https）");
+      }
+      await cache.put(req, new Response(body, {
         headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-store" }
       }));
       done.push({ path: it.path, size: body.length, sha256: sha });
@@ -7347,7 +7378,7 @@ ${str}`);
       manifest.nativeErr = String(e && e.message || e);
     }
     try {
-      await cache.put(new Request(new URL("/hot-version.json", location.origin).href), new Response(JSON.stringify(manifest), {
+      await cache.put(new Request(get.smartHotCacheBase() + "/hot-version.json"), new Response(JSON.stringify(manifest), {
         headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }
       }));
     } catch (e) {
@@ -7483,6 +7514,157 @@ ${str}`);
     });
     return buf;
   }
+  /** 纯 JS raw deflate 解压：老 iOS WKWebView 没有 DecompressionStream 时的兜底 */
+  smartHotInflateRaw(u8) {
+    let pos = 0, bitbuf = 0, bitcnt = 0;
+    let out = new Uint8Array(1 << 16);
+    let outLen = 0;
+    const grow = (n) => {
+      if (outLen + n <= out.length) return;
+      let cap = out.length;
+      while (cap < outLen + n) cap *= 2;
+      const nb = new Uint8Array(cap);
+      nb.set(out.subarray(0, outLen));
+      out = nb;
+    };
+    const bit = () => {
+      while (bitcnt < 1) {
+        bitbuf |= (pos < u8.length ? u8[pos] : 0) << bitcnt;
+        pos++;
+        bitcnt += 8;
+      }
+      const b = bitbuf & 1;
+      bitbuf >>>= 1;
+      bitcnt--;
+      return b;
+    };
+    const bits = (n) => {
+      let v = 0;
+      for (let i = 0; i < n; i++) v |= bit() << i;
+      return v;
+    };
+    const byte = () => {
+      bitbuf = 0;
+      bitcnt = 0;
+      const b = pos < u8.length ? u8[pos] : 0;
+      pos++;
+      return b;
+    };
+    const u16 = () => byte() | (byte() << 8);
+    const build = (lens) => {
+      const count = new Uint16Array(16);
+      const offs = new Uint16Array(16);
+      for (let i = 0; i < lens.length; i++) count[lens[i]]++;
+      count[0] = 0;
+      for (let i = 1; i < 16; i++) offs[i] = offs[i - 1] + count[i - 1];
+      const symbol = new Uint16Array(lens.length);
+      for (let s = 0; s < lens.length; s++) if (lens[s]) symbol[offs[lens[s]]++] = s;
+      return { count, symbol };
+    };
+    const decode = (h) => {
+      let code = 0, first = 0, index = 0;
+      for (let len = 1; len < 16; len++) {
+        code |= bit();
+        const c = h.count[len];
+        if (code - first < c) return h.symbol[index + (code - first)];
+        index += c;
+        first = (first + c) << 1;
+        code <<= 1;
+      }
+      throw new Error("解压失败：Huffman 码表损坏");
+    };
+    const LB = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
+    const LE = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
+    const DB = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577];
+    const DE = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
+    const fixedLit = (() => {
+      const l = new Uint8Array(288);
+      for (let i = 0; i < 144; i++) l[i] = 8;
+      for (let i = 144; i < 256; i++) l[i] = 9;
+      for (let i = 256; i < 280; i++) l[i] = 7;
+      for (let i = 280; i < 288; i++) l[i] = 8;
+      return build(l);
+    })();
+    const fixedDist = build(new Uint8Array(30).fill(5));
+    let last = 0;
+    while (!last) {
+      last = bit();
+      const type = bits(2);
+      if (type === 0) {
+        const n = u16();
+        u16();
+        grow(n);
+        for (let i = 0; i < n; i++) out[outLen++] = byte();
+        continue;
+      }
+      let litH, distH;
+      if (type === 1) {
+        litH = fixedLit;
+        distH = fixedDist;
+      } else if (type === 2) {
+        const hlit = bits(5) + 257;
+        const hdist = bits(5) + 1;
+        const hclen = bits(4) + 4;
+        const order = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+        const clens = new Uint8Array(19);
+        for (let i = 0; i < hclen; i++) clens[order[i]] = bits(3);
+        const clH = build(clens);
+        const lens = new Uint8Array(hlit + hdist);
+        let i = 0;
+        while (i < lens.length) {
+          const s = decode(clH);
+          if (s < 16) {
+            lens[i++] = s;
+          } else if (s === 16) {
+            const prev = i ? lens[i - 1] : 0;
+            let rep = 3 + bits(2);
+            while (rep-- && i < lens.length) lens[i++] = prev;
+          } else if (s === 17) {
+            let rep = 3 + bits(3);
+            while (rep-- && i < lens.length) lens[i++] = 0;
+          } else {
+            let rep = 11 + bits(7);
+            while (rep-- && i < lens.length) lens[i++] = 0;
+          }
+        }
+        litH = build(lens.subarray(0, hlit));
+        distH = build(lens.subarray(hlit, hlit + hdist));
+      } else {
+        throw new Error("解压失败：非法块类型 3");
+      }
+      for (;;) {
+        const sym = decode(litH);
+        if (sym < 256) {
+          grow(1);
+          out[outLen++] = sym;
+          continue;
+        }
+        if (sym === 256) break;
+        const li = sym - 257;
+        if (li >= 29) throw new Error("解压失败：非法长度码 " + sym);
+        const len = LB[li] + bits(LE[li]);
+        const ds = decode(distH);
+        if (ds >= 30) throw new Error("解压失败：非法距离码 " + ds);
+        const dist = DB[ds] + bits(DE[ds]);
+        if (dist > outLen) throw new Error("解压失败：回退越界");
+        grow(len);
+        let src = outLen - dist;
+        for (let k = 0; k < len; k++) out[outLen++] = out[src++];
+      }
+    }
+    return out.subarray(0, outLen);
+  }
+  /** 有原生 DecompressionStream 就用，没有就走纯 JS 兜底 */
+  async smartHotInflate(raw) {
+    if (typeof DecompressionStream === "function") {
+      try {
+        const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+        return new Uint8Array(await new Response(stream).arrayBuffer());
+      } catch (e) {
+      }
+    }
+    return get.smartHotInflateRaw(raw);
+  }
   async smartHotUnzip(buf) {
     const u8 = new Uint8Array(buf);
     const dv = new DataView(buf);
@@ -7524,11 +7706,7 @@ ${str}`);
       if (method === 0) {
         out[name] = new TextDecoder().decode(raw);
       } else if (method === 8) {
-        if (typeof DecompressionStream !== "function") {
-          throw new Error("系统不支持 DecompressionStream，无法解压");
-        }
-        const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
-        out[name] = new TextDecoder().decode(await new Response(stream).arrayBuffer());
+        out[name] = new TextDecoder().decode(await get.smartHotInflate(raw));
       } else {
         throw new Error("不支持的压缩方式：" + method);
       }
@@ -7701,7 +7879,9 @@ ${str}`);
     btn("自检", async () => {
       get.smartHotSay("caches：" + (typeof caches !== "undefined" ? "有" : "无"));
       get.smartHotSay("controller：" + (navigator.serviceWorker && navigator.serviceWorker.controller ? "有" : "无"));
-      get.smartHotSay("解压接口：" + (typeof DecompressionStream === "function" ? "有" : "无"));
+      get.smartHotSay("解压：" + (typeof DecompressionStream === "function" ? "原生" : "JS 兜底"));
+      get.smartHotSay("页面：" + location.protocol + "//" + (location.host || "本地文件"));
+      get.smartHotSay("缓存域：" + get.smartHotCacheBase());
       for (const base of get.smartHotSources()) {
         try {
           const r = await fetch(base + "/version.json?t=" + Date.now(), { cache: "no-store" });
@@ -8149,7 +8329,7 @@ ${str}`);
       if (allyB < foeB) groupHits.push(`第${selfFlow[gi].round}轮 ${fromN}(${owner}) 放【${cardK}】：己方受益 ${allyB} 人、敌方受益 ${foeB} 人`);
     }
     const gstats = typeof game !== "undefined" && game && game._smartGuardCount || {};
-    lines.push(`【规则触发】主公守卫 ${gstats.zhu || 0} 次、AOE 判负 ${gstats.zhuAoe || 0} 次、AOE 主公让行 ${gstats.zhuAoeFree || 0} 次、救人守卫 ${gstats.tao || 0} 次、打内奸守卫 ${gstats.nei || 0} 次、打内奸拦截 ${gstats.neiUse || 0} 次、内奸已咬我方放行 ${gstats.neiPass || 0} 次、内奸残血收人放行 ${gstats.neiOpen || 0} 次、团体牌拦截 ${gstats.group || 0} 次、集智锦囊加成 ${gstats.trickDraw || 0} 次、仁德桃自食压制 ${gstats.rendeTao || 0} 次、酒前置压制 ${gstats.jiuHold || 0} 次、火攻让位无中 ${gstats.huogongWuzhong || 0} 次、反悔 ${gstats.undo || 0} 次、延时锦囊放行 ${gstats.delayFree || 0} 次、延时锦囊出手 ${gstats.delayUse || 0} 次、延时锦囊让位 ${gstats.delayHold || 0} 次、团体牌让位 ${gstats.groupHold || 0} 次、AOE 净收益放行 ${gstats.aoeNet || 0} 次、AOE 净收益拦下 ${gstats.aoeNetNo || 0} 次、仁德溢出送牌 ${gstats.rendeOverflow || 0} 次、狂斧自伤拦截 ${gstats.kuangGuard || 0} 次、防具免疫让位 ${gstats.armor || 0} 次、团体无懈判定 ${gstats.wuxieGroup || 0} 次、残血吃桃 ${gstats.taoEat || 0} 次、身份未明缓手 ${gstats.unknownHold || 0} 次、内奸证据放行 ${gstats.neiEvidence || 0} 次、内奸打主放开 ${gstats.neiZhu || 0} 次、内奸护盾 ${gstats.neiShield || 0} 次、内奸不拆盾 ${gstats.neiLoyalSave || 0} 次、内奸放弃打主 ${gstats.neiZhuHold || 0} 次、内奸装忠收残 ${gstats.neiEndLoyal || 0} 次、内奸压忠 ${gstats.neiPressureLoyal || 0} 次、内奸清忠 ${gstats.neiClearLoyal || 0} 次、内奸收尾护主 ${gstats.neiClearZhuHold || 0} 次、内奸锁定集火 ${gstats.neiLockHit || 0} 次、内奸锁定护忠 ${gstats.neiLockHold || 0} 次、友伤闸门拦下 ${gstats.friendFire || 0} 次、反贼认队友 ${gstats.fanMate || 0} 次、内奸兜底被真打否决 ${gstats.neiHoldHit || 0} 次、拆顺记敌 ${gstats.fanCtrl || 0} 次、技能夺牌记敌 ${gstats.theftDir || 0} 次、转移伤害忽略 ${gstats.transIgnore || 0} 次、友方延时控制降级 ${gstats.allyDelay || 0} 次、表忠减罚 ${gstats.loyalDef || 0} 次、反贼清空收内 ${gstats.neiLockHit || 0} 次（按候选目标计数，不是出牌次数）`);
+    lines.push(`【规则触发】主公守卫 ${gstats.zhu || 0} 次、AOE 判负 ${gstats.zhuAoe || 0} 次、AOE 主公让行 ${gstats.zhuAoeFree || 0} 次、救人守卫 ${gstats.tao || 0} 次、打内奸守卫 ${gstats.nei || 0} 次、打内奸拦截 ${gstats.neiUse || 0} 次、内奸已咬我方放行 ${gstats.neiPass || 0} 次、内奸残血收人放行 ${gstats.neiOpen || 0} 次、团体牌拦截 ${gstats.group || 0} 次、集智锦囊加成 ${gstats.trickDraw || 0} 次、仁德桃自食压制 ${gstats.rendeTao || 0} 次、酒前置压制 ${gstats.jiuHold || 0} 次、火攻让位无中 ${gstats.huogongWuzhong || 0} 次、反悔 ${gstats.undo || 0} 次、延时锦囊放行 ${gstats.delayFree || 0} 次、延时锦囊出手 ${gstats.delayUse || 0} 次、延时锦囊让位 ${gstats.delayHold || 0} 次、团体牌让位 ${gstats.groupHold || 0} 次、AOE 净收益放行 ${gstats.aoeNet || 0} 次、AOE 净收益拦下 ${gstats.aoeNetNo || 0} 次、仁德溢出送牌 ${gstats.rendeOverflow || 0} 次、狂斧自伤拦截 ${gstats.kuangGuard || 0} 次、防具免疫让位 ${gstats.armor || 0} 次、团体无懈判定 ${gstats.wuxieGroup || 0} 次、残血吃桃 ${gstats.taoEat || 0} 次、身份未明缓手 ${gstats.unknownHold || 0} 次、内奸证据放行 ${gstats.neiEvidence || 0} 次、内奸打主放开 ${gstats.neiZhu || 0} 次、内奸护盾 ${gstats.neiShield || 0} 次、内奸不拆盾 ${gstats.neiLoyalSave || 0} 次、内奸放弃打主 ${gstats.neiZhuHold || 0} 次、内奸装忠收残 ${gstats.neiEndLoyal || 0} 次、内奸压忠 ${gstats.neiPressureLoyal || 0} 次、内奸清忠 ${gstats.neiClearLoyal || 0} 次、内奸收尾护主 ${gstats.neiClearZhuHold || 0} 次、内奸锁定集火 ${gstats.neiLockHit || 0} 次、内奸锁定护忠 ${gstats.neiLockHold || 0} 次、友伤闸门拦下 ${gstats.friendFire || 0} 次、反贼认队友 ${gstats.fanMate || 0} 次、内奸兜底被真打否决 ${gstats.neiHoldHit || 0} 次、拆顺记敌 ${gstats.fanCtrl || 0} 次、技能夺牌记敌 ${gstats.theftDir || 0} 次、转移伤害忽略 ${gstats.transIgnore || 0} 次、友方延时控制降级 ${gstats.allyDelay || 0} 次、表忠减罚 ${gstats.loyalDef || 0} 次、技能打主入账 ${gstats.skillHit || 0} 次、送技能豁免 ${gstats.giftStrike || 0} 次、无据不兜底 ${gstats.foeFloor || 0} 次、反贼清空收内 ${gstats.neiLockHit || 0} 次（按候选目标计数，不是出牌次数）`);
       // 修59：把"排除法当场定死了谁"写进报告，方便对照日志核账
       try {
         const label59 = { zhu: "主", zhong: "忠", fan: "反", nei: "内" };
@@ -8756,6 +8936,37 @@ ${str}`);
       return val;
     } finally {
       _status._smartSituationCalc = false;
+    }
+  }
+  /**
+   * 全局局势（不夹 ±1 的粗粒度值）：>0 主忠占优，<0 反贼占优。
+   * 修72：card/standard.js 的闪电 AI 会调 get.situation()，但这个函数在本分支里从未定义过，
+   * 一旦走到该分支就抛 TypeError: get.situation is not a function（3.0.18 及以前一直存在）。
+   * 口径与 smartSituation 一致，只是不做 ±1 夹取，乘 2 让"明显优势"能越过 ±1 门槛。
+   */
+  situation(viewer) {
+    viewer = viewer || game.me;
+    if (lib.smartAI === false || !game || !game.zhu || !game.players || !viewer) return 0;
+    try {
+      const belief = get.smartBelief(viewer);
+      if (!belief) return 0;
+      let main = 0,
+        rebel = 0,
+        mass = 0;
+      for (const p of game.players) {
+        const probs = belief.roles[p.playerid] || {};
+        const material = get.smartMaterial(p, probs);
+        const mMass = (probs.zhu || 0) + (probs.zhong || 0);
+        const fMass = probs.fan || 0;
+        main += material * mMass;
+        rebel += material * fMass;
+        mass += mMass + fMass;
+      }
+      if (!mass) return 0;
+      const val = ((main - rebel) / mass) * 2;
+      return isFinite(val) ? val : 0;
+    } catch (e) {
+      return 0;
     }
   }
   smartTargetedNames() {
@@ -9609,6 +9820,15 @@ ${str}`);
       t[k] = (t[k] || 0) + 1;
     };
     tick("checked");
+    // 修76：被判乐（或其它技能）跳过出牌阶段的人，手里的杀根本打不出去——
+    // 弃牌阶段扔掉是规则强制，不是"攥着攻击牌装忠"。
+    // r2169 实测：TW张宁(忠) 第2轮判定青釭剑♠6，乐生效跳过出牌阶段，被迫弃杀×3+诸葛连弩，
+    // smartNoteToss 记 3 分 → 反贼清完时她成了"全场共识内奸"（嫌疑最高的那个）→
+    // 王皑(忠) 按内奸定格把她打成 −2.50，直接火攻。整条链上唯一的事实是"她这回合被乐了"。
+    try {
+      if (player.skipList && player.skipList.indexOf("phaseUse") >= 0) { tick("skipUse"); return; }
+    } catch (e) {
+    }
     // 修34：反贼打光了以后"该打谁"已经没有公认答案，再按弃攻击牌记分只会冤枉活着的忠臣。
     let wiped = false;
     try {
@@ -10810,7 +11030,11 @@ ${str}`);
           const name = card.name;
           const targets = evt.targets || [];
           if (name === "shandian" || name === "fulei") {
-            if (targets.some((t) => t === player)) shandian++;
+            // 修73：这里原来数的是"把闪电贴给自己"，和内奸证据的方向正好相反——
+            // 自己给自己贴闪电是自保/换牌的常规动作。实测 r21:10 夏侯惇(zhong) 贴自己闪电后
+            // 嫌疑被抬到 2.88，主公袁绍对他的态度从 5.70 被夹到 -1.60，第 3 轮一刀把他砍死。
+            // 真正像内奸的是"把闪电往主忠头上送"，所以只数贴给主公/主忠方的。
+            if (targets.some((t) => t && t !== player && (t === game.zhu || get.smartEvidenceSide(t) === "M"))) shandian++;
             continue;
           }
           if (name === "tao" || name === "taoyuan" || name === "wugu") {
@@ -11115,6 +11339,37 @@ ${str}`);
    * 现实里只有主公身份是公开的，忠臣/反贼/内奸都得靠行为去猜。
    * 返回观察者"确实知道"的目标身份；不知道就返回 null，后面一律按未知处理，不许偷看底牌。
    */
+  /**
+   * 修67：技能打人的证据表（骁果/强袭/驱虎/反间/离间/烈弓/挑衅/奇袭…）。
+   * 这类动作不出牌，useCard 与 damage 都可能为空，靠文本日志解析进来。
+   */
+  smartRecordSkillHit(src, tgt, name, weight) {
+    if (!src || !tgt || src === tgt || !game) return;
+    try {
+      const mid67 = (x) => x === "zhu" || x === "zhong" || x === "mingzhong";
+      if (mid67(src.identity) && mid67(tgt.identity)) return; // 主忠互打交给"配合/卖血"判定
+    } catch (e) { }
+    const s67 = src.playerid || src.name, t67 = tgt.playerid || tgt.name;
+    const sig67 = s67 + ">" + t67 + "|" + (name || "") + "|" + (game.roundNumber || 0);
+    game._smartSkillHitKeys = game._smartSkillHitKeys || {};
+    if (game._smartSkillHitKeys[sig67]) return;
+    game._smartSkillHitKeys[sig67] = 1;
+    const arr67 = game._smartSkillHits || (game._smartSkillHits = []);
+    arr67.push({ s: s67, t: t67, n: name, r: game.roundNumber || 0, w: weight || 1.2 });
+    if (arr67.length > 300) arr67.splice(0, 100);
+    game._smartSkillHitRev = (game._smartSkillHitRev || 0) + 1;
+    try { get.smartBump("skillHit"); } catch (e) { }
+  }
+  /** 修67：这个人有没有用技能打过主公（兜底豁免用，和 dirMain 同级）。 */
+  smartSkillHitMain(p) {
+    if (!p || !game || !game.zhu) return false;
+    const k67 = p.playerid || p.name;
+    const z67 = game.zhu.playerid || game.zhu.name;
+    for (const sh67 of game._smartSkillHits || []) {
+      if (sh67 && sh67.s === k67 && sh67.t === z67) return true;
+    }
+    return false;
+  }
   smartKnowId(viewer, target) {
     if (!viewer || !target || !target.identity) return null;
     if (viewer === target) return target.identity;
@@ -11219,14 +11474,16 @@ ${str}`);
       if (r.damage) dmgCount += r.damage.length;
       if (r.cardMove) moveCount += r.cardMove.length;
     }
-    const version = rounds.length + "|" + useCount + "|" + dmgCount + "|" + moveCount + "|" + (game && game._smartMarkRev || 0);
+    const version = rounds.length + "|" + useCount + "|" + dmgCount + "|" + moveCount + "|" + (game && game._smartMarkRev || 0) + "|" + (game && game._smartSkillHitRev || 0);
     if (game._smartHist && game._smartHist.version === version) return game._smartHist;
     const ATK = ["sha", "huosha", "leisha", "bingsha", "juedou", "huogong", "jiedao", "qizha", "jinglei", "tiaoxin", "luanwu"];
     const anti = {}, pro = {}, hit = {}, first = {}, soft = {}, combo = {}, sell = {}, chain = {};
     // 修64：拆/顺/乐/兵这类定向控制牌不进 ATK，但它糊在谁身上，挨的人一定知道是敌意。
     // 祝融顺手牵羊魏延，魏延却把她当 0 分路人，手里两张杀直接弃了（r20261211-080837）。
     const CTRL = ["shunshou", "guohe", "lebu", "bingliang", "shishou"];
-    const dir = {}, dirMain = {};
+    // 修68：giftDir 记"挨的人是受益型主公、这一下等于送技能"的友好定向牌，
+    // 和 dirMain（真反水）分开记，避免"账本记成敌人、态度却按配合算"的双标。
+    const dir = {}, dirMain = {}, giftDir = {};
     // 修66-direct：direct 记录“本轮谁直接对谁出过定向牌”，伤害必须能对上这张牌才算“他打我”。
     const direct = {}, trans = {}, loyalFight = {};
     // 修65：巧变/突袭/反馈这类"技能夺牌"压根不出牌，useCard 里一条记录都没有，
@@ -11250,7 +11507,10 @@ ${str}`);
     const sameMain = (a, b) => !!(a && b && mainId(a.identity) && mainId(b.identity));
     // 卖血/受击触发类技能：被人砍一下反而是收益（奸雄、反馈、刚烈、遗计、放逐、节命、悲歌、英魂、悲歌…）
     // 修41：张角【雷击】是“出闪即反击”，砍他一下等于送一张闪给他打敌人，同属这一类。
-    const SELL = ["jianxiong", "fankui", "ganglie", "yiji", "fangzhu", "jieming", "beige", "yinghun", "chengxiang", "enyuan", "buqu", "tianxiang", "xinsheng", "leiji"];
+    // 修68：3.0 里同一个技能常有 xin/old/re/sp 前缀版本，白名单只写裸 id 会整体失效
+    // （张角若拿到 xinleiji，hasCounter 一律 false，"送闪配合"永远判不出来，反手雷击队友）。
+    const SELL = ["jianxiong", "fankui", "ganglie", "yiji", "fangzhu", "jieming", "beige", "yinghun", "chengxiang", "enyuan", "buqu", "tianxiang", "xinsheng", "leiji",
+      "xinleiji", "xinguidao", "guidao", "releiji", "refankui", "reganglie", "xinjianxiong", "xinfankui", "xinganglie"];
     const hasCounter = (p) => {
       if (!p || typeof p.hasSkill !== "function") return false;
       try {
@@ -11271,7 +11531,11 @@ ${str}`);
       if (first[hk] === void 0) first[hk] = ri;
     };
     // 修64：定向牌（杀/决斗/火攻/顺/拆/乐/兵…）记到"挨的人"名下；同时单独记一份"谁打过主公"。
-    const dirOnce = (victim, attacker) => {
+    const dirOnce = (victim, attacker, gift) => {
+      if (gift) {
+        bump(giftDir, key(victim) + ">" + key(attacker), 1);
+        return;
+      }
       bump(dir, key(victim) + ">" + key(attacker), 1);
       if (victim === game.zhu) bump(dirMain, key(attacker), 1);
     };
@@ -11302,6 +11566,23 @@ ${str}`);
           if (other && other !== except) return true;
         }
         return false;
+      };
+      // 修68：判定"打的是受益型主公、这一下是送技能"。
+      // 原来 dirOnce 无条件把"打主公"记进 dirMain，而下面 200 行又把它判成 combo 配合——
+      // 于是"送闪帮主公雷击"的人账本上永远是反水，修67 的队友兜底被 dirMain 一票否决，
+      // 主公反手就用【雷击】把他打死（r20261211-153327：甄宓杀张角触发雷击打伊籍，张角转头雷击甄宓）。
+      const giftStrike = (victim, attacker) => {
+        try {
+          if (!victim || victim === attacker) return false;
+          // 打主公：允许身份未知的人（内奸装忠、忠臣送闪都算）；
+          // 打忠臣：只允许明确的同阵营（反贼砍有雷击的忠臣，不能靠这一条洗白）。
+          if (victim.identity !== "zhu" && !sameMain(attacker, victim)) return false;
+          if (!hasCounter(victim)) return false;
+          if ((anti[key(attacker)] || 0) > 1.5) return false; // 有前科的不洗白
+          return hitOtherThan(victim, key(attacker));
+        } catch (e) {
+          return false;
+        }
       };
       for (const evt of round.useCard || []) {
         const src = evt && evt.player;
@@ -11346,24 +11627,47 @@ ${str}`);
               } catch (e) {
                 judgeHelp = false;
               }
+              // 修75：t.judging 是"现在"的判定区，而这份历史是事后重算的——拆掉之后就空了，
+              // 于是"帮主公拆乐"会被记成"打主公"（r2166 第1轮 界虞翻 拆掉曹叡头上的乐，
+              // dirMain+1 → 修74 的硬证据成立 → 第2轮主公火杀把他烧死）。
+              // 补一条：主公本轮丢掉过乐/兵/闪电，这次拆就算帮忙。
+              if (!judgeHelp) {
+                try {
+                  const jNames75 = ["lebu", "bingliang", "shandian", "fulei"];
+                  judgeHelp = (round.cardMove || []).some((mv) =>
+                    mv && mv.name === "lose" && mv.player === game.zhu &&
+                    (mv.cards || []).some((c) => c && jNames75.indexOf(c.name) >= 0));
+                } catch (e) {
+                  judgeHelp = false;
+                }
+              }
             }
-            if (!judgeHelp) dirOnce(t, src);
+            if (!judgeHelp) dirOnce(t, src, !!(atk && giftStrike(t, src)));
           }
           if (t.identity === "zhu") {
             if (atk) {
               // 修41：打有“被闪/受伤即反击”技能的主公（张角【雷击】要的就是这一下闪），
               // 只要他反手对第三方打出了伤害，这一下就是送闪配合，不是反水。
+              // 修68：和 dirOnce 共用同一判定，账本与态度不再各说各话。
               let counterZhu = false;
               try {
-                counterZhu = hasCounter(t) && (anti[sk] || 0) <= 1.5 && hitOtherThan(t, sk);
+                counterZhu = giftStrike(t, src);
               } catch (e) {
                 counterZhu = false;
               }
+              try {
+                if (t === game.zhu && atk) {
+                  const gd = game._smartGiftDiag || (game._smartGiftDiag = {});
+                  gd[key(src)] = { has: hasCounter(t) ? 1 : 0, anti: anti[sk] || 0, other: hitOtherThan(t, sk) ? 1 : 0, gift: counterZhu ? 1 : 0 };
+                }
+              } catch (e) {
+              }
               if (counterZhu) {
+                get.smartBump("giftStrike");
                 const ck = key(t) + ">" + sk;
                 if (!combo[ck]) {
                   combo[ck] = 1;
-                  bump(pro, sk, 1.2);
+                  bump(pro, sk, 0.6);
                   try {
                     if (get.smartLogEvent) {
                       game._smartComboLog = game._smartComboLog || {};
@@ -11382,7 +11686,19 @@ ${str}`);
             } else if (name === "tao") bump(pro, sk, 2.0);
           }
           if (atk) {
-            if (revealed(t)) bump(pro, sk, 1.5);
+            // 修68：打"信念已经认定是反贼、但还没亮明"的人，同样是表忠。
+            // 原来只认 revealed（已亮/已死），真忠臣开局打了暗反一分不得，内奸打主公却稳稳扣分，天平单向倾斜。
+            let fanPro68 = 0;
+            if (revealed(t)) fanPro68 = 1;
+            else {
+              try {
+                const bf68 = get.smartBeliefFan(t, game.zhu);
+                if (bf68 >= 0.6) fanPro68 = bf68;
+              } catch (e) {
+                fanPro68 = 0;
+              }
+            }
+            if (fanPro68 > 0) bump(pro, sk, 1.5 * fanPro68);
             const dk = sk + ">" + key(t);
             const pk = key(t) + ">" + sk;
             if (dmgPair[dk]) {
@@ -11513,6 +11829,13 @@ ${str}`);
         });
       }
     }
+    // 修67：技能打人的证据并进敌意账本；打的是主公时同时记进 dirMain，
+    // 这样"队友兜底"的豁免条件（dirMain >= 1）对技能同样生效。
+    for (const sh67 of game && game._smartSkillHits || []) {
+      if (!sh67 || !sh67.s) continue;
+      bump(anti, sh67.s, sh67.w || 1.2);
+      if (game.zhu && sh67.t === key(game.zhu)) bump(dirMain, sh67.s, 1);
+    }
     for (const m2 of game && game._smartMarks || []) {
       if (!m2 || !m2.key) continue;
       if (m2.kind === "anti") bump(anti, m2.key, m2.w || 1);
@@ -11524,7 +11847,7 @@ ${str}`);
       const k = key(p);
       stance[k] = Math.max(-1, Math.min(1, ((pro[k] || 0) - (anti[k] || 0)) / 2));
     }
-    game._smartHist = { version, stance, hit, anti, pro, first, soft, combo, sell, chain, dir, dirMain, trans, loyalFight };
+    game._smartHist = { version, stance, hit, anti, pro, first, soft, combo, sell, chain, dir, dirMain, giftDir, trans, loyalFight };
     return game._smartHist;
   }
   /**
@@ -11575,6 +11898,19 @@ ${str}`);
     if (!c || !c.loyalFight) return 0;
     return c.loyalFight[p.playerid || p.name] || 0;
   }
+  // 修68：这个人被"viewer 的信念"认定为反贼的概率（0~1）。用来给"打了暗反"记表忠分。
+  smartBeliefFan(p, viewer) {
+    if (!p) return 0;
+    try {
+      const bb = get.smartBelief(viewer || game.zhu);
+      const pr = bb && bb.roles && bb.roles[p.playerid || p.name];
+      if (!pr) return 0;
+      const f = typeof pr.fan === "number" ? pr.fan : 0;
+      return f > 0 && f < 1 ? f : f >= 1 ? 1 : 0;
+    } catch (e) {
+      return 0;
+    }
+  }
   smartStance(target) {
     if (!target) return 0;
     const c = get.smartHistoryCache();
@@ -11589,6 +11925,58 @@ ${str}`);
     const c = get.smartHistoryCache();
     if (!c) return false;
     return !!c.hit[(viewer.playerid || viewer.name) + ">" + (other.playerid || other.name)];
+  }
+  /**
+   * 修73：出牌层的"不许打友军"硬闸门，`effect` 出口统一调用。
+   * 返回 null 表示放行；返回数值表示直接采用该估值（强负值，传导加成翻不回来）。
+   *
+   * 语义：只要 AI 对目标有正向好感（态度 > 0.15）就算友军；主忠视角下
+   * 已经认定是同阵营（亮明/死亡公开/知彼）的目标更是绝对不许动手。
+   * 主公再额外加重——主公杀忠臣要弃光全部手牌，是必输交换。
+   */
+  smartAllyFireGate(viewer, target, final) {
+    if (!viewer || !target || viewer === target) return null;
+    if (lib.smartAI === false) return null;
+    let att = 0;
+    try {
+      att = cache.get.attitude(viewer, target);
+    } catch (e) {
+      try {
+        att = get.attitude(viewer, target);
+      } catch (e2) {
+        att = 0;
+      }
+    }
+    let loyal = false;
+    try {
+      const idB = get.smartKnowId(viewer, target);
+      const mainA = viewer.identity === "zhu" || viewer.identity === "zhong" || viewer.identity === "mingzhong";
+      loyal = mainA && (idB === "zhu" || idB === "zhong" || idB === "mingzhong");
+    } catch (e) {
+      loyal = false;
+    }
+    const hardBase = typeof final === "number" && !isNaN(final) ? Math.min(final, 0) : 0;
+    const pen = viewer.identity === "zhu" ? -40 : -20;
+    if (att > 0.15 || loyal) return hardBase + pen;
+    // 修74：主忠之间的"弱敌意"（−2.0 < 态度 ≤ 0.15）几乎都是兜底夹钳 foeFloor 的产物
+    // Math.min(att + add, -1.6)，不是真敌意；实测 r2160 第3轮 玄司马昭(zhu) 对张怀(zhong)
+    // 态度 −1.60（嫌疑只有 0.9、dir 0、没有任何挨打记录）照样连出雷杀+杀把人打死。
+    // 所以：主忠视角下，只要没有"他真打过我/真打过主公"的硬证据，弱敌意一律按友军处理。
+    // 真反贼是 −3.8~−9.5 这个量级，不受影响；内奸锁定是 −2.5，也在门槛外。
+    const mainA74 = viewer.identity === "zhu" || viewer.identity === "zhong" || viewer.identity === "mingzhong";
+    if (mainA74 && att > -2.0) {
+      let hard74 = false;
+      try {
+        hard74 =
+          (typeof get.smartDirMain === "function" && get.smartDirMain(target) >= 1) ||
+          (typeof get.smartHitMe === "function" && get.smartHitMe(viewer, target)) ||
+          (typeof get.smartSkillHitMain === "function" && get.smartSkillHitMain(target));
+      } catch (e) {
+        hard74 = false;
+      }
+      if (!hard74) return hardBase + pen;
+    }
+    return null;
   }
   smartAttitudeAdjust(from, to, att) {
     if (_status._smartAttCalc) return att;
@@ -11717,7 +12105,10 @@ ${str}`);
           }
         }
       }
-      if (!ev && !hit && !soft && !dirHit && !(evd0 && evd0.score >= 2)) {
+      // 修67-早退：技能打人的证据同样算"有线索"，不能因为 useCard/damage 都是空的就原样放行。
+      let skillMain67 = false;
+      try { skillMain67 = !!get.smartSkillHitMain(to); } catch (e) { skillMain67 = false; }
+      if (!ev && !hit && !soft && !dirHit && !skillMain67 && !(evd0 && evd0.score >= 2)) {
         if (idFrom !== "nei" && !fanMate60) return att;
       }
       let add = 0;
@@ -11929,18 +12320,34 @@ ${str}`);
         // 主公对他的态度反而被抬成 +4，接着【节命】就把他当队友发牌
         // （r20261210-215007 第1轮：荀彧→孙尚香 -3.80 → 4.00，孙尚香刚火攻+过河+杀过荀彧）。
         // 例外照旧保留：comboHit（为触发雷击/刚烈而砍）与 sellHit（卖血配合）不算敌意。
-        if ((hit || soft) && !comboHit && !sellHit) {
+        // 修68：只有"真的掉了血"才否决队友兜底。
+        // 原来 soft（朝我扔了杀、被我闪掉）也一票否决，等于"扔过一张杀的人永远进不了队友档"，
+        // 被闪的那一下本来就已经在 add 里扣了 0.5，不必再断掉兜底。
+        if (hit && !comboHit && !sellHit) {
           get.smartBump("neiHoldHit");
           return att + add;
         }
-        const floor = idFrom === "zhu" ? 4 : 2.5;
+        // 修67：队友兜底分级。原来无条件抬到 4（主公）/2.5（忠臣），等于"只要没被当场抓住就是铁忠"：
+        // 主忠会把潜伏反贼当队友、给他发装备，同时对真正的忠臣（一句话没说过的）只给 0 分。
+        // 现在分三档：
+        //   ① 有敌对证据（打主公的定向牌 / 打主公的技能 / 全局立场为负）→ 不兜底，直接按 add 算；
+        //   ② 有表忠证据（打过已亮明反贼）→ 老规矩 4 / 2.5；
+        //   ③ 什么证据都没有 → 0.8（主公 1.6），"陌生人"级：不送牌，也不主动打。
+        let foeMark67 = dirMain >= 1;
+        if (!foeMark67) {
+          try { foeMark67 = !!get.smartSkillHitMain(to); } catch (e) { foeMark67 = false; }
+        }
+        if (!foeMark67) {
+          try { foeMark67 = (get.smartStance(to) || 0) <= -0.25; } catch (e) { foeMark67 = false; }
+        }
+        let loyalMark67 = false;
+        try { loyalMark67 = (get.smartLoyalFight(to) || 0) > 0; } catch (e) { loyalMark67 = false; }
+        if (foeMark67 && !loyalMark67) {
+          get.smartBump("foeFloor");
+          return Math.min(att + add, -1.6);
+        }
+        const floor = loyalMark67 ? (idFrom === "zhu" ? 4 : 2.5) : (idFrom === "zhu" ? 1.6 : 0.8);
         if (att + add < floor) {
-          // 修64：队友兜底只盖"没证据的陌生人"。他刚用定向牌打过主公，就不能再抬成队友——
-          // 忠臣鲁肃第 2 轮给刚决斗过主公的标潘凤发牌（-3.20 → +2.50）就是这行 floor 干的。
-          if (dirMain >= 1 && ev <= -0.3) {
-            get.smartBump("neiHoldHit");
-            return Math.min(att + add, -2.5);
-          }
           get.smartBump(lock ? "neiLockHold" : "neiHoldWeak");
           return floor;
         }
@@ -13959,7 +14366,10 @@ ${str}`);
           } catch (e) {
             att2 = 0;
           }
-          if (att2 >= 2.5) {
+          // 修77：原来只在"态度 >= 2.5"时拦，0.3~2.4 的疑似友方照样会被顺/拆手牌装备，
+          // 看着就是"同伙之间互相顺手牵羊"。现在态度一转为正就只允许一种用法：
+          // 帮他清判定区（乐/兵/闪电这类延时锦囊），其余一律按 −30 否掉。
+          if (att2 > 0.3) {
             let judge2 = 0;
             try {
               judge2 = typeof target2.countCards === "function" ? target2.countCards("j") : 0;
@@ -14363,7 +14773,9 @@ ${str}`);
           if (holdOver) {
             try {
               holdFoe = !!(get.smartHitMe(player, target) || get.smartSoftHit(player, target) || get.smartDirHit(player, target));
-              if (!holdFoe) holdFoe = (get.smartStance(target) || 0) <= -1.5;
+              // 修67：-1.5 太死。修66 把兜底放松后，主忠对"有敌意证据的人"能给出 -1.6，
+              // 但立场分要到 -1.5 才认敌，导致"身份未明缓手"从 24 次/轮涨到 80 次/轮。
+              if (!holdFoe) holdFoe = (get.smartStance(target) || 0) <= -0.9;
               if (!holdFoe) holdFoe = get.smartNeiSuspect(player) === target;
               if (!holdFoe) holdFoe = get.smartNeiEvidence(target, player).score >= 2;
             } catch (e) {
@@ -14869,9 +15281,17 @@ ${str}`);
           } catch (e) {
             gAtt = 0;
           }
-          if (gAtt >= 1) {
+          // 修73：闸门从"态度≥1 扣 14 分"升级为"有正向好感就硬拦"（判定见 smartAllyFireGate）。
+          // 3.0.19 实测两个漏口：
+          //   ① r21:04 张飞(zhu) 对曹丕(zhong，1 血 0 牌) 雷杀：当时态度只有 +0.90（没到 1），
+          //      final 被铁索连环传导到 3 个敌人（司马懿/荀彧/张辽）的收益抬到 +8.89，
+          //      压过打张辽的 +6.63 → 主公亲手砍死忠臣、还弃光全部手牌；
+          //   ② r21:10 袁绍(zhu) 对夏侯惇(zhong) 杀：态度 5.70 被"自己给自己贴闪电"记的
+          //      内奸嫌疑 2.88 夹到 -1.60，gAtt <= 0 连这道闸门都进不去。
+          const gate73 = get.smartAllyFireGate(player2 || player, target, final);
+          if (gate73 !== null) {
             get.smartBump("friendFire");
-            return final - 14;
+            return gate73;
           }
         }
       }

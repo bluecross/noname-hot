@@ -4646,7 +4646,16 @@ const skills = {
       if (target.isMin()) {
         return false;
       }
-      return player != target && target.canEquip(card);
+      if (player != target && target.canEquip(card)) {
+        // 修67：给装备只看"装上去值多少"，不看人，等于资敌（张昭给反贼标乐进送白银狮子+青釭剑）。
+        // 只送给真正当队友的人：态度 >= 1.2，且不是内奸锁定对象。
+        if (get.attitude(player, target) < 1.2) return false;
+        try {
+          if (get.smartNeiSuspect && get.smartNeiSuspect(player) === target) return false;
+        } catch (e) { }
+        return true;
+      }
+      return false;
     },
     async content(event, trigger, player) {
       await event.target.equip(event.cards[0]);
@@ -4686,7 +4695,8 @@ const skills = {
       return false;
     },
     checkx(event, player, cards2, cards22) {
-      if (cards2.length > 2 || get.attitude(player, event.player) > 0) {
+      // 修67：归还弃牌也是有代价的帮忙，> 0 太松（陌生人档 0.8 也会触发，等于把顺/杀还回去）。至少 1.2。
+      if (cards2.length > 2 || get.attitude(player, event.player) >= 1.2) {
         return true;
       }
       for (let i2 = 0; i2 < cards22.length; i2++) {

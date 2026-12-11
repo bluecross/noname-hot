@@ -1,43 +1,43 @@
 {
-  "ver": "3.0.14",
-  "note": "3.0.14 热更（修66）：敌我判别整体收敛——流离/借刀/雷击伤害不计到出牌人；队友贴错乐兵不算进攻；表忠正向加权；主忠缓手门槛收紧",
-  "built": "2026-12-11 12:31:44",
-  "files": {
-    "noname/get/index.js": {
-      "sha256": "26373634d5efbec0e3ec62d0a3518e9cb7bfec6e7069e8c8db864ef6ec6269ed",
-      "size": 575811
-    },
-    "noname/get/audio.js": {
-      "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
-      "size": 13240
-    },
-    "game/update.js": {
-      "sha256": "1813286dd531e304171d4c3b5b526bc15f7a2c7b69100321c79f5144cf221481",
-      "size": 56133
-    },
-    "character/shenhua.js": {
-      "sha256": "c1c2c047c7a012bd7df8838fef33983a3678261228f706eb8f420df3caa7ccd5",
-      "size": 356908
-    },
-    "character/tw.js": {
-      "sha256": "b365d2d2e04e595a6963e4f0c7ebffe4618946f2785973dc463046ae6d319316",
-      "size": 1226947
-    },
-    "character/xianding.js": {
-      "sha256": "7fd6a144f47ebb1d6f8ff07e3400fc353dda651878423d410bbaa4cf50cb7501",
-      "size": 2068857
-    },
-    "card/jiubian.js": {
-      "sha256": "5e506acfe7a863c952fc1ae612eb2bdac34d62694ae5a5812a28b16930d970e5",
-      "size": 689016
-    },
-    "mode/guozhan.js": {
-      "sha256": "be9046fdb330e4ff50befc829b5eceeaba689826a8464602b94bb5c0e4745d2d",
-      "size": 1594108
-    },
-    "mode/boss.js": {
-      "sha256": "a3ed8aa03422c01a7dca2965190abd37e96312f222e56c1f662b69e9797651c9",
-      "size": 384546
-    }
-  }
+	"ver": "3.0.23",
+	"note": "3.0.23 热更（修77）：顺手牵羊/过河拆桥不再顺同伙手牌；含修66-77 全部改动，store 打包",
+	"built": "2026-12-11 22:40:23",
+	"files": {
+		"noname/get/index.js": {
+			"sha256": "7bae47a187f6851c9548960c3715df4230c59355030b7a6278416a95c278ae57",
+			"size": 603222
+		},
+		"noname/get/audio.js": {
+			"sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
+			"size": 13240
+		},
+		"game/update.js": {
+			"sha256": "409e7b475f47eb2437e2d7cb655165144363c16345ee618f7b41172e6d4d1e5c",
+			"size": 60967
+		},
+		"card/jiubian.js": {
+			"sha256": "5e506acfe7a863c952fc1ae612eb2bdac34d62694ae5a5812a28b16930d970e5",
+			"size": 689016
+		},
+		"character/shenhua.js": {
+			"sha256": "e924865653405e5e4885d3d74a4d3921087694b0c1d13ad99e57ab0bc3dddd1a",
+			"size": 357527
+		},
+		"character/tw.js": {
+			"sha256": "b365d2d2e04e595a6963e4f0c7ebffe4618946f2785973dc463046ae6d319316",
+			"size": 1226947
+		},
+		"character/xianding.js": {
+			"sha256": "7fd6a144f47ebb1d6f8ff07e3400fc353dda651878423d410bbaa4cf50cb7501",
+			"size": 2068857
+		},
+		"mode/guozhan.js": {
+			"sha256": "be9046fdb330e4ff50befc829b5eceeaba689826a8464602b94bb5c0e4745d2d",
+			"size": 1594108
+		},
+		"mode/boss.js": {
+			"sha256": "a3ed8aa03422c01a7dca2965190abd37e96312f222e56c1f662b69e9797651c9",
+			"size": 384546
+		}
+	}
 }
