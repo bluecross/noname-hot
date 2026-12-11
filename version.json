@@ -1,19 +1,19 @@
 {
-  "ver": "3.0.12",
-  "note": "3.0.12 热更（修64）：缔盟 AI 崩溃 / 忠臣给跳反者发牌 / 拆顺乐兵算敌意 / 反贼清空后主忠收内奸；清单补 character/shenhua.js",
-  "built": "2026-12-11 09:22:51",
+  "ver": "3.0.13",
+  "note": "3.0.13 热更（修65）：技能夺牌（巧变/突袭/反馈…）记定向敌意；手牌超上限不再自动放行砍未明身份者",
+  "built": "2026-12-11 11:07:23",
   "files": {
     "noname/get/index.js": {
-      "sha256": "e650b2f74646548baa8b9cc8f727e9e9d2a95ca744e4497207b3554bdb7f4cfb",
-      "size": 569192
+      "sha256": "b0d208fcf4936772a2a755cc238b164b1f590ddd37b16ad41ec3767c08e82007",
+      "size": 572235
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "894de411aa4e36694003cf3469c4f0bbee066b4a776fc414b314e0f4a7071a5e",
-      "size": 53832
+      "sha256": "df28d85d1f26625e276e1f8c2f5300eb8cdf543378b5e86d3505b356faf4593e",
+      "size": 54846
     },
     "character/shenhua.js": {
       "sha256": "c1c2c047c7a012bd7df8838fef33983a3678261228f706eb8f420df3caa7ccd5",

@@ -7239,16 +7239,15 @@ ${str}`);
   }
   /** 热更自带版本号：APK 里的 game/update.js 换不掉，界面版本与更新说明由这里接管 */
   smartHotBannerVer() {
-    return "3.0.12";
+    return "3.0.13";
   }
   smartHotBannerLog() {
     return [
-    	"※ 3.0.12-hot（修64：缔盟崩溃 + 队友兜底误保 + 控制牌敌意 + 反贼清空收内）※",
-    	"修【缔盟 AI 崩溃】：左慈化身【缔盟】时，第二目标估值在“候选为空（场上只剩队友）”时读 list[0].countCards 直接 TypeError，整局弹报错中止；现在空候选按无收益返回，不再崩。",
-    	"修【忠臣给跳反的人发牌】：队友兜底原来只排除“打过我的人”，对“打过主公的人”照样抬成 +2.5，于是鲁肃第 2 轮把三张牌发给刚决斗主公的标潘凤。现在用杀/决斗/顺/拆/乐/兵打过主公的人不再兜底，直接按敌对（≤ −2.5）。",
-    	"修【反贼把敌人当路人】：祝融顺手牵羊魏延，魏延却把她当 0 分路人，手里两张杀直接弃。现在拆/顺/乐/兵也记进“他糊过我”的账本，反贼对这类目标态度 ≤ −2.4，该杀就杀。",
-    	"修【反贼清空后主忠打不出手】：内奸全程装忠，反贼死光后主公/忠臣对他的态度还停在 +4.0 / +1.6，双方 20 轮互相过牌。现在反贼清空后按“反贼已清直接认定”的嫌疑人收内奸（态度 ≤ −2.5），不再整局卡死。",
-    	"日志新增“拆顺记敌”“反贼清空收内”计数；热更文件清单补上 character/shenhua.js（之前不在清单里，APK 里的缔盟崩溃修不到）。"
+    	"※ 3.0.13-hot（修65：技能夺牌记敌意 + 主忠不砍已表忠的人）※",
+    	"修【被巧变夺牌不记仇】：张郃【巧变】从张角手里拿走一张牌，张角这边一条记录都没有，把他当 0 分路人，三张杀一张不出、全弃了。现在巧变/突袭/反馈/劫营/急袭这类技能夺牌会记成“他抢过我牌”的定向敌意，态度直接压到 −5 上下，该还手就还手。",
+    	"修【主忠砍已经表忠的人】：孙尚香【内】手里有杀有借刀却一张没打（没打主公，已经算表忠），伊籍【忠】因为手牌 4 张、上限 2 张横竖要弃，就把雷杀拍在她身上。现在“手牌超上限”不再自动放行砍未明身份者，只有对方真打过我、顺拆过我、或被共识锁定才放行。",
+    	"日志新增“技能夺牌记敌”计数，能直接看出这条账本有没有在跑。",
+    	"热更清单不变（11 项）；3.0.12 已补过 character/shenhua.js，本次正常导入一次即可。"
     ];
   }
   /**
@@ -8149,7 +8148,7 @@ ${str}`);
       if (allyB < foeB) groupHits.push(`第${selfFlow[gi].round}轮 ${fromN}(${owner}) 放【${cardK}】：己方受益 ${allyB} 人、敌方受益 ${foeB} 人`);
     }
     const gstats = typeof game !== "undefined" && game && game._smartGuardCount || {};
-    lines.push(`【规则触发】主公守卫 ${gstats.zhu || 0} 次、AOE 判负 ${gstats.zhuAoe || 0} 次、AOE 主公让行 ${gstats.zhuAoeFree || 0} 次、救人守卫 ${gstats.tao || 0} 次、打内奸守卫 ${gstats.nei || 0} 次、打内奸拦截 ${gstats.neiUse || 0} 次、内奸已咬我方放行 ${gstats.neiPass || 0} 次、内奸残血收人放行 ${gstats.neiOpen || 0} 次、团体牌拦截 ${gstats.group || 0} 次、集智锦囊加成 ${gstats.trickDraw || 0} 次、仁德桃自食压制 ${gstats.rendeTao || 0} 次、酒前置压制 ${gstats.jiuHold || 0} 次、火攻让位无中 ${gstats.huogongWuzhong || 0} 次、反悔 ${gstats.undo || 0} 次、延时锦囊放行 ${gstats.delayFree || 0} 次、延时锦囊出手 ${gstats.delayUse || 0} 次、延时锦囊让位 ${gstats.delayHold || 0} 次、团体牌让位 ${gstats.groupHold || 0} 次、AOE 净收益放行 ${gstats.aoeNet || 0} 次、AOE 净收益拦下 ${gstats.aoeNetNo || 0} 次、仁德溢出送牌 ${gstats.rendeOverflow || 0} 次、狂斧自伤拦截 ${gstats.kuangGuard || 0} 次、防具免疫让位 ${gstats.armor || 0} 次、团体无懈判定 ${gstats.wuxieGroup || 0} 次、残血吃桃 ${gstats.taoEat || 0} 次、身份未明缓手 ${gstats.unknownHold || 0} 次、内奸证据放行 ${gstats.neiEvidence || 0} 次、内奸打主放开 ${gstats.neiZhu || 0} 次、内奸护盾 ${gstats.neiShield || 0} 次、内奸不拆盾 ${gstats.neiLoyalSave || 0} 次、内奸放弃打主 ${gstats.neiZhuHold || 0} 次、内奸装忠收残 ${gstats.neiEndLoyal || 0} 次、内奸压忠 ${gstats.neiPressureLoyal || 0} 次、内奸清忠 ${gstats.neiClearLoyal || 0} 次、内奸收尾护主 ${gstats.neiClearZhuHold || 0} 次、内奸锁定集火 ${gstats.neiLockHit || 0} 次、内奸锁定护忠 ${gstats.neiLockHold || 0} 次、友伤闸门拦下 ${gstats.friendFire || 0} 次、反贼认队友 ${gstats.fanMate || 0} 次、内奸兜底被真打否决 ${gstats.neiHoldHit || 0} 次、拆顺记敌 ${gstats.fanCtrl || 0} 次、反贼清空收内 ${gstats.neiLockHit || 0} 次（按候选目标计数，不是出牌次数）`);
+    lines.push(`【规则触发】主公守卫 ${gstats.zhu || 0} 次、AOE 判负 ${gstats.zhuAoe || 0} 次、AOE 主公让行 ${gstats.zhuAoeFree || 0} 次、救人守卫 ${gstats.tao || 0} 次、打内奸守卫 ${gstats.nei || 0} 次、打内奸拦截 ${gstats.neiUse || 0} 次、内奸已咬我方放行 ${gstats.neiPass || 0} 次、内奸残血收人放行 ${gstats.neiOpen || 0} 次、团体牌拦截 ${gstats.group || 0} 次、集智锦囊加成 ${gstats.trickDraw || 0} 次、仁德桃自食压制 ${gstats.rendeTao || 0} 次、酒前置压制 ${gstats.jiuHold || 0} 次、火攻让位无中 ${gstats.huogongWuzhong || 0} 次、反悔 ${gstats.undo || 0} 次、延时锦囊放行 ${gstats.delayFree || 0} 次、延时锦囊出手 ${gstats.delayUse || 0} 次、延时锦囊让位 ${gstats.delayHold || 0} 次、团体牌让位 ${gstats.groupHold || 0} 次、AOE 净收益放行 ${gstats.aoeNet || 0} 次、AOE 净收益拦下 ${gstats.aoeNetNo || 0} 次、仁德溢出送牌 ${gstats.rendeOverflow || 0} 次、狂斧自伤拦截 ${gstats.kuangGuard || 0} 次、防具免疫让位 ${gstats.armor || 0} 次、团体无懈判定 ${gstats.wuxieGroup || 0} 次、残血吃桃 ${gstats.taoEat || 0} 次、身份未明缓手 ${gstats.unknownHold || 0} 次、内奸证据放行 ${gstats.neiEvidence || 0} 次、内奸打主放开 ${gstats.neiZhu || 0} 次、内奸护盾 ${gstats.neiShield || 0} 次、内奸不拆盾 ${gstats.neiLoyalSave || 0} 次、内奸放弃打主 ${gstats.neiZhuHold || 0} 次、内奸装忠收残 ${gstats.neiEndLoyal || 0} 次、内奸压忠 ${gstats.neiPressureLoyal || 0} 次、内奸清忠 ${gstats.neiClearLoyal || 0} 次、内奸收尾护主 ${gstats.neiClearZhuHold || 0} 次、内奸锁定集火 ${gstats.neiLockHit || 0} 次、内奸锁定护忠 ${gstats.neiLockHold || 0} 次、友伤闸门拦下 ${gstats.friendFire || 0} 次、反贼认队友 ${gstats.fanMate || 0} 次、内奸兜底被真打否决 ${gstats.neiHoldHit || 0} 次、拆顺记敌 ${gstats.fanCtrl || 0} 次、技能夺牌记敌 ${gstats.theftDir || 0} 次、反贼清空收内 ${gstats.neiLockHit || 0} 次（按候选目标计数，不是出牌次数）`);
       // 修59：把"排除法当场定死了谁"写进报告，方便对照日志核账
       try {
         const label59 = { zhu: "主", zhong: "忠", fan: "反", nei: "内" };
@@ -11194,13 +11193,14 @@ ${str}`);
   smartHistoryCache() {
     if (lib.smartAI === false || typeof _status === "undefined" || !game) return null;
     const rounds = _status.globalHistory || [];
-    let useCount = 0, dmgCount = 0;
+    let useCount = 0, dmgCount = 0, moveCount = 0;
     for (const r of rounds) {
       if (!r) continue;
       if (r.useCard) useCount += r.useCard.length;
       if (r.damage) dmgCount += r.damage.length;
+      if (r.cardMove) moveCount += r.cardMove.length;
     }
-    const version = rounds.length + "|" + useCount + "|" + dmgCount + "|" + (game && game._smartMarkRev || 0);
+    const version = rounds.length + "|" + useCount + "|" + dmgCount + "|" + moveCount + "|" + (game && game._smartMarkRev || 0);
     if (game._smartHist && game._smartHist.version === version) return game._smartHist;
     const ATK = ["sha", "huosha", "leisha", "bingsha", "juedou", "huogong", "jiedao", "qizha", "jinglei", "tiaoxin", "luanwu"];
     const anti = {}, pro = {}, hit = {}, first = {}, soft = {}, combo = {}, sell = {}, chain = {};
@@ -11208,6 +11208,22 @@ ${str}`);
     // 祝融顺手牵羊魏延，魏延却把她当 0 分路人，手里两张杀直接弃了（r20261211-080837）。
     const CTRL = ["shunshou", "guohe", "lebu", "bingliang", "shishou"];
     const dir = {}, dirMain = {};
+    // 修65：巧变/突袭/反馈这类"技能夺牌"压根不出牌，useCard 里一条记录都没有，
+    // 被夺的人（张角被张郃巧变拿走一张）却一定清楚这是敌意，结果他把两张杀全弃了、一下不还手
+    // （r20261211-103612）。只认真正的"夺取"技能，送牌类（仁德/好施/节命/遗计/缔盟）不算。
+    const THEFT = ["qiaobian", "tuxi", "fankui", "jieying", "jixi"];
+    const moveSkill = (ev) => {
+      try {
+        let cur = ev, guard = 0;
+        while (cur && guard++ < 14) {
+          const nm = cur.name;
+          if (nm && nm !== "lose" && nm !== "loseAsync" && nm !== "gain" && nm !== "gainMultiple" && lib.skill && lib.skill[nm]) return nm;
+          cur = typeof cur.getParent === "function" ? cur.getParent() : null;
+        }
+      } catch (e) {
+      }
+      return "";
+    };
     // 修36：主忠互殴的“配合识别”只在双方都确实是主忠时启用，反贼/内奸打主忠照旧记账。
     const mainId = (x) => x === "zhu" || x === "zhong" || x === "mingzhong";
     const sameMain = (a, b) => !!(a && b && mainId(a.identity) && mainId(b.identity));
@@ -11432,6 +11448,27 @@ ${str}`);
           }
         } catch (e) {
         }
+      }
+      // 修65：cardMove 里配一次 lose/gain，拿到"谁从谁手上拿走什么"。
+      if (round.cardMove && round.cardMove.length) {
+        const loseEv = new Map(), gainBy = new Map();
+        for (const mv of round.cardMove) {
+          if (!mv || !mv.cards || !mv.player) continue;
+          if (mv.name === "lose") {
+            for (const c2 of mv.cards) if (c2 && !loseEv.has(c2)) loseEv.set(c2, mv);
+          } else if (mv.name === "gain") {
+            for (const c2 of mv.cards) if (c2 && !gainBy.has(c2)) gainBy.set(c2, mv.player);
+          }
+        }
+        gainBy.forEach((gainer, card2) => {
+          const lev = loseEv.get(card2);
+          if (!lev || !gainer || lev.player === gainer) return;
+          const sk = moveSkill(lev);
+          if (THEFT.indexOf(sk) < 0) return;
+          dirOnce(lev.player, gainer);
+          const th = game._smartTheftDir || (game._smartTheftDir = []);
+          if (th.length < 40) th.push({ round: game.roundNumber || 0, victim: get.translation(lev.player) || lev.player.name, thief: get.translation(gainer) || gainer.name, skill: get.translation(sk) || sk });
+        });
       }
     }
     for (const m2 of game && game._smartMarks || []) {
@@ -14253,7 +14290,31 @@ ${str}`);
           // 修24：手牌已经超过上限（这回合必弃），再"留着"就是白扔，直接不缓手。
           // 修25：只在开局前 4 轮缓手；此后身份该明不明，继续攥着杀就是摆烂（本地长跑实测第 9~28 轮多次"有杀不出"）。
           // 修26：明显高收益的进攻（final>=2，多为打残血/打主公）不因"身份不明"压掉，否则反贼攥杀不出。
-          if (holdAtt > -0.5 && player.countCards("h") <= player.hp && (game.roundNumber || 1) <= 4 && final < 2) {
+          // 修65：但"横竖要弃"也不能拿来做砍未明身份者的理由——
+          // 孙尚香(内)手里有杀有借刀却一张没打（弃杀没打主，已经表忠），
+          // 伊籍(忠) 4 张手牌上限 2 张，就因为她"杀起来最值"把雷杀拍上去了（r20261211-105532）。
+          // 只对真正有过敌意的人开这个口子：打过我/顺拆过我/技能夺过我牌/立场明显偏低/已被共识锁定。
+          let holdOver = false, holdFoe = false;
+          try {
+            holdOver = player.countCards("h") > player.hp;
+          } catch (e) {
+            holdOver = false;
+          }
+          if (holdOver) {
+            try {
+              holdFoe = !!(get.smartHitMe(player, target) || get.smartSoftHit(player, target) || get.smartDirHit(player, target));
+              if (!holdFoe) holdFoe = (get.smartStance(target) || 0) <= -0.25;
+              if (!holdFoe) holdFoe = get.smartNeiSuspect(player) === target;
+              if (!holdFoe) holdFoe = get.smartNeiEvidence(target, player).score >= 2;
+            } catch (e) {
+              holdFoe = false;
+            }
+          }
+          if (holdAtt > -0.5 && holdOver && !holdFoe) {
+            get.smartBump("unknownHold");
+            return -6;
+          }
+          if (holdAtt > -0.5 && !holdOver && (game.roundNumber || 1) <= 4 && final < 2) {
             try {
               if (get.smartNeiEvidence(target, player).score >= 2) {
                 get.smartBump("neiEvidence");
