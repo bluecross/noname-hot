@@ -1,19 +1,19 @@
 {
-  "ver": "3.0.13",
-  "note": "3.0.13 热更（修65）：技能夺牌（巧变/突袭/反馈…）记定向敌意；手牌超上限不再自动放行砍未明身份者",
-  "built": "2026-12-11 11:07:23",
+  "ver": "3.0.14",
+  "note": "3.0.14 热更（修66）：敌我判别整体收敛——流离/借刀/雷击伤害不计到出牌人；队友贴错乐兵不算进攻；表忠正向加权；主忠缓手门槛收紧",
+  "built": "2026-12-11 12:31:44",
   "files": {
     "noname/get/index.js": {
-      "sha256": "b0d208fcf4936772a2a755cc238b164b1f590ddd37b16ad41ec3767c08e82007",
-      "size": 572235
+      "sha256": "26373634d5efbec0e3ec62d0a3518e9cb7bfec6e7069e8c8db864ef6ec6269ed",
+      "size": 575811
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "df28d85d1f26625e276e1f8c2f5300eb8cdf543378b5e86d3505b356faf4593e",
-      "size": 54846
+      "sha256": "1813286dd531e304171d4c3b5b526bc15f7a2c7b69100321c79f5144cf221481",
+      "size": 56133
     },
     "character/shenhua.js": {
       "sha256": "c1c2c047c7a012bd7df8838fef33983a3678261228f706eb8f420df3caa7ccd5",
