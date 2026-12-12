@@ -7243,10 +7243,13 @@ ${str}`);
   }
   /** 热更自带版本号：APK 里的 game/update.js 换不掉，界面版本与更新说明由这里接管 */
   smartHotBannerVer() {
-    return "3.0.25";
+    return "3.0.26";
   }
   smartHotBannerLog() {
     return [
+    	"※ 3.0.26-hot（修85：排除法认定的内奸＝明确目标，主公不再对装忠内奸干瞪眼）※",
+    	"修【反贼清完却打不出最后一手】：内奸全程装忠时（曹丕局：曹丕→孙策 恒 +3.00、孙策→曹丕 恒 +1.6~+2.0，一次没咬过主公），修82 的「态度 ≥0 一律弃牌」先把主公按住，修83 的「硬证据」又要求「他打过主/打过已明反/立场 ≤−0.25」，装忠内奸一条都不占——于是反贼全死、内奸都锁定了（第7/8轮「直接认定 曹丕」）、主公就是不出那一刀。现在补一条正式证据：反贼已清 + 全场共识锁定的内奸就是此人 + 其余存活非主者全部能被 hard 判成忠（即「除了他没有别人能是内」），三条同时成立就按明确目标放行，含致命一手；缺一条不放行，避免把忠臣锁成内奸乱杀。日志【规则触发】新增「排除法收内」计数。",
+    	"说明：这条只放宽「收人」这一下，反贼没清完时照旧不许碰态度为正的人；排除法没能唯一收窄（比如还有两个说不清的忠位候选）时，仍然只施压不补刀，按你原话「没有明确内奸目标时不能出最后杀人那一手」办。",
     	"※ 3.0.25-hot（修82/83/84：阵营纪律——阵营大于私仇，同伙不互殴，主公不收最后一刀）※",
     	"新【修82 阵营纪律硬闸门】：判敌我从「态度分」改成「阵营」，态度被私仇污染也拦得住。反贼对同伙（已亮明/信念普查像反/打过主公）不得使用杀、决斗、火攻、顺手牵羊、过河拆桥、借刀；主忠对同伙同样禁止，反贼清空前连态度为正的人也不许动；拆/顺队友判定区的乐、兵、闪电仍放行（那是帮忙）。没有合法目标就弃牌，不再拿同伙凑伤害。内奸不受此限，允许没有明确目标时小打一下。",
     	"新【修83 主公不补最后一刀】：反贼没清完，主公/忠臣不打态度为正的人；反贼清完后可以施压、可以平衡局势，但没有「有硬证据的内奸目标」时不许出致命一手（目标残血到这一下会死的杀/决斗/火攻/雷杀全部判死）。",
@@ -8386,7 +8389,7 @@ ${str}`);
       }
     } catch (e) {
     }
-    lines.push(`【规则触发】主公守卫 ${gstats.zhu || 0} 次、AOE 判负 ${gstats.zhuAoe || 0} 次、AOE 主公让行 ${gstats.zhuAoeFree || 0} 次、救人守卫 ${gstats.tao || 0} 次、打内奸守卫 ${gstats.nei || 0} 次、打内奸拦截 ${gstats.neiUse || 0} 次、内奸已咬我方放行 ${gstats.neiPass || 0} 次、内奸残血收人放行 ${gstats.neiOpen || 0} 次、团体牌拦截 ${gstats.group || 0} 次、集智锦囊加成 ${gstats.trickDraw || 0} 次、仁德桃自食压制 ${gstats.rendeTao || 0} 次、酒前置压制 ${gstats.jiuHold || 0} 次、火攻让位无中 ${gstats.huogongWuzhong || 0} 次、反悔 ${gstats.undo || 0} 次、延时锦囊放行 ${gstats.delayFree || 0} 次、延时锦囊出手 ${gstats.delayUse || 0} 次、延时锦囊让位 ${gstats.delayHold || 0} 次、团体牌让位 ${gstats.groupHold || 0} 次、AOE 净收益放行 ${gstats.aoeNet || 0} 次、AOE 净收益拦下 ${gstats.aoeNetNo || 0} 次、仁德溢出送牌 ${gstats.rendeOverflow || 0} 次、狂斧自伤拦截 ${gstats.kuangGuard || 0} 次、防具免疫让位 ${gstats.armor || 0} 次、团体无懈判定 ${gstats.wuxieGroup || 0} 次、残血吃桃 ${gstats.taoEat || 0} 次、身份未明缓手 ${gstats.unknownHold || 0} 次、内奸证据放行 ${gstats.neiEvidence || 0} 次、内奸打主放开 ${gstats.neiZhu || 0} 次、内奸护盾 ${gstats.neiShield || 0} 次、内奸不拆盾 ${gstats.neiLoyalSave || 0} 次、内奸放弃打主 ${gstats.neiZhuHold || 0} 次、内奸装忠收残 ${gstats.neiEndLoyal || 0} 次、内奸压忠 ${gstats.neiPressureLoyal || 0} 次、内奸清忠 ${gstats.neiClearLoyal || 0} 次、内奸收尾护主 ${gstats.neiClearZhuHold || 0} 次、内奸锁定集火 ${gstats.neiLockHit || 0} 次、内奸锁定护忠 ${gstats.neiLockHold || 0} 次、友伤闸门拦下 ${gstats.friendFire || 0} 次、反贼认队友 ${gstats.fanMate || 0} 次、内奸兜底被真打否决 ${gstats.neiHoldHit || 0} 次、拆顺记敌 ${gstats.fanCtrl || 0} 次、技能夺牌记敌 ${gstats.theftDir || 0} 次、转移伤害忽略 ${gstats.transIgnore || 0} 次、友方延时控制降级 ${gstats.allyDelay || 0} 次、表忠减罚 ${gstats.loyalDef || 0} 次、技能打主入账 ${gstats.skillHit || 0} 次、送技能豁免 ${gstats.giftStrike || 0} 次、无据不兜底 ${gstats.foeFloor || 0} 次、反贼清空收内 ${gstats.neiLockHit || 0} 次（按候选目标计数，不是出牌次数）`);
+    lines.push(`【规则触发】主公守卫 ${gstats.zhu || 0} 次、AOE 判负 ${gstats.zhuAoe || 0} 次、AOE 主公让行 ${gstats.zhuAoeFree || 0} 次、救人守卫 ${gstats.tao || 0} 次、打内奸守卫 ${gstats.nei || 0} 次、打内奸拦截 ${gstats.neiUse || 0} 次、内奸已咬我方放行 ${gstats.neiPass || 0} 次、内奸残血收人放行 ${gstats.neiOpen || 0} 次、团体牌拦截 ${gstats.group || 0} 次、集智锦囊加成 ${gstats.trickDraw || 0} 次、仁德桃自食压制 ${gstats.rendeTao || 0} 次、酒前置压制 ${gstats.jiuHold || 0} 次、火攻让位无中 ${gstats.huogongWuzhong || 0} 次、反悔 ${gstats.undo || 0} 次、延时锦囊放行 ${gstats.delayFree || 0} 次、延时锦囊出手 ${gstats.delayUse || 0} 次、延时锦囊让位 ${gstats.delayHold || 0} 次、团体牌让位 ${gstats.groupHold || 0} 次、AOE 净收益放行 ${gstats.aoeNet || 0} 次、AOE 净收益拦下 ${gstats.aoeNetNo || 0} 次、仁德溢出送牌 ${gstats.rendeOverflow || 0} 次、狂斧自伤拦截 ${gstats.kuangGuard || 0} 次、防具免疫让位 ${gstats.armor || 0} 次、团体无懈判定 ${gstats.wuxieGroup || 0} 次、残血吃桃 ${gstats.taoEat || 0} 次、身份未明缓手 ${gstats.unknownHold || 0} 次、内奸证据放行 ${gstats.neiEvidence || 0} 次、排除法收内 ${gstats.clearNeiBlow || 0} 次、内奸打主放开 ${gstats.neiZhu || 0} 次、内奸护盾 ${gstats.neiShield || 0} 次、内奸不拆盾 ${gstats.neiLoyalSave || 0} 次、内奸放弃打主 ${gstats.neiZhuHold || 0} 次、内奸装忠收残 ${gstats.neiEndLoyal || 0} 次、内奸压忠 ${gstats.neiPressureLoyal || 0} 次、内奸清忠 ${gstats.neiClearLoyal || 0} 次、内奸收尾护主 ${gstats.neiClearZhuHold || 0} 次、内奸锁定集火 ${gstats.neiLockHit || 0} 次、内奸锁定护忠 ${gstats.neiLockHold || 0} 次、友伤闸门拦下 ${gstats.friendFire || 0} 次、反贼认队友 ${gstats.fanMate || 0} 次、内奸兜底被真打否决 ${gstats.neiHoldHit || 0} 次、拆顺记敌 ${gstats.fanCtrl || 0} 次、技能夺牌记敌 ${gstats.theftDir || 0} 次、转移伤害忽略 ${gstats.transIgnore || 0} 次、友方延时控制降级 ${gstats.allyDelay || 0} 次、表忠减罚 ${gstats.loyalDef || 0} 次、技能打主入账 ${gstats.skillHit || 0} 次、送技能豁免 ${gstats.giftStrike || 0} 次、无据不兜底 ${gstats.foeFloor || 0} 次、反贼清空收内 ${gstats.neiLockHit || 0} 次（按候选目标计数，不是出牌次数）`);
       // 修59：把"排除法当场定死了谁"写进报告，方便对照日志核账
       try {
         const label59 = { zhu: "主", zhong: "忠", fan: "反", nei: "内" };
@@ -12086,10 +12089,57 @@ ${str}`);
     return false;
   }
   /**
+   * 修85：反贼清空 + 排除法唯一 → 这人就是"明确的内奸"，可以收人。
+   * 病根（曹丕局）：内奸全程装忠（曹丕→孙策 恒 +3.00、孙策→曹丕 恒 +1.6~+2.0），
+   * 主忠侧既没有"态度为负"也没有"打过主"的硬证据，于是修82 的两道闸门把主公钉在原地：
+   * 反贼死光、锁也锁了（第7/8轮"直接认定 曹丕"）、就是打不出最后一手。
+   * 这里把"排除法"补成一种正式证据：
+   *   ① 本视角反贼已清；② 全场共识锁定的内奸就是此人；
+   *   ③ 其余存活、非主公、非此人、非自己者，全部能被 hard 证据判成忠（表忠/亮明忠）。
+   * 三条同时成立，说明"除了他没有别人能是内"，算明确目标；缺一条不放行，
+   * 避免重蹈老逻辑"把忠臣锁成内奸乱杀"的覆辙。
+   */
+  smartClearNeiTarget(viewer, target) {
+    if (!viewer || !target || !game || !game.players) return false;
+    if (get.smartSideOf(viewer) !== "M") return false;
+    try {
+      if ((get.smartFansLeft(viewer) || 0) > 0) return false;
+    } catch (e) {
+      return false;
+    }
+    let lock = null;
+    try {
+      lock = get.smartNeiLock();
+    } catch (e) {
+      lock = null;
+    }
+    if (!lock || lock !== target) return false;
+    const zhu = game.zhu;
+    for (const p of game.players) {
+      if (!p || p === zhu || p === target || p === viewer) continue;
+      let alive = true;
+      try {
+        alive = typeof p.isAlive === "function" ? p.isAlive() : true;
+      } catch (e) {
+        alive = true;
+      }
+      if (!alive) continue;
+      let mate = false;
+      try {
+        mate = !!get.smartIsMate(viewer, p, true);
+      } catch (e) {
+        mate = false;
+      }
+      if (!mate) return false;
+    }
+    return true;
+  }
+  /**
    * 修82/83 出牌硬闸门：按"阵营"而不是"态度"拦截，态度被污染也拦得住。
    *  ① 同阵营不许动手（反贼不拆反贼、主忠不砍主忠）——没有可打的目标就弃牌，交给弃牌阶段；
    *  ② 主忠在反贼清空前，不打态度为正的人；
-   *  ③ 反贼清空后，没有"有硬证据的内奸锁定目标"时不许补最后一刀（可以非致命施压，不许收人）。
+   *  ③ 反贼清空后，只有"排除法唯一认定的内奸（修85）／有硬证据的内奸锁定目标"才许收人，
+   *     其余局面只许非致命施压、不许补最后一刀。
    * 内奸不设限（允许没有明确目标时小打一下）。
    * 返回 null 放行；返回数值则直接当估值（强负值，加成翻不回来）。
    */
@@ -12107,6 +12157,20 @@ ${str}`);
     if (get.smartIsMate(viewer, target)) {
       get.smartBump("campMate");
       return hardBase + pen;
+    }
+    // 修85：排除法唯一认定的内奸＝明确目标，直接放行（含致命一手）。
+    // 必须排在下面的"态度 ≥0 一律弃牌"之前，否则装忠的内奸永远打不出去。
+    if (sv === "M") {
+      let clearNei = false;
+      try {
+        clearNei = get.smartClearNeiTarget(viewer, target);
+      } catch (e) {
+        clearNei = false;
+      }
+      if (clearNei) {
+        get.smartBump("clearNeiBlow");
+        return null;
+      }
     }
     // 修82-补：只打"明确的敌人"。态度 ≥0 说明我手上没有任何他害我的证据（开局同伙、路人都是 0.00），
     // 这时候出手就是"没有明确目标还打"，按用户口径应当弃牌。内奸在函数开头已放行，不受此限。
