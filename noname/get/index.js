@@ -7243,10 +7243,15 @@ ${str}`);
   }
   /** 热更自带版本号：APK 里的 game/update.js 换不掉，界面版本与更新说明由这里接管 */
   smartHotBannerVer() {
-    return "3.0.29";
+    return "3.0.30";
   }
   smartHotBannerLog() {
     return [
+    	"※ 3.0.30-hot（修89/90/91：技能跳反要入账 + 不偷自己人 + 空过留证据）※",
+    	"修【反贼偷反贼（张辽突袭标乐进）】：标乐进(fan)第1轮就用【骁果】弃杀把主公蔡琰打掉 1 血，全场都看见他已经跳反；但技能伤害的 useCard 是空的、damage 事件也不带原牌，修66b「只认自己直接出过的牌」把这条证据整条滤掉，于是张辽(fan)眼里他还是 0.00，【突袭】随手从自己人手里摸走一张牌。现在「不带原牌的伤害」（技能伤害）照旧不算转移/反弹，但会进敌意账本；铁索传导、流离、借刀那类带原牌的仍然排除。日志计数改名「技能伤害入账」。",
+    	"修【同伙认领补技能这条】：反贼认队友原来只认「知彼为反」和「打过主公的牌」，技能打主公（骁果/强袭/离间/驱虎）不算，所以跳反的人反而被当成路人。现在技能打过主公也算公开跳反证据，同伙立刻拿到 +3.2 保底，阵营闸门自然拦住偷牌、顺拆、杀。",
+    	"修【突袭目标不许是队友】：突袭 AI 直接用 `1 - 态度` 排名，队友态度 0.00 时和路人并列第一。现在同伙一律 −100 出局，阵营纪律优先于收益。",
+    	"修【空过留证据】：出牌阶段一张进攻牌没出时，「摆烂」记录里补上「最强目标是誰、当时对他什么态度」，下次再出现曹丕那种攥着杀和顺手弃牌，可以直接看出是被闸门压成负分、还是根本够不到。",
     	"※ 3.0.29-hot（修87 重做：底牌不进态度——身份没公开的人一律从 0 起算）※",
     	"修【反贼对装忠内奸莫名 −1.90】：标乐进那一局，乐进一次没打过反、还在装忠，张角对他的态度却是 −1.90，反四个全亮明也不敢收这个 1 血的「敌人」。根因不是阈值：态度计算里混进了底牌（先按「他是内」扣立场分）。现在除了主公（全场公开）和知彼/亮明/阵亡公开的人，其余人态度一律从 0 起算，只让公开行为加减分；反过来，谁公开帮过主（救主、递牌、无懈保主）就按 −1.8 记成对立面，跟底牌里是忠是内无关。日志新增「反见帮主」计数。",
     	"说明：撤销 3.0.28 的「残血收人豁免」（那是拿阈值盖病根），也撤销「1 血就无条件打」这类特判。",
@@ -8415,7 +8420,7 @@ ${str}`);
       }
     } catch (e) {
     }
-    lines.push(`【规则触发】主公守卫 ${gstats.zhu || 0} 次、AOE 判负 ${gstats.zhuAoe || 0} 次、AOE 主公让行 ${gstats.zhuAoeFree || 0} 次、救人守卫 ${gstats.tao || 0} 次、打内奸守卫 ${gstats.nei || 0} 次、打内奸拦截 ${gstats.neiUse || 0} 次、内奸已咬我方放行 ${gstats.neiPass || 0} 次、内奸残血收人放行 ${gstats.neiOpen || 0} 次、团体牌拦截 ${gstats.group || 0} 次、集智锦囊加成 ${gstats.trickDraw || 0} 次、仁德桃自食压制 ${gstats.rendeTao || 0} 次、酒前置压制 ${gstats.jiuHold || 0} 次、火攻让位无中 ${gstats.huogongWuzhong || 0} 次、反悔 ${gstats.undo || 0} 次、延时锦囊放行 ${gstats.delayFree || 0} 次、延时锦囊出手 ${gstats.delayUse || 0} 次、延时锦囊让位 ${gstats.delayHold || 0} 次、团体牌让位 ${gstats.groupHold || 0} 次、AOE 净收益放行 ${gstats.aoeNet || 0} 次、AOE 净收益拦下 ${gstats.aoeNetNo || 0} 次、仁德溢出送牌 ${gstats.rendeOverflow || 0} 次、狂斧自伤拦截 ${gstats.kuangGuard || 0} 次、防具免疫让位 ${gstats.armor || 0} 次、团体无懈判定 ${gstats.wuxieGroup || 0} 次、残血吃桃 ${gstats.taoEat || 0} 次、身份未明缓手 ${gstats.unknownHold || 0} 次、内奸证据放行 ${gstats.neiEvidence || 0} 次、排除法收内 ${gstats.clearNeiBlow || 0} 次、内奸站位压主忠 ${gstats.neiBalM || 0} 次、内奸站位压反 ${gstats.neiBalF || 0} 次、内奸打主放开 ${gstats.neiZhu || 0} 次、内奸护盾 ${gstats.neiShield || 0} 次、内奸不拆盾 ${gstats.neiLoyalSave || 0} 次、内奸放弃打主 ${gstats.neiZhuHold || 0} 次、内奸装忠收残 ${gstats.neiEndLoyal || 0} 次、内奸压忠 ${gstats.neiPressureLoyal || 0} 次、内奸清忠 ${gstats.neiClearLoyal || 0} 次、内奸收尾护主 ${gstats.neiClearZhuHold || 0} 次、内奸锁定集火 ${gstats.neiLockHit || 0} 次、内奸锁定护忠 ${gstats.neiLockHold || 0} 次、友伤闸门拦下 ${gstats.friendFire || 0} 次、反贼认队友 ${gstats.fanMate || 0} 次、内奸兜底被真打否决 ${gstats.neiHoldHit || 0} 次、拆顺记敌 ${gstats.fanCtrl || 0} 次、技能夺牌记敌 ${gstats.theftDir || 0} 次、转移伤害忽略 ${gstats.transIgnore || 0} 次、友方延时控制降级 ${gstats.allyDelay || 0} 次、表忠减罚 ${gstats.loyalDef || 0} 次、技能打主入账 ${gstats.skillHit || 0} 次、送技能豁免 ${gstats.giftStrike || 0} 次、无据不兜底 ${gstats.foeFloor || 0} 次、反见帮主 ${gstats.fanSeesLoyal || 0} 次、反贼清空收内 ${gstats.neiLockHit || 0} 次（按候选目标计数，不是出牌次数）`);
+    lines.push(`【规则触发】主公守卫 ${gstats.zhu || 0} 次、AOE 判负 ${gstats.zhuAoe || 0} 次、AOE 主公让行 ${gstats.zhuAoeFree || 0} 次、救人守卫 ${gstats.tao || 0} 次、打内奸守卫 ${gstats.nei || 0} 次、打内奸拦截 ${gstats.neiUse || 0} 次、内奸已咬我方放行 ${gstats.neiPass || 0} 次、内奸残血收人放行 ${gstats.neiOpen || 0} 次、团体牌拦截 ${gstats.group || 0} 次、集智锦囊加成 ${gstats.trickDraw || 0} 次、仁德桃自食压制 ${gstats.rendeTao || 0} 次、酒前置压制 ${gstats.jiuHold || 0} 次、火攻让位无中 ${gstats.huogongWuzhong || 0} 次、反悔 ${gstats.undo || 0} 次、延时锦囊放行 ${gstats.delayFree || 0} 次、延时锦囊出手 ${gstats.delayUse || 0} 次、延时锦囊让位 ${gstats.delayHold || 0} 次、团体牌让位 ${gstats.groupHold || 0} 次、AOE 净收益放行 ${gstats.aoeNet || 0} 次、AOE 净收益拦下 ${gstats.aoeNetNo || 0} 次、仁德溢出送牌 ${gstats.rendeOverflow || 0} 次、狂斧自伤拦截 ${gstats.kuangGuard || 0} 次、防具免疫让位 ${gstats.armor || 0} 次、团体无懈判定 ${gstats.wuxieGroup || 0} 次、残血吃桃 ${gstats.taoEat || 0} 次、身份未明缓手 ${gstats.unknownHold || 0} 次、内奸证据放行 ${gstats.neiEvidence || 0} 次、排除法收内 ${gstats.clearNeiBlow || 0} 次、内奸站位压主忠 ${gstats.neiBalM || 0} 次、内奸站位压反 ${gstats.neiBalF || 0} 次、内奸打主放开 ${gstats.neiZhu || 0} 次、内奸护盾 ${gstats.neiShield || 0} 次、内奸不拆盾 ${gstats.neiLoyalSave || 0} 次、内奸放弃打主 ${gstats.neiZhuHold || 0} 次、内奸装忠收残 ${gstats.neiEndLoyal || 0} 次、内奸压忠 ${gstats.neiPressureLoyal || 0} 次、内奸清忠 ${gstats.neiClearLoyal || 0} 次、内奸收尾护主 ${gstats.neiClearZhuHold || 0} 次、内奸锁定集火 ${gstats.neiLockHit || 0} 次、内奸锁定护忠 ${gstats.neiLockHold || 0} 次、友伤闸门拦下 ${gstats.friendFire || 0} 次、反贼认队友 ${gstats.fanMate || 0} 次、内奸兜底被真打否决 ${gstats.neiHoldHit || 0} 次、拆顺记敌 ${gstats.fanCtrl || 0} 次、技能夺牌记敌 ${gstats.theftDir || 0} 次、转移伤害忽略 ${gstats.transIgnore || 0} 次、友方延时控制降级 ${gstats.allyDelay || 0} 次、表忠减罚 ${gstats.loyalDef || 0} 次、技能伤害入账 ${gstats.skillHit || 0} 次、送技能豁免 ${gstats.giftStrike || 0} 次、无据不兜底 ${gstats.foeFloor || 0} 次、反见帮主 ${gstats.fanSeesLoyal || 0} 次、反贼清空收内 ${gstats.neiLockHit || 0} 次（按候选目标计数，不是出牌次数）`);
       // 修59：把"排除法当场定死了谁"写进报告，方便对照日志核账
       try {
         const label59 = { zhu: "主", zhong: "忠", fan: "反", nei: "内" };
@@ -10627,19 +10632,34 @@ ${str}`);
     try {
       const bits = [];
       for (const c of hand.slice(0, 6)) {
-        let best = -99;
+        let best = -99, bestP = null;
         _status.smartLogQuiet = true;
         try {
           for (const p2 of game.players) {
             if (!p2 || p2 === player || (p2.isAlive && !p2.isAlive())) continue;
             if (typeof player.canUse === "function" && !player.canUse(c, p2)) continue;
             const e2 = get.effect(p2, c, player, player);
-            if (typeof e2 === "number" && e2 > best) best = e2;
+            if (typeof e2 === "number" && e2 > best) {
+              best = e2;
+              bestP = p2;
+            }
           }
         } catch (e2) {
         }
         _status.smartLogQuiet = false;
-        bits.push((get.translation(c) || c.name) + ":" + (best > -99 ? best.toFixed(2) : "无目标"));
+        // 修91：把"最强的那个目标是谁、当时对他什么态度"一起写出来，
+        // 这样"空过却自以为有牌可出"的局能一眼看出是够不到、还是被哪道闸门压成负分。
+        let tail = "";
+        if (best > -99 && bestP) {
+          let a91 = 0;
+          try {
+            a91 = cache.get.attitude(player, bestP);
+          } catch (e91) {
+            a91 = 0;
+          }
+          tail = "→" + (get.translation(bestP) || bestP.name) + "(att=" + a91.toFixed(2) + ")";
+        }
+        bits.push((get.translation(c) || c.name) + ":" + (best > -99 ? best.toFixed(2) : "无目标") + tail);
       }
       if (bits.length) detail = "｜" + bits.join(" ");
     } catch (e2) {
@@ -11186,11 +11206,27 @@ ${str}`);
           const tgt = evt.player;
           const num = evt.num || 1;
           if (!tgt || tgt === player || num <= 0) continue;
-          if (!directT[keyOf(tgt)]) continue;
+          // 修89：技能直接造成的伤害也是全场都看得见的敌意。
+          // 张辽局：标乐进(fan)用【骁果】弃杀打主公蔡琰，useCard 里没有这张牌、damage 事件的 card 也是空，
+          // 修66b 的"只认自己直接出过的牌"就把他整条跳反证据滤掉了——张辽眼里他仍是 0.00，
+          // 【突袭】顺手偷了自己人一张牌。现在把"没有原牌"的伤害（即技能伤害）补进账本；
+          // 铁索传导 / 流离 / 借刀转移都带原牌，仍然排除在外。
+          let skillDmg89 = false;
+          if (!directT[keyOf(tgt)]) {
+            const cn89 = evt.card && evt.card.name;
+            if (cn89) continue;
+            skillDmg89 = true;
+          }
           const side = get.smartEvidenceSide(tgt);
           if (side === "?") continue;
           if (side === "M" && (roundRetal || isRetaliation(tgt, ri))) continue;
           add(tgt, side, "dmg", ri, num);
+          if (skillDmg89) {
+            try {
+              get.smartBump("skillHit");
+            } catch (e) {
+            }
+          }
         }
       }
       if (round.cardMove && round.cardMove.length) {
@@ -12094,6 +12130,12 @@ ${str}`);
       try {
         const h = get.smartHurtMain(target) || { dmg: 0, ctrl: 0 };
         if ((h.dmg || 0) >= 1 || (h.ctrl || 0) >= 1) return true;
+      } catch (e) {
+      }
+      // 修90：技能打主公（骁果/强袭/离间/驱虎…）同样是"已经跳反"的公开证据，
+      // 不必等它落进伤害账本。这就是张辽偷标乐进牌那一局的缺口。
+      try {
+        if (get.smartSkillHitMain(target)) return true;
       } catch (e) {
       }
       // 信念普查只用来"别打"，不用来"给正分"：那两局反贼把华佗(忠)普查成同伙，

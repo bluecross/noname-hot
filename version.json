@@ -1,19 +1,19 @@
 {
-  "ver": "3.0.27",
-  "note": "3.0.27 热更（修86）：内奸按局势站位（反弱/反清则压主忠，反强则压反），乐不思蜀/兵粮寸断纳入阵营闸门，同伙不再互相贴乐",
-  "built": "2026-12-12 12:02:28",
+  "ver": "3.0.30",
+  "note": "3.0.30 热更（修89/90/91）：技能跳反进账本、突袭不点队友、空过留证据",
+  "built": "2026-12-12 15:46:03",
   "files": {
     "noname/get/index.js": {
-      "sha256": "d66475ba171e3e31b0b6710617f902f1a44e745e20bc78d7e8278d64d521d97e",
-      "size": 630936
+      "sha256": "e8c129f61cae8400de464b49d3224fbbc4753a9e4fed3389e36834ffb46124c4",
+      "size": 637373
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "2d8cd857f3b0248ad4aba765ab3bc6aa4b1be819b4e3374f00e0a799b284a360",
-      "size": 66603
+      "sha256": "8fa7a67a2117cebd7b45f9176961c85112e9c1ad1d3b69fc9d99866772c44d8f",
+      "size": 69125
     },
     "card/jiubian.js": {
       "sha256": "5e506acfe7a863c952fc1ae612eb2bdac34d62694ae5a5812a28b16930d970e5",
