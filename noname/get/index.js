@@ -7243,10 +7243,13 @@ ${str}`);
   }
   /** 热更自带版本号：APK 里的 game/update.js 换不掉，界面版本与更新说明由这里接管 */
   smartHotBannerVer() {
-    return "3.0.26";
+    return "3.0.27";
   }
   smartHotBannerLog() {
     return [
+    	"※ 3.0.27-hot（修86：内奸按局势站位 + 乐/兵进阵营闸门）※",
+    	"修【内奸天然帮主忠】：张昭局里 2 反 2 忠还在时，内奸连着用【固政】把 32 次弃牌还给主忠、手里有杀也不出。现在内奸按存活人数站位：反已清或反比主忠少 → 压主忠（帮反）；反比主忠多 → 压反（帮主忠）；2v2/3v3 主公有体力优势照样压主忠；只有开局 4v4 均势才继续装忠。压的那一边态度扣 2.5，出牌、固政、直谏的目标选择跟着走。只数自己合法知道的身份，不偷看底牌。日志新增「内奸站位压主忠/压反」计数。",
+    	"修【忠臣给自己的忠臣贴乐】：袁术(忠) 第18轮对荀彧(忠) 用【乐不思蜀】。修82 的阵营闸门原来只覆盖杀/决斗/火攻/顺/拆/借刀，延时锦囊漏在外面。现在【乐不思蜀】【兵粮寸断】也进闸门：同伙一律拦，反贼清空前也不许贴态度为正的人，只有内奸不受限（该他平衡局势）。",
     	"※ 3.0.26-hot（修85：排除法认定的内奸＝明确目标，主公不再对装忠内奸干瞪眼）※",
     	"修【反贼清完却打不出最后一手】：内奸全程装忠时（曹丕局：曹丕→孙策 恒 +3.00、孙策→曹丕 恒 +1.6~+2.0，一次没咬过主公），修82 的「态度 ≥0 一律弃牌」先把主公按住，修83 的「硬证据」又要求「他打过主/打过已明反/立场 ≤−0.25」，装忠内奸一条都不占——于是反贼全死、内奸都锁定了（第7/8轮「直接认定 曹丕」）、主公就是不出那一刀。现在补一条正式证据：反贼已清 + 全场共识锁定的内奸就是此人 + 其余存活非主者全部能被 hard 判成忠（即「除了他没有别人能是内」），三条同时成立就按明确目标放行，含致命一手；缺一条不放行，避免把忠臣锁成内奸乱杀。日志【规则触发】新增「排除法收内」计数。",
     	"说明：这条只放宽「收人」这一下，反贼没清完时照旧不许碰态度为正的人；排除法没能唯一收窄（比如还有两个说不清的忠位候选）时，仍然只施压不补刀，按你原话「没有明确内奸目标时不能出最后杀人那一手」办。",
@@ -8407,7 +8410,7 @@ ${str}`);
       }
     } catch (e) {
     }
-    lines.push(`【规则触发】主公守卫 ${gstats.zhu || 0} 次、AOE 判负 ${gstats.zhuAoe || 0} 次、AOE 主公让行 ${gstats.zhuAoeFree || 0} 次、救人守卫 ${gstats.tao || 0} 次、打内奸守卫 ${gstats.nei || 0} 次、打内奸拦截 ${gstats.neiUse || 0} 次、内奸已咬我方放行 ${gstats.neiPass || 0} 次、内奸残血收人放行 ${gstats.neiOpen || 0} 次、团体牌拦截 ${gstats.group || 0} 次、集智锦囊加成 ${gstats.trickDraw || 0} 次、仁德桃自食压制 ${gstats.rendeTao || 0} 次、酒前置压制 ${gstats.jiuHold || 0} 次、火攻让位无中 ${gstats.huogongWuzhong || 0} 次、反悔 ${gstats.undo || 0} 次、延时锦囊放行 ${gstats.delayFree || 0} 次、延时锦囊出手 ${gstats.delayUse || 0} 次、延时锦囊让位 ${gstats.delayHold || 0} 次、团体牌让位 ${gstats.groupHold || 0} 次、AOE 净收益放行 ${gstats.aoeNet || 0} 次、AOE 净收益拦下 ${gstats.aoeNetNo || 0} 次、仁德溢出送牌 ${gstats.rendeOverflow || 0} 次、狂斧自伤拦截 ${gstats.kuangGuard || 0} 次、防具免疫让位 ${gstats.armor || 0} 次、团体无懈判定 ${gstats.wuxieGroup || 0} 次、残血吃桃 ${gstats.taoEat || 0} 次、身份未明缓手 ${gstats.unknownHold || 0} 次、内奸证据放行 ${gstats.neiEvidence || 0} 次、排除法收内 ${gstats.clearNeiBlow || 0} 次、内奸打主放开 ${gstats.neiZhu || 0} 次、内奸护盾 ${gstats.neiShield || 0} 次、内奸不拆盾 ${gstats.neiLoyalSave || 0} 次、内奸放弃打主 ${gstats.neiZhuHold || 0} 次、内奸装忠收残 ${gstats.neiEndLoyal || 0} 次、内奸压忠 ${gstats.neiPressureLoyal || 0} 次、内奸清忠 ${gstats.neiClearLoyal || 0} 次、内奸收尾护主 ${gstats.neiClearZhuHold || 0} 次、内奸锁定集火 ${gstats.neiLockHit || 0} 次、内奸锁定护忠 ${gstats.neiLockHold || 0} 次、友伤闸门拦下 ${gstats.friendFire || 0} 次、反贼认队友 ${gstats.fanMate || 0} 次、内奸兜底被真打否决 ${gstats.neiHoldHit || 0} 次、拆顺记敌 ${gstats.fanCtrl || 0} 次、技能夺牌记敌 ${gstats.theftDir || 0} 次、转移伤害忽略 ${gstats.transIgnore || 0} 次、友方延时控制降级 ${gstats.allyDelay || 0} 次、表忠减罚 ${gstats.loyalDef || 0} 次、技能打主入账 ${gstats.skillHit || 0} 次、送技能豁免 ${gstats.giftStrike || 0} 次、无据不兜底 ${gstats.foeFloor || 0} 次、反贼清空收内 ${gstats.neiLockHit || 0} 次（按候选目标计数，不是出牌次数）`);
+    lines.push(`【规则触发】主公守卫 ${gstats.zhu || 0} 次、AOE 判负 ${gstats.zhuAoe || 0} 次、AOE 主公让行 ${gstats.zhuAoeFree || 0} 次、救人守卫 ${gstats.tao || 0} 次、打内奸守卫 ${gstats.nei || 0} 次、打内奸拦截 ${gstats.neiUse || 0} 次、内奸已咬我方放行 ${gstats.neiPass || 0} 次、内奸残血收人放行 ${gstats.neiOpen || 0} 次、团体牌拦截 ${gstats.group || 0} 次、集智锦囊加成 ${gstats.trickDraw || 0} 次、仁德桃自食压制 ${gstats.rendeTao || 0} 次、酒前置压制 ${gstats.jiuHold || 0} 次、火攻让位无中 ${gstats.huogongWuzhong || 0} 次、反悔 ${gstats.undo || 0} 次、延时锦囊放行 ${gstats.delayFree || 0} 次、延时锦囊出手 ${gstats.delayUse || 0} 次、延时锦囊让位 ${gstats.delayHold || 0} 次、团体牌让位 ${gstats.groupHold || 0} 次、AOE 净收益放行 ${gstats.aoeNet || 0} 次、AOE 净收益拦下 ${gstats.aoeNetNo || 0} 次、仁德溢出送牌 ${gstats.rendeOverflow || 0} 次、狂斧自伤拦截 ${gstats.kuangGuard || 0} 次、防具免疫让位 ${gstats.armor || 0} 次、团体无懈判定 ${gstats.wuxieGroup || 0} 次、残血吃桃 ${gstats.taoEat || 0} 次、身份未明缓手 ${gstats.unknownHold || 0} 次、内奸证据放行 ${gstats.neiEvidence || 0} 次、排除法收内 ${gstats.clearNeiBlow || 0} 次、内奸站位压主忠 ${gstats.neiBalM || 0} 次、内奸站位压反 ${gstats.neiBalF || 0} 次、内奸打主放开 ${gstats.neiZhu || 0} 次、内奸护盾 ${gstats.neiShield || 0} 次、内奸不拆盾 ${gstats.neiLoyalSave || 0} 次、内奸放弃打主 ${gstats.neiZhuHold || 0} 次、内奸装忠收残 ${gstats.neiEndLoyal || 0} 次、内奸压忠 ${gstats.neiPressureLoyal || 0} 次、内奸清忠 ${gstats.neiClearLoyal || 0} 次、内奸收尾护主 ${gstats.neiClearZhuHold || 0} 次、内奸锁定集火 ${gstats.neiLockHit || 0} 次、内奸锁定护忠 ${gstats.neiLockHold || 0} 次、友伤闸门拦下 ${gstats.friendFire || 0} 次、反贼认队友 ${gstats.fanMate || 0} 次、内奸兜底被真打否决 ${gstats.neiHoldHit || 0} 次、拆顺记敌 ${gstats.fanCtrl || 0} 次、技能夺牌记敌 ${gstats.theftDir || 0} 次、转移伤害忽略 ${gstats.transIgnore || 0} 次、友方延时控制降级 ${gstats.allyDelay || 0} 次、表忠减罚 ${gstats.loyalDef || 0} 次、技能打主入账 ${gstats.skillHit || 0} 次、送技能豁免 ${gstats.giftStrike || 0} 次、无据不兜底 ${gstats.foeFloor || 0} 次、反贼清空收内 ${gstats.neiLockHit || 0} 次（按候选目标计数，不是出牌次数）`);
       // 修59：把"排除法当场定死了谁"写进报告，方便对照日志核账
       try {
         const label59 = { zhu: "主", zhong: "忠", fan: "反", nei: "内" };
@@ -12107,6 +12110,39 @@ ${str}`);
     return false;
   }
   /**
+   * 修86：内奸站位。内奸不是"天然帮主忠"，要按局势平衡（用户口径：
+   * 「两反两忠还在时，内应该站反那边」）：
+   *   反贼清空 / 反比主忠少 → 压主忠（帮反）；
+   *   反比主忠多 → 压反（帮主忠）；
+   *   人数持平且还剩 2~3 人 → 主公有体力优势，照样压主忠；
+   *   开局 4v4 均势 → 返回 null，继续装忠，两边都只小打。
+   * 只数"自己合法知道"的身份（smartKnowId），不偷看底牌。
+   * 返回 "M" = 该压主忠，"F" = 该压反。
+   */
+  smartNeiSide(viewer) {
+    if (!viewer || get.smartSideOf(viewer) !== "N") return null;
+    if (!game || !game.players) return null;
+    let fans = 0, mains = 0;
+    for (const p of game.players) {
+      if (!p || p === viewer) continue;
+      if (typeof p.isAlive === "function" && !p.isAlive()) continue;
+      let id = "";
+      try {
+        id = get.smartKnowId(viewer, p);
+      } catch (e) {
+        id = "";
+      }
+      if (id === "fan") fans++;
+      else if (id === "zhu" || id === "zhong" || id === "mingzhong") mains++;
+    }
+    if (mains <= 0) return null;
+    if (fans <= 0) return "M";
+    if (fans < mains) return "M";
+    if (fans > mains) return "F";
+    if (fans <= 3) return "M";
+    return null;
+  }
+  /**
    * 修85：反贼清空 + 排除法唯一 → 这人就是"明确的内奸"，可以收人。
    * 病根（曹丕局）：内奸全程装忠（曹丕→孙策 恒 +3.00、孙策→曹丕 恒 +1.6~+2.0），
    * 主忠侧既没有"态度为负"也没有"打过主"的硬证据，于是修82 的两道闸门把主公钉在原地：
@@ -12167,7 +12203,7 @@ ${str}`);
     const sv = get.smartSideOf(viewer);
     if (!sv || sv === "N") return null;
     const name = card.name;
-    const off = get._smartCampOff || (get._smartCampOff = ["sha", "huosha", "leisha", "bingsha", "juedou", "huogong", "shunshou", "guohe", "jiedao"]);
+    const off = get._smartCampOff || (get._smartCampOff = ["sha", "huosha", "leisha", "bingsha", "juedou", "huogong", "shunshou", "guohe", "jiedao", "lebu", "bingliang"]);
     if (off.indexOf(name) < 0) return null;
     if ((name === "shunshou" || name === "guohe") && typeof target.countCards === "function" && target.countCards("j") > 0) return null;
     const hardBase = typeof final === "number" && !isNaN(final) ? Math.min(final, 0) : 0;
@@ -12382,6 +12418,24 @@ ${str}`);
       if (giveFloor) {
         get.smartBump("campMateFloor");
         return Math.max(att, baseMate);
+      }
+    }
+    // 修86：内奸按局势站位，不再"天然帮主忠"。
+    // 张昭局：2 反 2 忠还在时他连着用【固政】把牌还给主忠 32 次、该出的杀也不出；
+    // 现在按存活人数定该压哪边，压的那一边态度扣 2.5，技能/出牌的目标选择自然跟着走。
+    if (idFrom === "nei" && idTo) {
+      let neiSide = null;
+      try {
+        neiSide = get.smartNeiSide(from);
+      } catch (e) {
+        neiSide = null;
+      }
+      if (neiSide === "M" && isMainId(idTo)) {
+        get.smartBump("neiBalM");
+        att -= 2.5;
+      } else if (neiSide === "F" && idTo === "fan") {
+        get.smartBump("neiBalF");
+        att -= 2.5;
       }
     }
     if (!idTo) {
@@ -15702,7 +15756,7 @@ ${str}`);
     // 对态度 ≥1（明确友军）的目标用【杀】系/【决斗】/【火攻】，判为极差，宁可不打。
     // 例外：① 被 [内奸锁定] 的共识目标（修48/49 集火要靠它）；② 内奸自己（收官要杀主公）。
     if (lib.smartAI !== false && !linking && target && target !== player && typeof card === "object" && player && (!player2 || player2 === player)) {
-      const ffNames = get._smartFfNames || (get._smartFfNames = ["sha", "huosha", "leisha", "bingsha", "juedou", "huogong", "shunshou", "guohe", "jiedao"]);
+      const ffNames = get._smartFfNames || (get._smartFfNames = ["sha", "huosha", "leisha", "bingsha", "juedou", "huogong", "shunshou", "guohe", "jiedao", "lebu", "bingliang"]);
       if (ffNames.indexOf(card.name) >= 0) {
         // 修82：拆/顺队友判定区的乐、兵、闪电是帮忙，不归闸门管
         const jHelp = (card.name === "shunshou" || card.name === "guohe") && typeof target.countCards === "function" && target.countCards("j") > 0;
