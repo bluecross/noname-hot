@@ -8048,7 +8048,25 @@ ${str}`);
       try {
         const vw = game.zhu || game.me || null;
         wipedOn = !!(vw && get.smartFansWiped(vw));
-        if (wipedOn) wipedWho = get.smartNeiSuspect(vw);
+        if (wipedOn) {
+          wipedWho = get.smartNeiSuspect(vw);
+          // 修85-日志：疑犯排行走的是"逐人算嫌疑"，遇到并列就报"暂无人可定"；
+          // 而认定走的是 smartNeiLock 的共识锁。两处口径不一致时（曹丕局：
+          // 认定记录写"直接认定 曹丕"、排行却写"暂无人可定"），以锁定为准，避免自相矛盾。
+          if (!wipedWho) {
+            let lk = null;
+            try {
+              lk = game._smartNeiLock || null;
+              if (!lk || !lk.who) {
+                void get.smartNeiLock();
+                lk = game._smartNeiLock || null;
+              }
+            } catch (e) {
+              lk = null;
+            }
+            if (lk && lk.who) wipedWho = lk.who;
+          }
+        }
       } catch (e) {
         wipedWho = null;
       }
@@ -8444,7 +8462,7 @@ ${str}`);
         }
       } catch (e) {
       }
-      lines.push(`【AOE 判定明细】`);
+      lines.push(`【AOE 判定明细】（候选级记录：被 AOE 净收益闸门拦下的候选也列在这里，净<0 基本都是拦下的那一下，不代表已经打出去）`);
       for (const a of aoeDbg) lines.push(`  第${a.round}轮 ${a.who} 的${get.translation(a.card)}：敌命中${a.eHits} 己命中${a.aHits} 敌方收益${Math.round(a.enemy * 10) / 10} 己方损失${Math.round(a.ally * 10) / 10} 净${Math.round(a.net * 10) / 10}`);
     }
     lines.push(`【团体牌自检】五谷丰登/桃园结义 净亏 ${groupHits.length} 条（己方受益人数少于敌方即为亏）`);
