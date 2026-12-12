@@ -7251,10 +7251,18 @@ ${str}`);
   }
   /** 热更自带版本号：APK 里的 game/update.js 换不掉，界面版本与更新说明由这里接管 */
   smartHotBannerVer() {
-    return "3.0.34";
+    return "3.0.35";
   }
   smartHotBannerLog() {
     return [
+    	"※ 3.0.35-hot（修95：只用看得见的出牌判敌我）※",
+    	"修【主公看不见「杀我忠臣的人」】：袁术两刀砍死郭嘉(忠)、顺手拆赵云、还给主公贴乐，刘备眼里他全程 +4.00，第 4 轮【仁德】送了两张闪。病根在身份账本只把「已公开的反贼」归到反侧，忠臣阵亡公开后仍留在「未知」，杀忠臣这条最硬的跳反证据一直落不进账本。现在身份一旦公开（亮明或阵亡）就按公开身份归档，伤害直接记进主忠侧，主忠视角 −5；有过敌对硬证据的人不再被「表忠」抬回 +4 队友档。",
+    	"修【拆主公被判成「还手」】：主公开局一个南蛮，之后谁拆主公都被算成回合内还手而豁免。夏侯惇拆完主公，标乐进眼里他还是 0.00，顺手牵羊转头去顺下家的路人。现在群体牌（南蛮/万箭/乱武/乱击）不再给全场发还手豁免，对主公本尊的进攻也没有「还手」一说。",
+    	"修【硬证据被早退闸门吃掉】：打主公的证据原来只在加分段里算，零分的人先被「没线索就原样返回」放走，−5 永远执行不到（3.0.34 六局「打反明证」恒 0、同阵营出手反升到 2.00/局）。现在硬证据提前到闸门之前计算。",
+    	"修【主公对忠臣一怒屠城】：曹仁帮主公拆判定区的乐，被记成打主公、直接 −5，孙权连打 9 手把自家忠臣砍了。证据改分级：伤害/技能/杀类 −5，只拆顺乐兵 −1.5。",
+    	"修【反贼乱咬】：反贼打反贼会被记成「他打过反」→ 证明他是忠 → 全体再打他，自我放大（孙坚↔夏侯渊 双向从 +4.75 滚到 −5.85，一局互砍 7 手）。现在既没打疼主公、也没打过已亮明反贼、也没帮过主的人，最高只算 −1.5 摩擦 / −2.2 路人，不进 −5 死敌档；反贼出手门槛同步为 −2.2，摩擦不再开打。",
+    	"修【反贼把主公当同伙】：主公身份全场公开，结构上不可能是反贼队友。信念普查偶尔把主公算成反，一局里四个反贼对主公同一轮全变 +3.20 保底，反手给主公送无懈。现在同伙认领硬性排除主公。",
+    	"日志新增「反贼无明证弃手 / 反贼摩擦熔断」两条计数。",
     	"※ 3.0.34-hot（修94：残血不弃桃、五谷看人无懈）※",
     	"修【反/忠一起摆烂弃杀，态度全 0.00】：那个 8 人局里，黄盖(fan) 两次【杀】主公、顺拆主公、给主公贴乐，蔡琰(忠) 对他的态度只有 −2.00；诸葛亮(忠) 反过来两次杀/决斗黄盖、给黄盖上乐，孟获(fan) 对他也只有 0.00。负分只到 −2.0 这一档，正好卡在「身份未明缓手 −2.5」上面，于是蔡琰手里收益 16.51 的杀、9.06 的决斗连打四轮一次没出，孟获连弃三张杀。",
     	"改法不是调门槛，是把「别人打谁」这种全场可见的行为提成硬证据：主忠视角谁打过主公（杀/决斗/火攻/顺拆/乐兵/技能打主）就按对立面 −5 记；反贼视角谁真打过反贼（表忠记录/护主）就按对立面 −5 记。同理，反贼视角「打过主公」的人按同伙 +3.2 收进队伍。",
@@ -8432,7 +8440,7 @@ ${str}`);
       }
     } catch (e) {
     }
-    lines.push(`【规则触发】主公守卫 ${gstats.zhu || 0} 次、AOE 判负 ${gstats.zhuAoe || 0} 次、AOE 主公让行 ${gstats.zhuAoeFree || 0} 次、救人守卫 ${gstats.tao || 0} 次、打内奸守卫 ${gstats.nei || 0} 次、打内奸拦截 ${gstats.neiUse || 0} 次、内奸已咬我方放行 ${gstats.neiPass || 0} 次、内奸残血收人放行 ${gstats.neiOpen || 0} 次、团体牌拦截 ${gstats.group || 0} 次、集智锦囊加成 ${gstats.trickDraw || 0} 次、仁德桃自食压制 ${gstats.rendeTao || 0} 次、酒前置压制 ${gstats.jiuHold || 0} 次、火攻让位无中 ${gstats.huogongWuzhong || 0} 次、反悔 ${gstats.undo || 0} 次、延时锦囊放行 ${gstats.delayFree || 0} 次、延时锦囊出手 ${gstats.delayUse || 0} 次、延时锦囊让位 ${gstats.delayHold || 0} 次、团体牌让位 ${gstats.groupHold || 0} 次、AOE 净收益放行 ${gstats.aoeNet || 0} 次、AOE 净收益拦下 ${gstats.aoeNetNo || 0} 次、仁德溢出送牌 ${gstats.rendeOverflow || 0} 次、狂斧自伤拦截 ${gstats.kuangGuard || 0} 次、防具免疫让位 ${gstats.armor || 0} 次、团体无懈判定 ${gstats.wuxieGroup || 0} 次、残血吃桃 ${gstats.taoEat || 0} 次、身份未明缓手 ${gstats.unknownHold || 0} 次、内奸证据放行 ${gstats.neiEvidence || 0} 次、排除法收内 ${gstats.clearNeiBlow || 0} 次、内奸站位压主忠 ${gstats.neiBalM || 0} 次、内奸站位压反 ${gstats.neiBalF || 0} 次、内奸打主放开 ${gstats.neiZhu || 0} 次、内奸护盾 ${gstats.neiShield || 0} 次、内奸不拆盾 ${gstats.neiLoyalSave || 0} 次、内奸放弃打主 ${gstats.neiZhuHold || 0} 次、内奸装忠收残 ${gstats.neiEndLoyal || 0} 次、内奸压忠 ${gstats.neiPressureLoyal || 0} 次、内奸清忠 ${gstats.neiClearLoyal || 0} 次、内奸收尾护主 ${gstats.neiClearZhuHold || 0} 次、内奸锁定集火 ${gstats.neiLockHit || 0} 次、内奸锁定护忠 ${gstats.neiLockHold || 0} 次、友伤闸门拦下 ${gstats.friendFire || 0} 次、反贼认队友 ${gstats.fanMate || 0} 次、内奸兜底被真打否决 ${gstats.neiHoldHit || 0} 次、拆顺记敌 ${gstats.fanCtrl || 0} 次、技能夺牌记敌 ${gstats.theftDir || 0} 次、转移伤害忽略 ${gstats.transIgnore || 0} 次、友方延时控制降级 ${gstats.allyDelay || 0} 次、表忠减罚 ${gstats.loyalDef || 0} 次、技能伤害入账 ${gstats.skillHit || 0} 次、打主明证 ${gstats.eviAntiMain || 0} 次、打反明证 ${gstats.eviLoyalFight || 0} 次、摩擦弱证 ${gstats.mateHurt93 || 0} 次、反贼排除法 ${gstats.fanSweep93 || 0} 次、送技能豁免 ${gstats.giftStrike || 0} 次、无据不兜底 ${gstats.foeFloor || 0} 次、反见帮主 ${gstats.fanSeesLoyal || 0} 次、反贼清空收内 ${gstats.neiLockHit || 0} 次（按候选目标计数，不是出牌次数）`);
+    lines.push(`【规则触发】主公守卫 ${gstats.zhu || 0} 次、AOE 判负 ${gstats.zhuAoe || 0} 次、AOE 主公让行 ${gstats.zhuAoeFree || 0} 次、救人守卫 ${gstats.tao || 0} 次、打内奸守卫 ${gstats.nei || 0} 次、打内奸拦截 ${gstats.neiUse || 0} 次、内奸已咬我方放行 ${gstats.neiPass || 0} 次、内奸残血收人放行 ${gstats.neiOpen || 0} 次、团体牌拦截 ${gstats.group || 0} 次、集智锦囊加成 ${gstats.trickDraw || 0} 次、仁德桃自食压制 ${gstats.rendeTao || 0} 次、酒前置压制 ${gstats.jiuHold || 0} 次、火攻让位无中 ${gstats.huogongWuzhong || 0} 次、反悔 ${gstats.undo || 0} 次、延时锦囊放行 ${gstats.delayFree || 0} 次、延时锦囊出手 ${gstats.delayUse || 0} 次、延时锦囊让位 ${gstats.delayHold || 0} 次、团体牌让位 ${gstats.groupHold || 0} 次、AOE 净收益放行 ${gstats.aoeNet || 0} 次、AOE 净收益拦下 ${gstats.aoeNetNo || 0} 次、仁德溢出送牌 ${gstats.rendeOverflow || 0} 次、狂斧自伤拦截 ${gstats.kuangGuard || 0} 次、防具免疫让位 ${gstats.armor || 0} 次、团体无懈判定 ${gstats.wuxieGroup || 0} 次、残血吃桃 ${gstats.taoEat || 0} 次、身份未明缓手 ${gstats.unknownHold || 0} 次、内奸证据放行 ${gstats.neiEvidence || 0} 次、排除法收内 ${gstats.clearNeiBlow || 0} 次、内奸站位压主忠 ${gstats.neiBalM || 0} 次、内奸站位压反 ${gstats.neiBalF || 0} 次、内奸打主放开 ${gstats.neiZhu || 0} 次、内奸护盾 ${gstats.neiShield || 0} 次、内奸不拆盾 ${gstats.neiLoyalSave || 0} 次、内奸放弃打主 ${gstats.neiZhuHold || 0} 次、内奸装忠收残 ${gstats.neiEndLoyal || 0} 次、内奸压忠 ${gstats.neiPressureLoyal || 0} 次、内奸清忠 ${gstats.neiClearLoyal || 0} 次、内奸收尾护主 ${gstats.neiClearZhuHold || 0} 次、内奸锁定集火 ${gstats.neiLockHit || 0} 次、内奸锁定护忠 ${gstats.neiLockHold || 0} 次、友伤闸门拦下 ${gstats.friendFire || 0} 次、反贼认队友 ${gstats.fanMate || 0} 次、内奸兜底被真打否决 ${gstats.neiHoldHit || 0} 次、拆顺记敌 ${gstats.fanCtrl || 0} 次、技能夺牌记敌 ${gstats.theftDir || 0} 次、转移伤害忽略 ${gstats.transIgnore || 0} 次、友方延时控制降级 ${gstats.allyDelay || 0} 次、表忠减罚 ${gstats.loyalDef || 0} 次、技能伤害入账 ${gstats.skillHit || 0} 次、打主明证 ${gstats.eviAntiMain || 0} 次、打反明证 ${gstats.eviLoyalFight || 0} 次、摩擦弱证 ${gstats.mateHurt93 || 0} 次、反贼排除法 ${gstats.fanSweep93 || 0} 次、反贼无明证弃手 ${gstats.fanNoTarget || 0} 次、反贼摩擦熔断 ${gstats.fanFrictionCap || 0} 次、送技能豁免 ${gstats.giftStrike || 0} 次、无据不兜底 ${gstats.foeFloor || 0} 次、反见帮主 ${gstats.fanSeesLoyal || 0} 次、反贼清空收内 ${gstats.neiLockHit || 0} 次（按候选目标计数，不是出牌次数）`);
       // 修59：把"排除法当场定死了谁"写进报告，方便对照日志核账
       try {
         const label59 = { zhu: "主", zhong: "忠", fan: "反", nei: "内" };
@@ -11020,7 +11028,17 @@ ${str}`);
   smartEvidenceSide(t) {
     if (!t) return "?";
     if (t.identity === "zhu" || t === game.zhu) return "M";
-    if (t.identity === "fan" && (t.identityShown || typeof t.isAlive === "function" && !t.isAlive())) return "F";
+    // 修95：身份一旦公开（亮明 / 阵亡公开），就是全场都看得见的事实，按公开身份归档。
+    // 原来只处理 fan：忠臣死了身份公开，可"杀忠臣"这条最硬的跳反证据仍然落不进 M 侧账本。
+    // 12-12 那局袁术两刀砍死郭嘉(忠)、还贴乐贴主，刘备眼里他始终 +4.00，第 4 轮还【仁德】送了两张闪。
+    let shown95 = false;
+    try {
+      shown95 = !!(t.identityShown || (typeof t.isAlive === "function" && !t.isAlive()));
+    } catch (e) {
+      shown95 = false;
+    }
+    if (shown95 && (t.identity === "zhong" || t.identity === "mingzhong")) return "M";
+    if (t.identity === "fan" && shown95) return "F";
     let s = 0;
     try {
       s = get.smartStance(t);
@@ -11134,6 +11152,10 @@ ${str}`);
           if (src !== game.zhu && get.smartEvidenceSide(src) !== "M") continue;
           const cn = evt.card && evt.card.name;
           if (!cn || ATK.indexOf(cn) < 0 && CTRL.indexOf(cn) < 0) continue;
+          // 修95：主公/主忠的群体牌（南蛮、万箭、乱武、乱击）是"扫全场"，不是"针对你"。
+          // 原来它也会给全场发一张还手豁免：主公第一轮一个南蛮，夏侯惇反手拆主公就被
+          // 当成"还手"抹掉，标乐进眼里他一直是 0.00，顺手牵羊转头去顺下家的路人。
+          if (cn === "nanman" || cn === "wanjian" || cn === "luanwu" || cn === "luanji") continue;
           if ((evt.targets || []).indexOf(player) >= 0) {
             roundRetal = true;
             break;
@@ -11190,7 +11212,9 @@ ${str}`);
             if (!t || t === player) continue;
             const side = get.smartEvidenceSide(t);
             if (side === "?") continue;
-            if (side === "M" && (roundRetal || isRetaliation(t, ri))) continue;
+            // 修95：对主公本尊的进攻没有"还手"一说——上一条已经不再把主公的群体牌算成先手，
+            // 这里再把主公从豁免里摘干净：拆主/杀主/贴乐兵就是明着跳反。
+            if (side === "M" && t !== game.zhu && (roundRetal || isRetaliation(t, ri))) continue;
             // 修66c：拆/顺主公头上的乐/兵是帮忙解判定，不算打主忠
             if (isCtrl && side === "M" && (name === "guohe" || name === "shunshou")) {
               let jh = false;
@@ -11231,7 +11255,7 @@ ${str}`);
           }
           const side = get.smartEvidenceSide(tgt);
           if (side === "?") continue;
-          if (side === "M" && (roundRetal || isRetaliation(tgt, ri))) continue;
+          if (side === "M" && tgt !== game.zhu && (roundRetal || isRetaliation(tgt, ri))) continue;
           add(tgt, side, "dmg", ri, num);
           if (skillDmg89) {
             try {
@@ -12163,10 +12187,15 @@ ${str}`);
       kid = null;
     }
     if (sv === "F") {
+      // 修95：主公身份全场公开，结构上不可能是反贼同伙。原来信念普查偶尔会把主公算成 fan，
+      // 一旦算歪，四个反贼对主公全部拿到 +3.20 保底，反手还给主公送无懈
+      // （12-12 那局第 4 轮：孟获/夏侯惇/诸葛亮/张角 → 曹丕 同一轮全变 3.20）。
+      if (target === game.zhu) return false;
       if (kid === "fan") return true;
       try {
         const h = get.smartHurtMain(target) || { dmg: 0, ctrl: 0 };
-        if ((h.dmg || 0) >= 1 || (h.ctrl || 0) >= 1) return true;
+        // 修95：只认真伤害。拆/顺/乐/兵可能是"帮主公拆判定区"，不能据此收人当队友。
+        if ((h.dmg || 0) >= 1) return true;
       } catch (e) {
       }
       // 修90：技能打主公（骁果/强袭/离间/驱虎…）同样是"已经跳反"的公开证据，
@@ -12337,6 +12366,28 @@ ${str}`);
     if (!(attNow < 0)) {
       get.smartBump("noClearFoe");
       return hardBase + pen;
+    }
+    // 修95：反贼只打"明确目标"。明确目标只有两种：主公（身份公开），或者公开帮过主的
+    // （救人/递牌/无懈保主）、公开打过反的。既没帮主也没打反的人只是"路人/疑似同伙"，
+    // 态度上最多是 −1.5 的摩擦（他顺过我一手），不能拿这点摩擦就开打。
+    // 3.0.34 六局 12 条同阵营出手（2.00/局）、rpc0119 一局 8 条反贼互砍，全是这条路漏出去的。
+    if (sv === "F" && target !== game.zhu) {
+      let mateLike = false;
+      try {
+        mateLike = !!get.smartIsMate(viewer, target);
+      } catch (e) {
+        mateLike = false;
+      }
+      if (!mateLike) {
+        let lf95 = 0, sees95 = false;
+        try { lf95 = get.smartLoyalFight(target) || 0; } catch (e) { lf95 = 0; }
+        try { sees95 = !!get.smartFanSeesLoyal(target); } catch (e) { sees95 = false; }
+        // 修95：门槛 −2.2。−1.5 的互殴摩擦打不动人，−2.2 起的"路人/明确敌人"才放行。
+        if (!sees95 && lf95 <= 0 && attNow > -2.2) {
+          get.smartBump("fanNoTarget");
+          return hardBase + pen;
+        }
+      }
     }
     if (sv === "M") {
       let att = attNow;
@@ -12628,7 +12679,11 @@ ${str}`);
         } catch (e) {
           fanMate60 = false;
         }
-        if (hurt60pre.dmg >= 1 || hurt60pre.ctrl >= 1) fanMate60 = true;
+        // 修95：主公不算同伙，见 smartIsMate / 3.20 保底那一处的注释。
+        if (to === game.zhu) fanMate60 = false;
+        // 修95：只认"真打疼主公"（伤害/技能）当同伙硬证据。原来 ctrl 也算，于是
+        // 忠臣帮主公拆判定区的乐，反贼把他收成 +3.2 的队友，转头一个无懈去保敌人。
+        if (to !== game.zhu && (hurt60pre.dmg || 0) >= 1) fanMate60 = true;
       }
       // 修64：反贼确认清空后，"没证据就原样放行"会把从头装忠的内奸永远放走
       // （r20261211-085536 第15~20轮：主公/忠臣对着 4.0 分的"队友"一张牌都打不出去，整局卡死）。
@@ -12662,7 +12717,26 @@ ${str}`);
       } catch (e) {
         mateHurt93 = false;
       }
-      if (!ev && !hit && !soft && !dirHit && !skillMain67 && !mateHurt93 && !(evd0 && evd0.score >= 2)) {
+      // 修95：他打过主公（含拆/顺/乐/兵/技能打主）。这条硬证据必须在早退闸门之前算出来，
+      // 原来只在下面的 M 分支里算，零证据的人先被 `return att` 放走，−5 永远执行不到——
+      // 3.0.34 六局里"打反明证"还是 0、"同阵营出手"反而升回 2.00/局，就是这个原因。
+      let hMain95 = { dmg: 0, ctrl: 0 }, dMain95 = 0;
+      try {
+        hMain95 = get.smartHurtMain(to) || { dmg: 0, ctrl: 0 };
+      } catch (e) {
+        hMain95 = { dmg: 0, ctrl: 0 };
+      }
+      try {
+        dMain95 = get.smartDirMain(to) || 0;
+      } catch (e) {
+        dMain95 = 0;
+      }
+      // 修95：证据分级。伤害/技能/杀类 = −5（明确跳反）；只拆/顺/乐/兵 = −1.5（提防，不是死敌）。
+      // rpc0120 教训：曹仁(忠)帮主公拆判定区的乐，被记进 ctrl 后直接判 −5，
+      // 孙权一怒之下连打 9 手把自家忠臣砍了——一次误记就变死敌，这个档位必须拆开。
+      const hardMain95 = (dMain95 >= 1 || (hMain95.dmg || 0) >= 1 || skillMain67);
+      const ctrlMain95 = (!hardMain95 && (hMain95.ctrl || 0) >= 1);
+      if (!ev && !hit && !soft && !dirHit && !skillMain67 && !mateHurt93 && !hardMain95 && !ctrlMain95 && !(evd0 && evd0.score >= 2)) {
         if (idFrom !== "nei" && !fanMate60) return att;
       }
       let add = 0;
@@ -12675,18 +12749,10 @@ ${str}`);
         // 蔡琰(忠) 对他的态度却只有 −2.00——正好卡在「身份未明缓手 −2.5」之上，
         // 于是她手里收益 16.51 的杀、9.06 的决斗一次都没打出去，四个回合全是空过。
         // 打主公（含技能打主公）是全场可见的硬证据，主忠视角直接按对立面 −5 记。
-        let h92 = { dmg: 0, ctrl: 0 }, dm92 = 0;
-        try {
-          h92 = get.smartHurtMain(to) || { dmg: 0, ctrl: 0 };
-        } catch (e) {
-        }
-        try {
-          dm92 = get.smartDirMain(to) || 0;
-        } catch (e) {
-          dm92 = 0;
-        }
-        if (dm92 >= 1 || (h92.dmg || 0) >= 1 || (h92.ctrl || 0) >= 1 || skillMain67) {
-          add = Math.min(add, -5);
+        // 修95：这里直接复用早退闸门前算好的 hardMain95 / ctrlMain95，
+        // 不再重复扫描一遍账本。控制牌只降 1.5，别把一次拆判定区记成死敌。
+        if (hardMain95 || ctrlMain95) {
+          add = Math.min(add, hardMain95 ? -5 : -1.5);
           try {
             get.smartBump("eviAntiMain");
           } catch (e) {
@@ -12759,6 +12825,25 @@ ${str}`);
             add = Math.min(add, -3);
             try {
               get.smartBump("fanSweep93");
+            } catch (e) {
+            }
+          }
+        }
+        // 修95 熔断：反贼内斗的自我放大循环（A 打 B → B 的"立场/表忠"被记成帮主 →
+        // 全体反贼都把 B 当忠臣 → 一起打 B → B 的立场更正）必须在这里切断。
+        // 判定很硬：既没真打疼主公、也没打过已亮明反贼、也没公开帮主的人，
+        // 对反贼最多是"摩擦 −1.5"（他打过我）或"路人 −2.2"（可以小打），绝不到 −5 死敌档。
+        // rpc0121：孙坚↔夏侯渊 双向从 +4.75 一路滚到 −5.85/−4.50，一局互砍 7 手。
+        if (!fanMate60) {
+          let fDmg95 = 0, fSkill95 = false, fLoyal95 = 0;
+          try { fDmg95 = (get.smartHurtMain(to) || {}).dmg || 0; } catch (e) { fDmg95 = 0; }
+          try { fSkill95 = !!get.smartSkillHitMain(to); } catch (e) { fSkill95 = false; }
+          try { fLoyal95 = get.smartLoyalFight(to) || 0; } catch (e) { fLoyal95 = 0; }
+          if (fDmg95 <= 0 && !fSkill95 && fLoyal95 <= 0) {
+            add = Math.max(add, -2.2);
+            if (hit || dirHit) add = Math.max(add, -1.5);
+            try {
+              get.smartBump("fanFrictionCap");
             } catch (e) {
             }
           }
@@ -12972,16 +13057,16 @@ ${str}`);
         //   ① 有敌对证据（打主公的定向牌 / 打主公的技能 / 全局立场为负）→ 不兜底，直接按 add 算；
         //   ② 有表忠证据（打过已亮明反贼）→ 老规矩 4 / 2.5；
         //   ③ 什么证据都没有 → 0.8（主公 1.6），"陌生人"级：不送牌，也不主动打。
-        let foeMark67 = dirMain >= 1;
-        if (!foeMark67) {
-          try { foeMark67 = !!get.smartSkillHitMain(to); } catch (e) { foeMark67 = false; }
-        }
+        // 修95：敌对硬证据（打主公 / 杀过我方同伴 / 技能打主）> 表忠证据。
+        // 原来要求 `foeMark && !loyalMark` 才降档：袁术一边【妄尊】蹭主公、一边两刀砍死郭嘉(忠)，
+        // 只要表忠账本被记上一笔，主公这边就给他 +4.00 的队友档，接着就【仁德】送牌。
+        let foeMark67 = (hardMain95 || ctrlMain95);
         if (!foeMark67) {
           try { foeMark67 = (get.smartStance(to) || 0) <= -0.25; } catch (e) { foeMark67 = false; }
         }
         let loyalMark67 = false;
         try { loyalMark67 = (get.smartLoyalFight(to) || 0) > 0; } catch (e) { loyalMark67 = false; }
-        if (foeMark67 && !loyalMark67) {
+        if (foeMark67) {
           get.smartBump("foeFloor");
           return Math.min(att + add, -1.6);
         }
