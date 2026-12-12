@@ -12363,7 +12363,10 @@ ${str}`);
     } catch (e) {
       attNow = 0;
     }
-    if (!(attNow < 0)) {
+    // 修95：反贼看主公不需要"态度证据"——主公身份全场公开，本来就是敌人。
+    // 原来 attNow=0.00 时连主公也被"态度≥0 一律弃牌"拦掉，反贼攥着收益 53 的杀打主公一张不出。
+    const zhuFree95 = (sv === "F" && target === game.zhu);
+    if (!(attNow < 0) && !zhuFree95) {
       get.smartBump("noClearFoe");
       return hardBase + pen;
     }
@@ -12834,7 +12837,7 @@ ${str}`);
         // 判定很硬：既没真打疼主公、也没打过已亮明反贼、也没公开帮主的人，
         // 对反贼最多是"摩擦 −1.5"（他打过我）或"路人 −2.2"（可以小打），绝不到 −5 死敌档。
         // rpc0121：孙坚↔夏侯渊 双向从 +4.75 一路滚到 −5.85/−4.50，一局互砍 7 手。
-        if (!fanMate60) {
+        if (!fanMate60 && to !== game.zhu) {
           let fDmg95 = 0, fSkill95 = false, fLoyal95 = 0;
           try { fDmg95 = (get.smartHurtMain(to) || {}).dmg || 0; } catch (e) { fDmg95 = 0; }
           try { fSkill95 = !!get.smartSkillHitMain(to); } catch (e) { fSkill95 = false; }
