@@ -1,19 +1,19 @@
 {
-  "ver": "3.0.35",
-  "note": "3.0.35 热更（修95）：杀忠臣要认、拆主公不算还手、反贼不乱咬、反不认主公做同伙",
-  "built": "2026-12-12 19:05:43",
+  "ver": "3.0.36",
+  "note": "3.0.36 热更（修96）：认队友/认内奸改为按行为排行，反清后两分支收官",
+  "built": "2026-12-12 21:21:00",
   "files": {
     "noname/get/index.js": {
-      "sha256": "88b17d30670f29d35f8e26371f62c8bb735f8095abd154cc170df780be9c006d",
-      "size": 654307
+      "sha256": "30d71478f9aa3c006216e31bde063f58cf385a695a2ac2bebb6a1cb8c6fb7964",
+      "size": 654418
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "9f2db09812e444bf3d2b9fdeb7b87d6e7d5f938987b2359bd938c165e2af93c8",
-      "size": 72102
+      "sha256": "0aa3e2311813be35a0da85f6a3a1b97305ba98d601dc64b1c180881e49bacb7a",
+      "size": 73520
     },
     "card/jiubian.js": {
       "sha256": "5e506acfe7a863c952fc1ae612eb2bdac34d62694ae5a5812a28b16930d970e5",
