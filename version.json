@@ -1,19 +1,19 @@
 {
-  "ver": "3.0.32",
-  "note": "3.0.32 热更（修92）：别人打谁=硬证据（含打了我队友），主忠按−5判反、反按−5判忠",
-  "built": "2026-12-12 16:09:53",
+  "ver": "3.0.33",
+  "note": "3.0.33 热更（修93）：摩擦不当死敌、反贼排除法、五谷不乱无懈、残血自吃桃",
+  "built": "2026-12-12 17:49:50",
   "files": {
     "noname/get/index.js": {
-      "sha256": "0b4b86e80a29dc430a2893fafde3b933bffaa259eea29f345745a171fba99325",
-      "size": 642701
+      "sha256": "8cbbac73a8125d7d8bc62bc9d4661ff1b6b7ab9fcca851124af32c1340f41567",
+      "size": 645308
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "082cf9c9c1b1b349e87617769bf57d3e954155f7e03aa1af54832828f226fbf7",
-      "size": 70052
+      "sha256": "a893e28ad1171adf15d0b8482ea585b65936130f02287ae1320415ca48853e33",
+      "size": 70067
     },
     "card/jiubian.js": {
       "sha256": "5e506acfe7a863c952fc1ae612eb2bdac34d62694ae5a5812a28b16930d970e5",
