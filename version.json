@@ -1,19 +1,19 @@
 {
-  "ver": "3.0.30",
-  "note": "3.0.30 热更（修89/90/91）：技能跳反进账本、突袭不点队友、空过留证据",
-  "built": "2026-12-12 15:55:24",
+  "ver": "3.0.31",
+  "note": "3.0.31 热更（修92）：别人打谁=硬证据，主忠按−5判反、反按−5判忠，缓手认明证",
+  "built": "2026-12-12 16:05:41",
   "files": {
     "noname/get/index.js": {
-      "sha256": "e8c129f61cae8400de464b49d3224fbbc4753a9e4fed3389e36834ffb46124c4",
-      "size": 637373
+      "sha256": "5209c8d00dc040ce6fe66bbf9dd41791d4b36c5773ab6546a5bfef1ce9034fd0",
+      "size": 641052
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "8fa7a67a2117cebd7b45f9176961c85112e9c1ad1d3b69fc9d99866772c44d8f",
-      "size": 69125
+      "sha256": "cd9a3d0e116a2f99bcb91ed9e1baaf53d8ff686a7f9ec3e464126106fb0d2489",
+      "size": 70025
     },
     "card/jiubian.js": {
       "sha256": "5e506acfe7a863c952fc1ae612eb2bdac34d62694ae5a5812a28b16930d970e5",
