@@ -12253,44 +12253,47 @@ ${str}`);
       if (side === "M" && kid === "fan") continue;
       cands.push({ p, s: aggAgainst(p, enemySide) });
     }
-    // 攻击分降序，playerid 升序做固定裁决，保证同阵营所有 AI 拿到同一份名单
+    // 攻击分降序，playerid 升序做固定裁决，保证同阵营所有 AI 拿到同一份排序
     cands.sort((a, b) => b.s !== a.s ? b.s - a.s : (a.p.playerid || 0) - (b.p.playerid || 0));
     const need = Math.max(0, quota - 1); // 除自己外的队友数
-    const mates = cands.slice(0, need).map((r) => r.p);
-    const mateConfirmed = mates.map((p) => {
-      const r = cands.find((x) => x.p === p);
-      return !!(r && r.s > 0);
-    });
-    const allConfirmed = need > 0 && need <= cands.length && mateConfirmed.every(Boolean);
-    // 内：队友全部确认后，剩下攻击分最高且 >0 的非队友（第 N+1 个打对面的人）
-    let nei = null;
-    if (allConfirmed) {
-      const rest = cands.slice(mates.length);
-      if (rest.length && rest[0].s > 0) nei = rest[0].p;
-    }
     const scores = {};
     for (const r of cands) scores[keyOf(r.p)] = r.s;
-    const out = { ver, quota, mates, mateConfirmed, allConfirmed, nei, scores };
+    // 共享的只是排序结果；每个 viewer 知道自己的身份，视角名单必须排除自己
+    const out = { ver, quota, need, ranked: cands, scores };
     if (!game._smartRank96) game._smartRank96 = {};
     game._smartRank96[side] = out;
     return out;
   }
-  // 修96：target 是不是 viewer 的排行队友。hardOnly 时只认"已确认"（攻击分>0）的队友。
-  smartIsRankMate(viewer, target, hardOnly) {
-    const side = get.smartSideOf(viewer);
-    if (side !== "F" && side !== "M") return false;
-    const r = get.smartRank96(side);
-    if (!r) return false;
-    const idx = r.mates.indexOf(target);
-    if (idx < 0) return false;
-    return hardOnly ? !!r.mateConfirmed[idx] : true;
-  }
-  // 修96：本视角排行认定的明确内奸（没有明确目标时返回 null）
-  smartRankNei(viewer) {
+  // 修96：viewer 视角的排行名单——排除自己后，前 need 名是队友，其后第一个攻击分>0 的是内
+  smartRankView96(viewer) {
     const side = get.smartSideOf(viewer);
     if (side !== "F" && side !== "M") return null;
     const r = get.smartRank96(side);
-    return r && r.nei || null;
+    if (!r) return null;
+    const rest = r.ranked.filter((x) => x.p !== viewer);
+    const mateRows = rest.slice(0, r.need);
+    const mates = mateRows.map((x) => x.p);
+    const mateConfirmed = mateRows.map((x) => x.s > 0);
+    const allConfirmed = r.need > 0 && mateRows.length >= r.need && mateConfirmed.every(Boolean);
+    let nei = null;
+    if (allConfirmed) {
+      const tail = rest.slice(r.need);
+      if (tail.length && tail[0].s > 0) nei = tail[0].p;
+    }
+    return { quota: r.quota, need: r.need, mates, mateConfirmed, allConfirmed, nei };
+  }
+  // 修96：target 是不是 viewer 的排行队友。hardOnly 时只认"已确认"（攻击分>0）的队友。
+  smartIsRankMate(viewer, target, hardOnly) {
+    const v = get.smartRankView96(viewer);
+    if (!v) return false;
+    const idx = v.mates.indexOf(target);
+    if (idx < 0) return false;
+    return hardOnly ? !!v.mateConfirmed[idx] : true;
+  }
+  // 修96：本视角排行认定的明确内奸（没有明确目标时返回 null）
+  smartRankNei(viewer) {
+    const v = get.smartRankView96(viewer);
+    return v && v.nei || null;
   }
   // 修96：反贼清空、无明确内时，主公要平衡局势——打当前最强（血+装备综合），不补最后一刀
   smartStrongest96(viewer) {
@@ -12321,9 +12324,8 @@ ${str}`);
     } catch (e) {
       kid = null;
     }
-    // 修96：排行已认定的内奸，对任何同阵营视角都不是队友
-    const rk = get.smartRank96(sv);
-    if (rk && rk.nei === target) return false;
+    // 修96：本视角排行已认定的内奸不是队友
+    if (get.smartRankNei(viewer) === target) return false;
     if (sv === "F") {
       // 主公身份全场公开，结构上不可能是反贼同伙
       if (target === game.zhu) return false;
@@ -12443,9 +12445,8 @@ ${str}`);
     if ((name === "shunshou" || name === "guohe") && typeof target.countCards === "function" && target.countCards("j") > 0) return null;
     const hardBase = typeof final === "number" && !isNaN(final) ? Math.min(final, 0) : 0;
     const pen = sv === "M" ? -40 : -25;
-    const rank = get.smartRank96(sv);
     // ① 明确内奸：锁定击杀，所有闸门放行
-    if (rank && rank.nei === target) {
+    if (get.smartRankNei(viewer) === target) {
       get.smartBump("rankNeiKill96");
       return null;
     }

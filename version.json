@@ -1,11 +1,11 @@
 {
   "ver": "3.0.36",
   "note": "3.0.36 热更（修96）：认队友/认内奸改为按行为排行，反清后两分支收官",
-  "built": "2026-12-12 21:21:00",
+  "built": "2026-12-12 21:58:56",
   "files": {
     "noname/get/index.js": {
-      "sha256": "30d71478f9aa3c006216e31bde063f58cf385a695a2ac2bebb6a1cb8c6fb7964",
-      "size": 654418
+      "sha256": "0a0cfe2b48b19c974e25f0a1243f8ddfefa6c45365f3da6c9e24bd0abebe8f3a",
+      "size": 654558
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
