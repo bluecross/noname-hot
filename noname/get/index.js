@@ -7243,10 +7243,13 @@ ${str}`);
   }
   /** 热更自带版本号：APK 里的 game/update.js 换不掉，界面版本与更新说明由这里接管 */
   smartHotBannerVer() {
-    return "3.0.27";
+    return "3.0.28";
   }
   smartHotBannerLog() {
     return [
+    	"※ 3.0.28-hot（修87/88：反贼残血收人不许再缓手 + 铁索连环纳入阵营闸门）※",
+    	"修【反贼攥着杀不敢收残】：标乐进局里张角/徐晃(反) 手里有杀、1 血的标乐进(内) 估值 25.65 全表最高，两人却都把杀弃了。根因是「身份未明缓手」：目标态度 −1.90 落在「>−2.5 且身份没摆明」这一档，一律按 −6 判死。现在加了残血收人豁免：反贼视角、目标只剩 1 血、态度已经 ≤−0.9（路人恒为 0.00，不会被误伤）、且不是同伙，就照打不缓手。主忠侧不享受这条（避免主公又去砍残血忠臣）。",
+    	"修【铁索连环精确定位敌人】：文丑局里颜良文丑(忠) 第1轮用【铁索连环】连了大乔、蔡琰两个身份未公开的反贼，靠的是底牌级信息。铁索连人现在也走阵营闸门：同伙不连，身份未明（态度 ≥0）不连，只有已经能明确判成敌人时才连；连不上就重铸，不许拿隐藏身份当雷达。",
     	"※ 3.0.27-hot（修86：内奸按局势站位 + 乐/兵进阵营闸门）※",
     	"修【内奸天然帮主忠】：张昭局里 2 反 2 忠还在时，内奸连着用【固政】把 32 次弃牌还给主忠、手里有杀也不出。现在内奸按存活人数站位：反已清或反比主忠少 → 压主忠（帮反）；反比主忠多 → 压反（帮主忠）；2v2/3v3 主公有体力优势照样压主忠；只有开局 4v4 均势才继续装忠。压的那一边态度扣 2.5，出牌、固政、直谏的目标选择跟着走。只数自己合法知道的身份，不偷看底牌。日志新增「内奸站位压主忠/压反」计数。",
     	"修【忠臣给自己的忠臣贴乐】：袁术(忠) 第18轮对荀彧(忠) 用【乐不思蜀】。修82 的阵营闸门原来只覆盖杀/决斗/火攻/顺/拆/借刀，延时锦囊漏在外面。现在【乐不思蜀】【兵粮寸断】也进闸门：同伙一律拦，反贼清空前也不许贴态度为正的人，只有内奸不受限（该他平衡局势）。",
@@ -12189,6 +12192,24 @@ ${str}`);
     return true;
   }
   /**
+   * 修87：残血收人豁免。反贼视角下，目标只剩 1 血、而且已经有负态度（≤ -0.9，路人恒为 0.00），
+   * 就不该再按"身份未明"缓手——这一刀是收人，不是赌身份。
+   * 病根（标乐进局）：张角/徐晃(反) 手里有杀、1 血的标乐进(内) 估值 25.65 最高，
+   * 却因为 att=-1.90 落在">-2.5 且身份未明"的缓手档里，双双把杀弃了，内奸白活一回合。
+   */
+  smartHoldKill(viewer, target, att) {
+    if (!viewer || !target || viewer === target) return false;
+    if (get.smartSideOf(viewer) !== "F") return false;
+    if (!(typeof target.hp === "number" && target.hp <= 1)) return false;
+    if (typeof att !== "number" || att > -0.9) return false;
+    try {
+      if (get.smartIsMate(viewer, target)) return false;
+    } catch (e) {
+      return false;
+    }
+    return true;
+  }
+  /**
    * 修82/83 出牌硬闸门：按"阵营"而不是"态度"拦截，态度被污染也拦得住。
    *  ① 同阵营不许动手（反贼不拆反贼、主忠不砍主忠）——没有可打的目标就弃牌，交给弃牌阶段；
    *  ② 主忠在反贼清空前，不打态度为正的人；
@@ -12203,7 +12224,7 @@ ${str}`);
     const sv = get.smartSideOf(viewer);
     if (!sv || sv === "N") return null;
     const name = card.name;
-    const off = get._smartCampOff || (get._smartCampOff = ["sha", "huosha", "leisha", "bingsha", "juedou", "huogong", "shunshou", "guohe", "jiedao", "lebu", "bingliang"]);
+    const off = get._smartCampOff || (get._smartCampOff = ["sha", "huosha", "leisha", "bingsha", "juedou", "huogong", "shunshou", "guohe", "jiedao", "lebu", "bingliang", "tiesuo"]);
     if (off.indexOf(name) < 0) return null;
     if ((name === "shunshou" || name === "guohe") && typeof target.countCards === "function" && target.countCards("j") > 0) return null;
     const hardBase = typeof final === "number" && !isNaN(final) ? Math.min(final, 0) : 0;
@@ -15258,8 +15279,16 @@ ${str}`);
             }
           }
           if (holdAtt > -2.5 && holdOver && !holdFoe) {
-            get.smartBump("unknownHold");
-            return -6;
+            let holdKill = false;
+            try {
+              holdKill = get.smartHoldKill(player, target, holdAtt);
+            } catch (e) {
+              holdKill = false;
+            }
+            if (!holdKill) {
+              get.smartBump("unknownHold");
+              return -6;
+            }
           }
           if (holdAtt > -2.5 && !holdOver && (game.roundNumber || 1) <= 4 && final < 2) {
             try {
@@ -15756,7 +15785,7 @@ ${str}`);
     // 对态度 ≥1（明确友军）的目标用【杀】系/【决斗】/【火攻】，判为极差，宁可不打。
     // 例外：① 被 [内奸锁定] 的共识目标（修48/49 集火要靠它）；② 内奸自己（收官要杀主公）。
     if (lib.smartAI !== false && !linking && target && target !== player && typeof card === "object" && player && (!player2 || player2 === player)) {
-      const ffNames = get._smartFfNames || (get._smartFfNames = ["sha", "huosha", "leisha", "bingsha", "juedou", "huogong", "shunshou", "guohe", "jiedao", "lebu", "bingliang"]);
+      const ffNames = get._smartFfNames || (get._smartFfNames = ["sha", "huosha", "leisha", "bingsha", "juedou", "huogong", "shunshou", "guohe", "jiedao", "lebu", "bingliang", "tiesuo"]);
       if (ffNames.indexOf(card.name) >= 0) {
         // 修82：拆/顺队友判定区的乐、兵、闪电是帮忙，不归闸门管
         const jHelp = (card.name === "shunshou" || card.name === "guohe") && typeof target.countCards === "function" && target.countCards("j") > 0;
