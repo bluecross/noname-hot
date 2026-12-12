@@ -1,19 +1,19 @@
 {
-  "ver": "3.0.31",
-  "note": "3.0.31 热更（修92）：别人打谁=硬证据，主忠按−5判反、反按−5判忠，缓手认明证",
-  "built": "2026-12-12 16:05:41",
+  "ver": "3.0.32",
+  "note": "3.0.32 热更（修92）：别人打谁=硬证据（含打了我队友），主忠按−5判反、反按−5判忠",
+  "built": "2026-12-12 16:09:53",
   "files": {
     "noname/get/index.js": {
-      "sha256": "5209c8d00dc040ce6fe66bbf9dd41791d4b36c5773ab6546a5bfef1ce9034fd0",
-      "size": 641052
+      "sha256": "0b4b86e80a29dc430a2893fafde3b933bffaa259eea29f345745a171fba99325",
+      "size": 642701
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "cd9a3d0e116a2f99bcb91ed9e1baaf53d8ff686a7f9ec3e464126106fb0d2489",
-      "size": 70025
+      "sha256": "082cf9c9c1b1b349e87617769bf57d3e954155f7e03aa1af54832828f226fbf7",
+      "size": 70052
     },
     "card/jiubian.js": {
       "sha256": "5e506acfe7a863c952fc1ae612eb2bdac34d62694ae5a5812a28b16930d970e5",

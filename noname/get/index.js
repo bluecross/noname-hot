@@ -7243,11 +7243,11 @@ ${str}`);
   }
   /** 热更自带版本号：APK 里的 game/update.js 换不掉，界面版本与更新说明由这里接管 */
   smartHotBannerVer() {
-    return "3.0.31";
+    return "3.0.32";
   }
   smartHotBannerLog() {
     return [
-    	"※ 3.0.31-hot（修92：别人的出牌也算辨敌证据）※",
+    	"※ 3.0.32-hot（修92：别人的出牌也算辨敌证据，含「打了我队友」）※",
     	"修【反/忠一起摆烂弃杀，态度全 0.00】：那个 8 人局里，黄盖(fan) 两次【杀】主公、顺拆主公、给主公贴乐，蔡琰(忠) 对他的态度只有 −2.00；诸葛亮(忠) 反过来两次杀/决斗黄盖、给黄盖上乐，孟获(fan) 对他也只有 0.00。负分只到 −2.0 这一档，正好卡在「身份未明缓手 −2.5」上面，于是蔡琰手里收益 16.51 的杀、9.06 的决斗连打四轮一次没出，孟获连弃三张杀。",
     	"改法不是调门槛，是把「别人打谁」这种全场可见的行为提成硬证据：主忠视角谁打过主公（杀/决斗/火攻/顺拆/乐兵/技能打主）就按对立面 −5 记；反贼视角谁真打过反贼（表忠记录/护主）就按对立面 −5 记。同理，反贼视角「打过主公」的人按同伙 +3.2 收进队伍。",
     	"缓手闸门同步认这两类证据：有明证的敌人一律不缓手，哪怕态度还没到 −2.5。日志新增「打主明证 / 打反明证」两条计数。",
@@ -12053,6 +12053,31 @@ ${str}`);
     return !!c.hit[(viewer.playerid || viewer.name) + ">" + (other.playerid || other.name)];
   }
   /**
+   * 修92：他打过"我这边的人"吗。观众看不到底牌，但看得到谁打了谁：
+   * 反贼互相还不认识时，张三砍了李四（李四已经公开跳过反），张三对反贼就是敌人。
+   * 蔡琰局的诸葛亮、曹丕局的关羽张飞都是这一类——原来一条证据都记不上，态度恒 0.00。
+   */
+  smartHitMyMate(viewer, other) {
+    if (!viewer || !other || viewer === other) return false;
+    const c = get.smartHistoryCache();
+    if (!c || !c.hit) return false;
+    const k = other.playerid || other.name;
+    const all = (game && game.players || []).concat((game && game.dead) || []);
+    for (const key in c.hit) {
+      if (!c.hit[key]) continue;
+      const i = key.indexOf(">");
+      if (i < 0 || key.slice(0, i) !== k) continue;
+      const qk = key.slice(i + 1);
+      const q = all.find((x) => x && (x.playerid || x.name) === qk);
+      if (!q || q === viewer) continue;
+      try {
+        if (get.smartIsMate(viewer, q, true)) return true;
+      } catch (e) {
+      }
+    }
+    return false;
+  }
+  /**
    * 修73：出牌层的"不许打友军"硬闸门，`effect` 出口统一调用。
    * 返回 null 表示放行；返回数值表示直接采用该估值（强负值，传导加成翻不回来）。
    *
@@ -12673,7 +12698,17 @@ ${str}`);
           } catch (e) {
             lf92 = 0;
           }
-          if (lf92 > 0) {
+          // 修92：除了「打过已亮明的反」，还要认「打过我这边的人」——反贼互相还没亮明时，
+          // 砍了已经公开跳反的队友，对反贼就是明确敌人（曹丕局的关羽/张飞就是这个情形）。
+          let hm92 = false;
+          if (lf92 <= 0) {
+            try {
+              hm92 = !!get.smartHitMyMate(from, to);
+            } catch (e) {
+              hm92 = false;
+            }
+          }
+          if (lf92 > 0 || hm92) {
             add = Math.min(add, -5);
             try {
               get.smartBump("eviLoyalFight");
@@ -15384,9 +15419,9 @@ ${str}`);
                   const h92b = get.smartHurtMain(target) || { dmg: 0, ctrl: 0 };
                   holdFoe =
                     sv92 === "F"
-                      ? (get.smartLoyalFight(target) || 0) > 0
+                      ? (get.smartLoyalFight(target) || 0) > 0 || !!get.smartHitMyMate(player, target)
                       : sv92 === "M"
-                        ? (get.smartDirMain(target) || 0) >= 1 || (h92b.dmg || 0) >= 1 || !!get.smartSkillHitMain(target)
+                        ? (get.smartDirMain(target) || 0) >= 1 || (h92b.dmg || 0) >= 1 || !!get.smartSkillHitMain(target) || !!get.smartHitMyMate(player, target)
                         : false;
                 } catch (e) {
                   holdFoe = false;
