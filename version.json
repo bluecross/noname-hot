@@ -1,19 +1,19 @@
 {
-  "ver": "3.0.33",
-  "note": "3.0.33 热更（修93）：摩擦不当死敌、反贼排除法、五谷不乱无懈、残血自吃桃",
-  "built": "2026-12-12 17:49:50",
+  "ver": "3.0.34",
+  "note": "3.0.34 热更（修94）：残血不弃桃、五谷看人无懈",
+  "built": "2026-12-12 18:01:27",
   "files": {
     "noname/get/index.js": {
-      "sha256": "8cbbac73a8125d7d8bc62bc9d4661ff1b6b7ab9fcca851124af32c1340f41567",
-      "size": 645308
+      "sha256": "6e24ccbf4b60a0ece5a431c97a47206cbbf27161275c1112982f93fd3a0702fe",
+      "size": 645675
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "a893e28ad1171adf15d0b8482ea585b65936130f02287ae1320415ca48853e33",
-      "size": 70067
+      "sha256": "cbf2c0ecfd3c72dd777122bf95faa7531c5cbc4ef962bbc1c63f7301b84e067f",
+      "size": 70028
     },
     "card/jiubian.js": {
       "sha256": "5e506acfe7a863c952fc1ae612eb2bdac34d62694ae5a5812a28b16930d970e5",

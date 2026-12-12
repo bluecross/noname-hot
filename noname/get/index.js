@@ -6341,7 +6341,15 @@ ${str}`);
     return get.useful_raw(card, player);
   }
   unuseful(card) {
-    return -get.useful(card);
+    // 修94：不满血的时候，桃不能当弃牌扔掉——宁可出牌阶段吃掉。
+    // 3.0.32 日志 16:49：甄宓(忠) 残血，桃留着没吃，弃牌阶段按"最没用"排序把桃扔了，白掉 1 血 + 1 张手牌上限。
+    let u = -get.useful(card);
+    try {
+      const p = _status.event && _status.event.player;
+      if (card && card.name === "tao" && p && p.isDamaged && p.isDamaged() && u > -3) u = -3;
+    } catch (e) {
+    }
+    return u;
   }
   unuseful2(card) {
     return 10 - get.useful(card);
@@ -7243,11 +7251,11 @@ ${str}`);
   }
   /** 热更自带版本号：APK 里的 game/update.js 换不掉，界面版本与更新说明由这里接管 */
   smartHotBannerVer() {
-    return "3.0.33";
+    return "3.0.34";
   }
   smartHotBannerLog() {
     return [
-    	"※ 3.0.33-hot（修93：摩擦不当死敌、反贼排除法、五谷不乱无懈、残血自吃桃）※",
+    	"※ 3.0.34-hot（修94：残血不弃桃、五谷看人无懈）※",
     	"修【反/忠一起摆烂弃杀，态度全 0.00】：那个 8 人局里，黄盖(fan) 两次【杀】主公、顺拆主公、给主公贴乐，蔡琰(忠) 对他的态度只有 −2.00；诸葛亮(忠) 反过来两次杀/决斗黄盖、给黄盖上乐，孟获(fan) 对他也只有 0.00。负分只到 −2.0 这一档，正好卡在「身份未明缓手 −2.5」上面，于是蔡琰手里收益 16.51 的杀、9.06 的决斗连打四轮一次没出，孟获连弃三张杀。",
     	"改法不是调门槛，是把「别人打谁」这种全场可见的行为提成硬证据：主忠视角谁打过主公（杀/决斗/火攻/顺拆/乐兵/技能打主）就按对立面 −5 记；反贼视角谁真打过反贼（表忠记录/护主）就按对立面 −5 记。同理，反贼视角「打过主公」的人按同伙 +3.2 收进队伍。",
     	"缓手闸门同步认这两类证据：有明证的敌人一律不缓手，哪怕态度还没到 −2.5。日志新增「打主明证 / 打反明证」两条计数。",
@@ -13293,12 +13301,27 @@ ${str}`);
       get.smartBump("wuxieGroup");
     } catch (e) {
     }
-    // 修93：五谷是"每人摸一张"的均摊牌，主公用无懈挡它纯属白扔一张牌（还暴露立场）。
-    // 只有敌方人数明显吃得多（多 3 人以上）才值得挡；桃园同理但门槛低一档（血差是真的）。
+    // 修94：五谷是全场 AOE，一张无懈挡不住所有人，不能"凡五谷必挡"也不能"一律放过"。
+    // 正确做法是看人：只挡马上要挑牌的敌人，尤其是排在前面的、已经残血的敌人。
+    // targets 的顺序就是取牌顺序（使用者先挑，然后按座次往下）。
     if (name === "wugu") {
-      const diff = ally - foe;
-      if (diff >= -2) return 3;
-      return -2;
+      let idx = 0, earlyFoe = 0, lowFoe = 0;
+      for (const t of targets) {
+        if (!t) continue;
+        idx++;
+        if (idx > 3) break;
+        if (t === viewer) continue;
+        let att = 0;
+        try {
+          att = get.attitude(viewer, t) || 0;
+        } catch (e) {
+          att = 0;
+        }
+        if (att >= 0) continue;
+        if (idx <= 2) earlyFoe++;
+        if ((t.hp || 0) <= 1) lowFoe++;
+      }
+      return earlyFoe >= 1 || lowFoe >= 1 ? -2 : 3;
     }
     return ally - foe;
   }
@@ -13400,18 +13423,6 @@ ${str}`);
           if (overNow >= 1) {
             get.smartBump("taoEat");
             return 20;
-          }
-          // 修93：手里有 2 张以上桃、自己又残血，留一张救人足够，多的那张该当场吃掉。
-          // 3.0.32 日志 16:49：甄宓(忠) 一直残血，桃烂在手里最后被弃牌阶段扔掉（弃牌自检也报了）。
-          let taoN93 = 0;
-          try {
-            taoN93 = player.countCards("h", "tao");
-          } catch (e) {
-            taoN93 = 0;
-          }
-          if (taoN93 >= 2) {
-            get.smartBump("taoEat");
-            return 18;
           }
         }
       } catch (e) {
