@@ -12108,13 +12108,20 @@ ${str}`);
       get.smartBump("campMate");
       return hardBase + pen;
     }
+    // 修82-补：只打"明确的敌人"。态度 ≥0 说明我手上没有任何他害我的证据（开局同伙、路人都是 0.00），
+    // 这时候出手就是"没有明确目标还打"，按用户口径应当弃牌。内奸在函数开头已放行，不受此限。
+    let attNow = 0;
+    try {
+      attNow = get.attitude(viewer, target);
+    } catch (e) {
+      attNow = 0;
+    }
+    if (!(attNow < 0)) {
+      get.smartBump("noClearFoe");
+      return hardBase + pen;
+    }
     if (sv === "M") {
-      let att = 0;
-      try {
-        att = get.attitude(viewer, target);
-      } catch (e) {
-        att = 0;
-      }
+      let att = attNow;
       let fans = 99;
       try {
         fans = get.smartFansLeft(viewer);
