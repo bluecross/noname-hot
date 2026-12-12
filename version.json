@@ -1,19 +1,19 @@
 {
-  "ver": "3.0.36",
-  "note": "3.0.36 热更（修96）：认队友/认内奸改为按行为排行，反清后两分支收官",
-  "built": "2026-12-12 21:58:56",
+  "ver": "3.0.42",
+  "note": "3.0.42 热更（修99）：内奸按局势放开、自检改为全量扫流水",
+  "built": "2026-12-12 23:38:33",
   "files": {
     "noname/get/index.js": {
-      "sha256": "0a0cfe2b48b19c974e25f0a1243f8ddfefa6c45365f3da6c9e24bd0abebe8f3a",
-      "size": 654558
+      "sha256": "0842170b8c8f670dd040de126b55f85e0590c4d6b45d2354bfe3a9958d24bff7",
+      "size": 685255
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "0aa3e2311813be35a0da85f6a3a1b97305ba98d601dc64b1c180881e49bacb7a",
-      "size": 73520
+      "sha256": "e5e7a7346adfc7919499397debe02470a28f0d3a17a118d4b3730dfb90a24b95",
+      "size": 80446
     },
     "card/jiubian.js": {
       "sha256": "5e506acfe7a863c952fc1ae612eb2bdac34d62694ae5a5812a28b16930d970e5",
