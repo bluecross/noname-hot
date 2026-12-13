@@ -7252,10 +7252,12 @@ ${str}`);
   }
   /** 热更自带版本号：APK 里的 game/update.js 换不掉，界面版本与更新说明由这里接管 */
   smartHotBannerVer() {
-    return "3.0.48";
+    return "3.0.49";
   }
   smartHotBannerLog() {
     return [
+    	"※ 3.0.49-hot（修105：顺手拿队友的白银狮子＝免费回血，不再当内斗弃掉）※",
+    	"修【魏延该顺庞统的白银狮子却弃牌】：白银狮子离开装备区会回复 1 点体力，队友残血时用顺手/拆桥把它拿走，等于白送队友一口血、防具还落到自己身上，比桃划算。原来「同伙不可顺拆」两道护栏（lib 的 allyGuard 和态度 >0.3 的 stealGuard）一见到自己人就 −20/−30，完全没给这条留口子。魏延(反) 就坐在庞统(反) 旁边、手里有顺手，庞统 3 血见底还自己装上白银狮子，结果顺手被弃，下一轮庞统被袁术一刀打进濒死。现在两道护栏和阵营闸门都认这条：队友、血不满、装备区有白银狮子 → 直接按正收益放行（1 血 9 分、2 血 6 分、其余 3.2 分）。日志新增「顺盾回血」。",
     	"※ 3.0.48-hot（修104：反贼配额满＝剩下全是敌；内奸打主必须有局势理由）※",
     	"修【反贼配额满了还用不出顺手】：贾诩(反) 座7 手里两张顺手，范围内只有伊籍(内、被当队友) 和 大乔(忠、0 分路人)，判定「没有敌人」全部弃掉。贾诩视角姜维/曹操/孙尚香都已公开打主，加上自己正好 4 个反，配额早满，大乔必然不是反。原来修93 拿 smartFansLeft（已知活反数）判断「配额打满」，方向是反的——认出的反越多它越大，满编时反而不触发。新增 smartFanUnseen（配额 − 自己 − 已亮明/行为确认的反 − 已阵亡反），返回 0 时态度压到 −3，阵营闸门也放行。",
     	"修【内奸第1轮直接决斗主公】：伊籍(内) 在 4 反 3 主忠、反贼多一家该压反保主忠的开局，对 3 血主公打【决斗】，主公掉血反贼受益。内奸仍不硬锁，但「打主公」现在必须有理由：局势判定该压主忠（smartNeiSide === M），或主公血厚到能试刀（smartNeiMayHitZhu）；两条都不成立就按放弃打主处理，记「内奸放弃打主」。",
@@ -8490,7 +8492,7 @@ ${str}`);
       }
     } catch (e) {
     }
-    lines.push(`【规则触发】主公守卫 ${gstats.zhu || 0} 次、AOE 判负 ${gstats.zhuAoe || 0} 次、AOE 主公让行 ${gstats.zhuAoeFree || 0} 次、救人守卫 ${gstats.tao || 0} 次、打内奸守卫 ${gstats.nei || 0} 次、打内奸拦截 ${gstats.neiUse || 0} 次、内奸已咬我方放行 ${gstats.neiPass || 0} 次、内奸残血收人放行 ${gstats.neiOpen || 0} 次、团体牌拦截 ${gstats.group || 0} 次、集智锦囊加成 ${gstats.trickDraw || 0} 次、仁德桃自食压制 ${gstats.rendeTao || 0} 次、酒前置压制 ${gstats.jiuHold || 0} 次、火攻让位无中 ${gstats.huogongWuzhong || 0} 次、反悔 ${gstats.undo || 0} 次、延时锦囊放行 ${gstats.delayFree || 0} 次、延时锦囊出手 ${gstats.delayUse || 0} 次、延时锦囊让位 ${gstats.delayHold || 0} 次、团体牌让位 ${gstats.groupHold || 0} 次、AOE 净收益放行 ${gstats.aoeNet || 0} 次、AOE 净收益拦下 ${gstats.aoeNetNo || 0} 次、仁德溢出送牌 ${gstats.rendeOverflow || 0} 次、狂斧自伤拦截 ${gstats.kuangGuard || 0} 次、防具免疫让位 ${gstats.armor || 0} 次、团体无懈判定 ${gstats.wuxieGroup || 0} 次、残血吃桃 ${gstats.taoEat || 0} 次、身份未明缓手 ${gstats.unknownHold || 0} 次、内奸证据放行 ${gstats.neiEvidence || 0} 次、排除法收内 ${gstats.clearNeiBlow || 0} 次、内奸站位压主忠 ${gstats.neiBalM || 0} 次、内奸站位压反 ${gstats.neiBalF || 0} 次、内奸打主放开 ${gstats.neiZhu || 0} 次、内奸护盾 ${gstats.neiShield || 0} 次、内奸不拆盾 ${gstats.neiLoyalSave || 0} 次、内奸放弃打主 ${gstats.neiZhuHold || 0} 次、内奸装忠收残 ${gstats.neiEndLoyal || 0} 次、内奸压忠 ${gstats.neiPressureLoyal || 0} 次、内奸清忠 ${gstats.neiClearLoyal || 0} 次、内奸收尾护主 ${gstats.neiClearZhuHold || 0} 次、内奸锁定集火 ${gstats.neiLockHit || 0} 次、内奸锁定护忠 ${gstats.neiLockHold || 0} 次、友伤闸门拦下 ${gstats.friendFire || 0} 次、反贼认队友 ${gstats.fanMate || 0} 次、反贼无据不谈同伙 ${gstats.fanNoEviMate || 0} 次、内奸火攻点主忠 ${gstats.neiPoke || 0} 次、内奸兜底被真打否决 ${gstats.neiHoldHit || 0} 次、拆顺记敌 ${gstats.fanCtrl || 0} 次、技能夺牌记敌 ${gstats.theftDir || 0} 次、转移伤害忽略 ${gstats.transIgnore || 0} 次、友方延时控制降级 ${gstats.allyDelay || 0} 次、表忠减罚 ${gstats.loyalDef || 0} 次、技能伤害入账 ${gstats.skillHit || 0} 次、打主明证 ${gstats.eviAntiMain || 0} 次、打反明证 ${gstats.eviLoyalFight || 0} 次、帮主明证（送牌给主忠）${gstats.eviHelpMain || 0} 次、打我方还手 ${gstats.hitOurSide97 || 0} 次、摩擦弱证 ${gstats.mateHurt93 || 0} 次、反贼排除法 ${gstats.fanSweep93 || 0} 次、反贼无明证弃手 ${gstats.fanNoTarget || 0} 次、反贼摩擦熔断 ${gstats.fanFrictionCap || 0} 次、送技能豁免 ${gstats.giftStrike || 0} 次、无据不兜底 ${gstats.foeFloor || 0} 次、反见帮主 ${gstats.fanSeesLoyal || 0} 次、反贼清空收内 ${gstats.neiLockHit || 0} 次（按候选目标计数，不是出牌次数）、反清前不压内 ${gstats.preClearHold || 0} 次、友军摩擦豁免 ${gstats.allyScuffle || 0} 次、内奸不缓手 ${gstats.neiFree || 0} 次、忠不救主公打的人 ${gstats.taoMainFoe || 0} 次、拆敌判定区拦下 ${gstats.delayUnhelp || 0} 次、火攻放行 ${gstats.huogongFree || 0} 次、帮反送牌降为敌档 ${gstats.helpFan || 0} 次、资敌者放行 ${gstats.gateGiftF || 0} 次、无懈阵营拦下 ${gstats.wuxieVeto || 0} 次`);
+    lines.push(`【规则触发】主公守卫 ${gstats.zhu || 0} 次、AOE 判负 ${gstats.zhuAoe || 0} 次、AOE 主公让行 ${gstats.zhuAoeFree || 0} 次、救人守卫 ${gstats.tao || 0} 次、打内奸守卫 ${gstats.nei || 0} 次、打内奸拦截 ${gstats.neiUse || 0} 次、内奸已咬我方放行 ${gstats.neiPass || 0} 次、内奸残血收人放行 ${gstats.neiOpen || 0} 次、团体牌拦截 ${gstats.group || 0} 次、集智锦囊加成 ${gstats.trickDraw || 0} 次、仁德桃自食压制 ${gstats.rendeTao || 0} 次、酒前置压制 ${gstats.jiuHold || 0} 次、火攻让位无中 ${gstats.huogongWuzhong || 0} 次、反悔 ${gstats.undo || 0} 次、延时锦囊放行 ${gstats.delayFree || 0} 次、延时锦囊出手 ${gstats.delayUse || 0} 次、延时锦囊让位 ${gstats.delayHold || 0} 次、团体牌让位 ${gstats.groupHold || 0} 次、AOE 净收益放行 ${gstats.aoeNet || 0} 次、AOE 净收益拦下 ${gstats.aoeNetNo || 0} 次、仁德溢出送牌 ${gstats.rendeOverflow || 0} 次、狂斧自伤拦截 ${gstats.kuangGuard || 0} 次、防具免疫让位 ${gstats.armor || 0} 次、团体无懈判定 ${gstats.wuxieGroup || 0} 次、残血吃桃 ${gstats.taoEat || 0} 次、身份未明缓手 ${gstats.unknownHold || 0} 次、内奸证据放行 ${gstats.neiEvidence || 0} 次、排除法收内 ${gstats.clearNeiBlow || 0} 次、内奸站位压主忠 ${gstats.neiBalM || 0} 次、内奸站位压反 ${gstats.neiBalF || 0} 次、内奸打主放开 ${gstats.neiZhu || 0} 次、内奸护盾 ${gstats.neiShield || 0} 次、内奸不拆盾 ${gstats.neiLoyalSave || 0} 次、内奸放弃打主 ${gstats.neiZhuHold || 0} 次、内奸装忠收残 ${gstats.neiEndLoyal || 0} 次、内奸压忠 ${gstats.neiPressureLoyal || 0} 次、内奸清忠 ${gstats.neiClearLoyal || 0} 次、内奸收尾护主 ${gstats.neiClearZhuHold || 0} 次、内奸锁定集火 ${gstats.neiLockHit || 0} 次、内奸锁定护忠 ${gstats.neiLockHold || 0} 次、友伤闸门拦下 ${gstats.friendFire || 0} 次、反贼认队友 ${gstats.fanMate || 0} 次、反贼无据不谈同伙 ${gstats.fanNoEviMate || 0} 次、内奸火攻点主忠 ${gstats.neiPoke || 0} 次、内奸兜底被真打否决 ${gstats.neiHoldHit || 0} 次、拆顺记敌 ${gstats.fanCtrl || 0} 次、技能夺牌记敌 ${gstats.theftDir || 0} 次、转移伤害忽略 ${gstats.transIgnore || 0} 次、友方延时控制降级 ${gstats.allyDelay || 0} 次、表忠减罚 ${gstats.loyalDef || 0} 次、技能伤害入账 ${gstats.skillHit || 0} 次、打主明证 ${gstats.eviAntiMain || 0} 次、打反明证 ${gstats.eviLoyalFight || 0} 次、帮主明证（送牌给主忠）${gstats.eviHelpMain || 0} 次、打我方还手 ${gstats.hitOurSide97 || 0} 次、摩擦弱证 ${gstats.mateHurt93 || 0} 次、反贼排除法 ${gstats.fanSweep93 || 0} 次、反贼无明证弃手 ${gstats.fanNoTarget || 0} 次、反贼摩擦熔断 ${gstats.fanFrictionCap || 0} 次、送技能豁免 ${gstats.giftStrike || 0} 次、无据不兜底 ${gstats.foeFloor || 0} 次、反见帮主 ${gstats.fanSeesLoyal || 0} 次、反贼清空收内 ${gstats.neiLockHit || 0} 次（按候选目标计数，不是出牌次数）、反清前不压内 ${gstats.preClearHold || 0} 次、友军摩擦豁免 ${gstats.allyScuffle || 0} 次、内奸不缓手 ${gstats.neiFree || 0} 次、忠不救主公打的人 ${gstats.taoMainFoe || 0} 次、拆敌判定区拦下 ${gstats.delayUnhelp || 0} 次、火攻放行 ${gstats.huogongFree || 0} 次、帮反送牌降为敌档 ${gstats.helpFan || 0} 次、资敌者放行 ${gstats.gateGiftF || 0} 次、无懈阵营拦下 ${gstats.wuxieVeto || 0} 次、顺盾回血 ${gstats.lionGift || 0} 次`);
       // 修59：把"排除法当场定死了谁"写进报告，方便对照日志核账
       try {
         const label59 = { zhu: "主", zhong: "忠", fan: "反", nei: "内" };
@@ -12892,6 +12894,19 @@ ${str}`);
     }
     // ② 同阵营（含未确认队友）不许动手
     if (get.smartIsMate(viewer, target)) {
+      // 修105：拿队友的白银狮子给他回血，是帮忙不是内斗，放行
+      if (name === "shunshou" || name === "guohe") {
+        let lionG = 0;
+        try {
+          lionG = get.smartLionGift(viewer, target);
+        } catch (e) {
+          lionG = 0;
+        }
+        if (lionG > 0) {
+          get.smartBump("lionGift");
+          return null;
+        }
+      }
       get.smartBump("campMate");
       return hardBase + pen;
     }
@@ -14029,6 +14044,62 @@ ${str}`);
       return earlyFoe >= 1 || lowFoe >= 1 ? -2 : 3;
     }
     return ally - foe;
+  }
+  /**
+   * 修105：顺手 / 拆桥 拿队友的白银狮子＝免费给他回 1 血。
+   * 白银狮子离开装备区时回复 1 点体力，所以队友残血、自己手里有顺手/拆桥、
+   * 距离又够，最划算的一手就是把它拿走：队友回血、防具还落到自己身上，比桃省。
+   * 病根（魏延局）：庞统(反) 已经 3 血见底，第 3 轮自己装上白银狮子，
+   * 魏延(反) 手里有顺手牵羊、就坐在旁边，却被「同伙不可顺拆」护栏按 −30 否掉，
+   * 最后弃牌，庞统下一轮被袁术一刀打进濒死。
+   * 返回 0＝不适用；正数＝这一手的估值（越大越该做）。
+   * 只对"自己人"生效：敌人身上的狮子照常按偷装备算，不走这条。
+   */
+  smartLionGift(viewer, target) {
+    if (lib.smartAI === false || !viewer || !target || viewer === target) return 0;
+    try {
+      if (typeof target.getCards !== "function") return 0;
+      const eq = target.getCards("e") || [];
+      let lion = false;
+      for (const c of eq) {
+        if (!c) continue;
+        let n = c.name;
+        try {
+          n = get.name(c, target) || n;
+        } catch (e) {
+        }
+        if (n === "baiyinshizi") {
+          lion = true;
+          break;
+        }
+      }
+      if (!lion) return 0;
+      const hp = typeof target.hp === "number" ? target.hp : 99;
+      const maxHp = typeof target.maxHp === "number" ? target.maxHp : hp;
+      if (hp >= maxHp) return 0;
+      let mate = false;
+      try {
+        mate = get.smartIsMate(viewer, target);
+      } catch (e) {
+        mate = false;
+      }
+      if (!mate) {
+        let att = 0;
+        try {
+          att = get.attitude(viewer, target) || 0;
+        } catch (e) {
+          att = 0;
+        }
+        mate = att >= 2.0;
+      }
+      if (!mate) return 0;
+      // 残得越狠越急：1 血是救命，2 血是保命，3 血以上只是顺手补一口
+      if (hp <= 1) return 9;
+      if (hp <= 2) return 6;
+      return 3.2;
+    } catch (e) {
+      return 0;
+    }
   }
   /**
    * 修103：无懈可击的阵营闸门——无懈只用来「保自己人」。
@@ -15859,6 +15930,17 @@ ${str}`);
               }
               if (smartAllyLightning) return -25;
               if (!smartAllyHelp) {
+                // 修105：队友的白银狮子＝价值 1 血，顺/拆它是帮忙，不是内斗
+                var smartAllyLion = 0;
+                try {
+                  if (typeof get.smartLionGift === "function" && (smartAllyKey === "guohe" || smartAllyKey === "shunshou")) smartAllyLion = get.smartLionGift(player, target);
+                } catch (e) {
+                  smartAllyLion = 0;
+                }
+                if (smartAllyLion > 0) {
+                  get.smartBump("lionGift");
+                  return smartAllyLion;
+                }
                 if (smartAllyAoe.indexOf(smartAllyKey) >= 0) return -200;
                 if (smartAllyB === "zhu") return -30;
                 if (smartAllyKey === "lebu" || smartAllyKey === "bingliang") return -60;
@@ -15888,6 +15970,17 @@ ${str}`);
           // 看着就是"同伙之间互相顺手牵羊"。现在态度一转为正就只允许一种用法：
           // 帮他清判定区（乐/兵/闪电这类延时锦囊），其余一律按 −30 否掉。
           if (att2 > 0.3) {
+            // 修105：队友穿白银狮子、血又不满 —— 拿走它是给他回血，不是内斗。
+            let lion2 = 0;
+            try {
+              if (typeof get.smartLionGift === "function") lion2 = get.smartLionGift(player2, target2);
+            } catch (e) {
+              lion2 = 0;
+            }
+            if (lion2 > 0) {
+              get.smartBump("lionGift");
+              return lion2;
+            }
             let judge2 = 0;
             try {
               judge2 = typeof target2.countCards === "function" ? target2.countCards("j") : 0;
