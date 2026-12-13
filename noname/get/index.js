@@ -7252,10 +7252,12 @@ ${str}`);
   }
   /** 热更自带版本号：APK 里的 game/update.js 换不掉，界面版本与更新说明由这里接管 */
   smartHotBannerVer() {
-    return "3.0.49";
+    return "3.0.50";
   }
   smartHotBannerLog() {
     return [
+    	"※ 3.0.50-hot（修106：内奸不再「谁血少打谁」，主忠占优时先护住唯一的反贼）※",
+    	"修【内奸见到弱的人就打】：甘宁(内) 那局，主忠还剩 3 人（刘备 5 血、袁术 3 血 9 牌、张飞 4 血），反只剩颜良文丑 1 人，甘宁对他的态度却被压到 −3.50，第 7 轮先【杀】收郭嘉、再用【奇袭】拆颜良文丑，等于亲手把自己最后的盾牌拆了，收完就是 1 内打 3 主忠。原来自检里那条 lastFanShield 只写了「先拆忠臣」，代码却对除主公以外的所有人一律返回 −3.5，反贼被打进敌档。现在按局势分三种人：主公留着（+3）、反贼是盾牌护住（+3，阵营闸门同样拦下）、忠臣才是该拆的人（−3.5）。护谁只按公开信息判：存活人数对局，加上身份后验里「最像反贼的那个（并列也算）」。日志新增「内奸护住残反」。",
     	"※ 3.0.49-hot（修105：顺手拿队友的白银狮子＝免费回血，不再当内斗弃掉）※",
     	"修【魏延该顺庞统的白银狮子却弃牌】：白银狮子离开装备区会回复 1 点体力，队友残血时用顺手/拆桥把它拿走，等于白送队友一口血、防具还落到自己身上，比桃划算。原来「同伙不可顺拆」两道护栏（lib 的 allyGuard 和态度 >0.3 的 stealGuard）一见到自己人就 −20/−30，完全没给这条留口子。魏延(反) 就坐在庞统(反) 旁边、手里有顺手，庞统 3 血见底还自己装上白银狮子，结果顺手被弃，下一轮庞统被袁术一刀打进濒死。现在两道护栏和阵营闸门都认这条：队友、血不满、装备区有白银狮子 → 直接按正收益放行（1 血 9 分、2 血 6 分、其余 3.2 分）。日志新增「顺盾回血」。",
     	"※ 3.0.48-hot（修104：反贼配额满＝剩下全是敌；内奸打主必须有局势理由）※",
@@ -8492,7 +8494,7 @@ ${str}`);
       }
     } catch (e) {
     }
-    lines.push(`【规则触发】主公守卫 ${gstats.zhu || 0} 次、AOE 判负 ${gstats.zhuAoe || 0} 次、AOE 主公让行 ${gstats.zhuAoeFree || 0} 次、救人守卫 ${gstats.tao || 0} 次、打内奸守卫 ${gstats.nei || 0} 次、打内奸拦截 ${gstats.neiUse || 0} 次、内奸已咬我方放行 ${gstats.neiPass || 0} 次、内奸残血收人放行 ${gstats.neiOpen || 0} 次、团体牌拦截 ${gstats.group || 0} 次、集智锦囊加成 ${gstats.trickDraw || 0} 次、仁德桃自食压制 ${gstats.rendeTao || 0} 次、酒前置压制 ${gstats.jiuHold || 0} 次、火攻让位无中 ${gstats.huogongWuzhong || 0} 次、反悔 ${gstats.undo || 0} 次、延时锦囊放行 ${gstats.delayFree || 0} 次、延时锦囊出手 ${gstats.delayUse || 0} 次、延时锦囊让位 ${gstats.delayHold || 0} 次、团体牌让位 ${gstats.groupHold || 0} 次、AOE 净收益放行 ${gstats.aoeNet || 0} 次、AOE 净收益拦下 ${gstats.aoeNetNo || 0} 次、仁德溢出送牌 ${gstats.rendeOverflow || 0} 次、狂斧自伤拦截 ${gstats.kuangGuard || 0} 次、防具免疫让位 ${gstats.armor || 0} 次、团体无懈判定 ${gstats.wuxieGroup || 0} 次、残血吃桃 ${gstats.taoEat || 0} 次、身份未明缓手 ${gstats.unknownHold || 0} 次、内奸证据放行 ${gstats.neiEvidence || 0} 次、排除法收内 ${gstats.clearNeiBlow || 0} 次、内奸站位压主忠 ${gstats.neiBalM || 0} 次、内奸站位压反 ${gstats.neiBalF || 0} 次、内奸打主放开 ${gstats.neiZhu || 0} 次、内奸护盾 ${gstats.neiShield || 0} 次、内奸不拆盾 ${gstats.neiLoyalSave || 0} 次、内奸放弃打主 ${gstats.neiZhuHold || 0} 次、内奸装忠收残 ${gstats.neiEndLoyal || 0} 次、内奸压忠 ${gstats.neiPressureLoyal || 0} 次、内奸清忠 ${gstats.neiClearLoyal || 0} 次、内奸收尾护主 ${gstats.neiClearZhuHold || 0} 次、内奸锁定集火 ${gstats.neiLockHit || 0} 次、内奸锁定护忠 ${gstats.neiLockHold || 0} 次、友伤闸门拦下 ${gstats.friendFire || 0} 次、反贼认队友 ${gstats.fanMate || 0} 次、反贼无据不谈同伙 ${gstats.fanNoEviMate || 0} 次、内奸火攻点主忠 ${gstats.neiPoke || 0} 次、内奸兜底被真打否决 ${gstats.neiHoldHit || 0} 次、拆顺记敌 ${gstats.fanCtrl || 0} 次、技能夺牌记敌 ${gstats.theftDir || 0} 次、转移伤害忽略 ${gstats.transIgnore || 0} 次、友方延时控制降级 ${gstats.allyDelay || 0} 次、表忠减罚 ${gstats.loyalDef || 0} 次、技能伤害入账 ${gstats.skillHit || 0} 次、打主明证 ${gstats.eviAntiMain || 0} 次、打反明证 ${gstats.eviLoyalFight || 0} 次、帮主明证（送牌给主忠）${gstats.eviHelpMain || 0} 次、打我方还手 ${gstats.hitOurSide97 || 0} 次、摩擦弱证 ${gstats.mateHurt93 || 0} 次、反贼排除法 ${gstats.fanSweep93 || 0} 次、反贼无明证弃手 ${gstats.fanNoTarget || 0} 次、反贼摩擦熔断 ${gstats.fanFrictionCap || 0} 次、送技能豁免 ${gstats.giftStrike || 0} 次、无据不兜底 ${gstats.foeFloor || 0} 次、反见帮主 ${gstats.fanSeesLoyal || 0} 次、反贼清空收内 ${gstats.neiLockHit || 0} 次（按候选目标计数，不是出牌次数）、反清前不压内 ${gstats.preClearHold || 0} 次、友军摩擦豁免 ${gstats.allyScuffle || 0} 次、内奸不缓手 ${gstats.neiFree || 0} 次、忠不救主公打的人 ${gstats.taoMainFoe || 0} 次、拆敌判定区拦下 ${gstats.delayUnhelp || 0} 次、火攻放行 ${gstats.huogongFree || 0} 次、帮反送牌降为敌档 ${gstats.helpFan || 0} 次、资敌者放行 ${gstats.gateGiftF || 0} 次、无懈阵营拦下 ${gstats.wuxieVeto || 0} 次、顺盾回血 ${gstats.lionGift || 0} 次`);
+    lines.push(`【规则触发】主公守卫 ${gstats.zhu || 0} 次、AOE 判负 ${gstats.zhuAoe || 0} 次、AOE 主公让行 ${gstats.zhuAoeFree || 0} 次、救人守卫 ${gstats.tao || 0} 次、打内奸守卫 ${gstats.nei || 0} 次、打内奸拦截 ${gstats.neiUse || 0} 次、内奸已咬我方放行 ${gstats.neiPass || 0} 次、内奸残血收人放行 ${gstats.neiOpen || 0} 次、团体牌拦截 ${gstats.group || 0} 次、集智锦囊加成 ${gstats.trickDraw || 0} 次、仁德桃自食压制 ${gstats.rendeTao || 0} 次、酒前置压制 ${gstats.jiuHold || 0} 次、火攻让位无中 ${gstats.huogongWuzhong || 0} 次、反悔 ${gstats.undo || 0} 次、延时锦囊放行 ${gstats.delayFree || 0} 次、延时锦囊出手 ${gstats.delayUse || 0} 次、延时锦囊让位 ${gstats.delayHold || 0} 次、团体牌让位 ${gstats.groupHold || 0} 次、AOE 净收益放行 ${gstats.aoeNet || 0} 次、AOE 净收益拦下 ${gstats.aoeNetNo || 0} 次、仁德溢出送牌 ${gstats.rendeOverflow || 0} 次、狂斧自伤拦截 ${gstats.kuangGuard || 0} 次、防具免疫让位 ${gstats.armor || 0} 次、团体无懈判定 ${gstats.wuxieGroup || 0} 次、残血吃桃 ${gstats.taoEat || 0} 次、身份未明缓手 ${gstats.unknownHold || 0} 次、内奸证据放行 ${gstats.neiEvidence || 0} 次、排除法收内 ${gstats.clearNeiBlow || 0} 次、内奸站位压主忠 ${gstats.neiBalM || 0} 次、内奸站位压反 ${gstats.neiBalF || 0} 次、内奸打主放开 ${gstats.neiZhu || 0} 次、内奸护盾 ${gstats.neiShield || 0} 次、内奸不拆盾 ${gstats.neiLoyalSave || 0} 次、内奸放弃打主 ${gstats.neiZhuHold || 0} 次、内奸装忠收残 ${gstats.neiEndLoyal || 0} 次、内奸压忠 ${gstats.neiPressureLoyal || 0} 次、内奸清忠 ${gstats.neiClearLoyal || 0} 次、内奸收尾护主 ${gstats.neiClearZhuHold || 0} 次、内奸锁定集火 ${gstats.neiLockHit || 0} 次、内奸锁定护忠 ${gstats.neiLockHold || 0} 次、友伤闸门拦下 ${gstats.friendFire || 0} 次、反贼认队友 ${gstats.fanMate || 0} 次、反贼无据不谈同伙 ${gstats.fanNoEviMate || 0} 次、内奸火攻点主忠 ${gstats.neiPoke || 0} 次、内奸兜底被真打否决 ${gstats.neiHoldHit || 0} 次、拆顺记敌 ${gstats.fanCtrl || 0} 次、技能夺牌记敌 ${gstats.theftDir || 0} 次、转移伤害忽略 ${gstats.transIgnore || 0} 次、友方延时控制降级 ${gstats.allyDelay || 0} 次、表忠减罚 ${gstats.loyalDef || 0} 次、技能伤害入账 ${gstats.skillHit || 0} 次、打主明证 ${gstats.eviAntiMain || 0} 次、打反明证 ${gstats.eviLoyalFight || 0} 次、帮主明证（送牌给主忠）${gstats.eviHelpMain || 0} 次、打我方还手 ${gstats.hitOurSide97 || 0} 次、摩擦弱证 ${gstats.mateHurt93 || 0} 次、反贼排除法 ${gstats.fanSweep93 || 0} 次、反贼无明证弃手 ${gstats.fanNoTarget || 0} 次、反贼摩擦熔断 ${gstats.fanFrictionCap || 0} 次、送技能豁免 ${gstats.giftStrike || 0} 次、无据不兜底 ${gstats.foeFloor || 0} 次、反见帮主 ${gstats.fanSeesLoyal || 0} 次、反贼清空收内 ${gstats.neiLockHit || 0} 次（按候选目标计数，不是出牌次数）、反清前不压内 ${gstats.preClearHold || 0} 次、友军摩擦豁免 ${gstats.allyScuffle || 0} 次、内奸不缓手 ${gstats.neiFree || 0} 次、忠不救主公打的人 ${gstats.taoMainFoe || 0} 次、拆敌判定区拦下 ${gstats.delayUnhelp || 0} 次、火攻放行 ${gstats.huogongFree || 0} 次、帮反送牌降为敌档 ${gstats.helpFan || 0} 次、资敌者放行 ${gstats.gateGiftF || 0} 次、无懈阵营拦下 ${gstats.wuxieVeto || 0} 次、顺盾回血 ${gstats.lionGift || 0} 次、内奸护住残反 ${gstats.neiShieldFan || 0} 次`);
       // 修59：把"排除法当场定死了谁"写进报告，方便对照日志核账
       try {
         const label59 = { zhu: "主", zhong: "忠", fan: "反", nei: "内" };
@@ -12776,6 +12778,82 @@ ${str}`);
     return null;
   }
   /**
+   * 修106：主忠占优时，谁是内奸必须先护住的"最后一块盾牌"。
+   * 病根（甘宁局 2026-12-13）：主忠还剩 3 人（刘备 5 血、袁术 3 血 9 牌、张飞 4 血），
+   * 反只剩颜良文丑 1 人。内奸甘宁对反的态度被压到 −3.50，第 7 轮先【杀】收郭嘉、
+   * 再用【奇袭】拆颜良文丑，自己把盾拆了——三个人头送完，场上就成 1 内打 3 主忠。
+   * 内奸这时候该做的是留反、拆忠，而不是"谁血少打谁"。
+   * 判定只用公开信息：存活人数（智能按已知身份数出来的）+ 目标身份认定/后验概率。
+   * 反贼已清空时返回 false（进收尾逻辑）；反占优时也返回 false（那才该压反）。
+   */
+  smartNeiShieldFan(viewer, target) {
+    if (!viewer || !target || viewer === target) return false;
+    if (!game || !game.zhu || target === game.zhu) return false;
+    try {
+      if (get.smartSideOf(viewer) !== "N") return false;
+    } catch (e) {
+      return false;
+    }
+    let nb = null;
+    try {
+      nb = get.smartNeiBalance(viewer);
+    } catch (e) {
+      nb = null;
+    }
+    if (!nb) return false;
+    const rebelAlive = nb.rebelAlive || 0;
+    const mainAlive = nb.mainAlive || 0;
+    if (rebelAlive <= 0) return false; // 反已清完，没有盾可护
+    const dominant = (rebelAlive <= 1 && mainAlive >= 2) || mainAlive - rebelAlive >= 2;
+    if (!dominant) return false;
+    let kid = "";
+    try {
+      kid = get.smartKnowId(viewer, target);
+    } catch (e) {
+      kid = "";
+    }
+    if (kid === "fan") return true;
+    if (kid === "zhu" || kid === "zhong" || kid === "mingzhong") return false;
+    // 身份未明：在"身份还没定"的人里按反贼后验排第一的那位（并列也算）就是盾牌。
+    // 主忠侧另有 0.45 的后验门槛，避免把明显像忠臣的人一起护住、让内奸完全不敢动。
+    let pfT = 0, pmT = 0;
+    try {
+      const bb = get.smartBelief(viewer);
+      const pr = (bb && bb.roles && bb.roles[target.playerid || target.name]) || {};
+      pfT = pr.fan || 0;
+      pmT = (pr.zhu || 0) + (pr.zhong || 0) + (pr.mingzhong || 0);
+    } catch (e) {
+      pfT = 0;
+      pmT = 0;
+    }
+    if (pmT >= 0.45) return false;
+    try {
+      if (get.smartFanSeesLoyal(target)) return false; // 公开帮过主：已经是能打的敌人
+    } catch (e) {
+    }
+    let best = 0;
+    try {
+      const bb2 = get.smartBelief(viewer);
+      for (const p of game.players) {
+        if (!p || p === viewer || p === game.zhu || p === target) continue;
+        if (typeof p.isAlive === "function" && !p.isAlive()) continue;
+        let k2 = "";
+        try {
+          k2 = get.smartKnowId(viewer, p);
+        } catch (e) {
+          k2 = "";
+        }
+        if (k2) continue; // 身份已明的不用比
+        const pr2 = (bb2 && bb2.roles && bb2.roles[p.playerid || p.name]) || {};
+        const f2 = pr2.fan || 0;
+        if (f2 > best) best = f2;
+      }
+    } catch (e) {
+      best = 0;
+    }
+    return best >= 0.3 && pfT >= best - 0.08;
+  }
+  /**
    * 修85：反贼清空 + 排除法唯一 → 这人就是"明确的内奸"，可以收人。
    * 病根（曹丕局）：内奸全程装忠（曹丕→孙策 恒 +3.00、孙策→曹丕 恒 +1.6~+2.0），
    * 主忠侧既没有"态度为负"也没有"打过主"的硬证据，于是修82 的两道闸门把主公钉在原地：
@@ -12844,6 +12922,17 @@ ${str}`);
     // 病根（伊籍局）：4 反 3 主忠，反贼明明多一家、内奸该压反保主忠，
     // 他却第 1 轮对 3 血主公打【决斗】，主公掉到 2 血，反贼直接受益。
     if (sv === "N") {
+      // 修106：主忠占优时反贼是内奸唯一的盾牌，谁也别想借内奸的手把它收掉
+      let shield106 = false;
+      try {
+        shield106 = get.smartNeiShieldFan(viewer, target);
+      } catch (e) {
+        shield106 = false;
+      }
+      if (shield106) {
+        get.smartBump("neiShieldFan");
+        return hardBase - 15;
+      }
       if (target === game.zhu) {
         let side = null, may = false;
         try {
@@ -13113,6 +13202,21 @@ ${str}`);
         return Math.max(att, baseMate);
       }
       if (get.smartIsRankMate(from, to, false)) rankSoftMate96 = true;
+    }
+    // 修106：内奸自己不能去收"最后一块盾牌"。主忠占优、反只剩一个时，
+    // 内奸每砍反贼一刀都是在给自己挖坑（甘宁局就是这样把自己砍进 1v3 的）。
+    // 这条闸门放在所有内奸分支之前，后面那些 −3.5 / 报复扣分都翻不回来。
+    if (idFrom === "nei" && to !== game.zhu) {
+      let shieldFan106 = false;
+      try {
+        shieldFan106 = get.smartNeiShieldFan(from, to);
+      } catch (e) {
+        shieldFan106 = false;
+      }
+      if (shieldFan106) {
+        get.smartBump("neiShieldFan");
+        return Math.max(att, 3);
+      }
     }
     // 修86：内奸按局势站位，不再"天然帮主忠"。
     // 张昭局：2 反 2 忠还在时他连着用【固政】把牌还给主忠 32 次、该出的杀也不出；
