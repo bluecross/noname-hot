@@ -4091,6 +4091,13 @@ const standard = {
               type: "wuxie",
               _global_waiting: true,
               ai1() {
+                if (typeof get.smartWuxieVeto === "function") {
+                  try {
+                    const veto = get.smartWuxieVeto(map2, state2);
+                    if (typeof veto === "number") return veto;
+                  } catch (e) {
+                  }
+                }
                 if (map2.isJudge) {
                   const card3 = evtmap.card;
                   const source2 = evtmap.target;

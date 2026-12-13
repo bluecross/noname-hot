@@ -1,19 +1,23 @@
 {
-  "ver": "3.0.42",
-  "note": "3.0.42 热更（修99）：内奸按局势放开、自检改为全量扫流水",
-  "built": "2026-12-12 23:38:33",
+  "ver": "3.0.47",
+  "note": "3.0.47 热更（修103）：无懈只保自己人；清单补 card/standard.js",
+  "built": "2026-12-13 09:28:47",
   "files": {
     "noname/get/index.js": {
-      "sha256": "0842170b8c8f670dd040de126b55f85e0590c4d6b45d2354bfe3a9958d24bff7",
-      "size": 685255
+      "sha256": "dc81b57e50b25e99861d36f4a01b21fd76368d24bbe77fea5a71c5179c11fadc",
+      "size": 701335
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "e5e7a7346adfc7919499397debe02470a28f0d3a17a118d4b3730dfb90a24b95",
-      "size": 80446
+      "sha256": "dc3574363a68b32e6ebf88214b80dc1c8933ccc2f001f91d209210b1f7241f2f",
+      "size": 86675
+    },
+    "card/standard.js": {
+      "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",
+      "size": 163829
     },
     "card/jiubian.js": {
       "sha256": "5e506acfe7a863c952fc1ae612eb2bdac34d62694ae5a5812a28b16930d970e5",
