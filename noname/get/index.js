@@ -7252,10 +7252,14 @@ ${str}`);
   }
   /** 热更自带版本号：APK 里的 game/update.js 换不掉，界面版本与更新说明由这里接管 */
   smartHotBannerVer() {
-    return "3.0.50";
+    return "3.0.51";
   }
   smartHotBannerLog() {
     return [
+    	"※ 3.0.51-hot（修107：火攻解禁不再锁界面、主忠不给内奸送牌、无懈不解自家五谷）※",
+    	"撤【火攻被锁在手里点不动】：修79 当年为了拦住「火攻打自己人」，直接把 lib.card.huogong.filterTarget 改成「态度 >0 的目标一律返回 false」，等于从合法性层面把这牌锁死——界面里目标全灰、技能转化也出不去。用户口径：任何情况下都不要硬锁界面上的正常出牌，只能在算法里改态度和估值。现在 filterTarget 还原成原版，对友军的判断交给估值层（态度 >0 直接 −100，内奸另有「火攻小打」口子）。日志新增「火攻解禁」。",
+    	"修【内奸都跳出来了主还给他送牌】：甘宁(内) 反清后已被认定（嫌疑 4.2），刘备(主) 第6、10轮还在【仁德】给他 2 张 + 1 张。现在主忠【仁德】之前先看内奸嫌疑：已被认定为内、或嫌疑 ≥3.5 的人一律不送，改送给干净的目标（仁德的回血照旧）。日志新增「主忠不给内送牌」。",
+    	"修【主公无懈自家忠臣的五谷】：张飞(忠) 开【五谷丰登】，刘备(主) 掏出无懈把它整张解掉，自己人和自己一起少摸一张，白扔一张无懈。五谷/桃园是全场发牌发血，一个无懈只挡一个目标，本来就不值；现在无懈闸门里直接不出（界面照样能点）。",
     	"※ 3.0.50-hot（修106：内奸不再「谁血少打谁」，主忠占优时先护住唯一的反贼）※",
     	"修【内奸见到弱的人就打】：甘宁(内) 那局，主忠还剩 3 人（刘备 5 血、袁术 3 血 9 牌、张飞 4 血），反只剩颜良文丑 1 人，甘宁对他的态度却被压到 −3.50，第 7 轮先【杀】收郭嘉、再用【奇袭】拆颜良文丑，等于亲手把自己最后的盾牌拆了，收完就是 1 内打 3 主忠。原来自检里那条 lastFanShield 只写了「先拆忠臣」，代码却对除主公以外的所有人一律返回 −3.5，反贼被打进敌档。现在按局势分三种人：主公留着（+3）、反贼是盾牌护住（+3，阵营闸门同样拦下）、忠臣才是该拆的人（−3.5）。护谁只按公开信息判：存活人数对局，加上身份后验里「最像反贼的那个（并列也算）」。日志新增「内奸护住残反」。",
     	"※ 3.0.49-hot（修105：顺手拿队友的白银狮子＝免费回血，不再当内斗弃掉）※",
@@ -8494,7 +8498,7 @@ ${str}`);
       }
     } catch (e) {
     }
-    lines.push(`【规则触发】主公守卫 ${gstats.zhu || 0} 次、AOE 判负 ${gstats.zhuAoe || 0} 次、AOE 主公让行 ${gstats.zhuAoeFree || 0} 次、救人守卫 ${gstats.tao || 0} 次、打内奸守卫 ${gstats.nei || 0} 次、打内奸拦截 ${gstats.neiUse || 0} 次、内奸已咬我方放行 ${gstats.neiPass || 0} 次、内奸残血收人放行 ${gstats.neiOpen || 0} 次、团体牌拦截 ${gstats.group || 0} 次、集智锦囊加成 ${gstats.trickDraw || 0} 次、仁德桃自食压制 ${gstats.rendeTao || 0} 次、酒前置压制 ${gstats.jiuHold || 0} 次、火攻让位无中 ${gstats.huogongWuzhong || 0} 次、反悔 ${gstats.undo || 0} 次、延时锦囊放行 ${gstats.delayFree || 0} 次、延时锦囊出手 ${gstats.delayUse || 0} 次、延时锦囊让位 ${gstats.delayHold || 0} 次、团体牌让位 ${gstats.groupHold || 0} 次、AOE 净收益放行 ${gstats.aoeNet || 0} 次、AOE 净收益拦下 ${gstats.aoeNetNo || 0} 次、仁德溢出送牌 ${gstats.rendeOverflow || 0} 次、狂斧自伤拦截 ${gstats.kuangGuard || 0} 次、防具免疫让位 ${gstats.armor || 0} 次、团体无懈判定 ${gstats.wuxieGroup || 0} 次、残血吃桃 ${gstats.taoEat || 0} 次、身份未明缓手 ${gstats.unknownHold || 0} 次、内奸证据放行 ${gstats.neiEvidence || 0} 次、排除法收内 ${gstats.clearNeiBlow || 0} 次、内奸站位压主忠 ${gstats.neiBalM || 0} 次、内奸站位压反 ${gstats.neiBalF || 0} 次、内奸打主放开 ${gstats.neiZhu || 0} 次、内奸护盾 ${gstats.neiShield || 0} 次、内奸不拆盾 ${gstats.neiLoyalSave || 0} 次、内奸放弃打主 ${gstats.neiZhuHold || 0} 次、内奸装忠收残 ${gstats.neiEndLoyal || 0} 次、内奸压忠 ${gstats.neiPressureLoyal || 0} 次、内奸清忠 ${gstats.neiClearLoyal || 0} 次、内奸收尾护主 ${gstats.neiClearZhuHold || 0} 次、内奸锁定集火 ${gstats.neiLockHit || 0} 次、内奸锁定护忠 ${gstats.neiLockHold || 0} 次、友伤闸门拦下 ${gstats.friendFire || 0} 次、反贼认队友 ${gstats.fanMate || 0} 次、反贼无据不谈同伙 ${gstats.fanNoEviMate || 0} 次、内奸火攻点主忠 ${gstats.neiPoke || 0} 次、内奸兜底被真打否决 ${gstats.neiHoldHit || 0} 次、拆顺记敌 ${gstats.fanCtrl || 0} 次、技能夺牌记敌 ${gstats.theftDir || 0} 次、转移伤害忽略 ${gstats.transIgnore || 0} 次、友方延时控制降级 ${gstats.allyDelay || 0} 次、表忠减罚 ${gstats.loyalDef || 0} 次、技能伤害入账 ${gstats.skillHit || 0} 次、打主明证 ${gstats.eviAntiMain || 0} 次、打反明证 ${gstats.eviLoyalFight || 0} 次、帮主明证（送牌给主忠）${gstats.eviHelpMain || 0} 次、打我方还手 ${gstats.hitOurSide97 || 0} 次、摩擦弱证 ${gstats.mateHurt93 || 0} 次、反贼排除法 ${gstats.fanSweep93 || 0} 次、反贼无明证弃手 ${gstats.fanNoTarget || 0} 次、反贼摩擦熔断 ${gstats.fanFrictionCap || 0} 次、送技能豁免 ${gstats.giftStrike || 0} 次、无据不兜底 ${gstats.foeFloor || 0} 次、反见帮主 ${gstats.fanSeesLoyal || 0} 次、反贼清空收内 ${gstats.neiLockHit || 0} 次（按候选目标计数，不是出牌次数）、反清前不压内 ${gstats.preClearHold || 0} 次、友军摩擦豁免 ${gstats.allyScuffle || 0} 次、内奸不缓手 ${gstats.neiFree || 0} 次、忠不救主公打的人 ${gstats.taoMainFoe || 0} 次、拆敌判定区拦下 ${gstats.delayUnhelp || 0} 次、火攻放行 ${gstats.huogongFree || 0} 次、帮反送牌降为敌档 ${gstats.helpFan || 0} 次、资敌者放行 ${gstats.gateGiftF || 0} 次、无懈阵营拦下 ${gstats.wuxieVeto || 0} 次、顺盾回血 ${gstats.lionGift || 0} 次、内奸护住残反 ${gstats.neiShieldFan || 0} 次`);
+    lines.push(`【规则触发】主公守卫 ${gstats.zhu || 0} 次、AOE 判负 ${gstats.zhuAoe || 0} 次、AOE 主公让行 ${gstats.zhuAoeFree || 0} 次、救人守卫 ${gstats.tao || 0} 次、打内奸守卫 ${gstats.nei || 0} 次、打内奸拦截 ${gstats.neiUse || 0} 次、内奸已咬我方放行 ${gstats.neiPass || 0} 次、内奸残血收人放行 ${gstats.neiOpen || 0} 次、团体牌拦截 ${gstats.group || 0} 次、集智锦囊加成 ${gstats.trickDraw || 0} 次、仁德桃自食压制 ${gstats.rendeTao || 0} 次、酒前置压制 ${gstats.jiuHold || 0} 次、火攻让位无中 ${gstats.huogongWuzhong || 0} 次、反悔 ${gstats.undo || 0} 次、延时锦囊放行 ${gstats.delayFree || 0} 次、延时锦囊出手 ${gstats.delayUse || 0} 次、延时锦囊让位 ${gstats.delayHold || 0} 次、团体牌让位 ${gstats.groupHold || 0} 次、AOE 净收益放行 ${gstats.aoeNet || 0} 次、AOE 净收益拦下 ${gstats.aoeNetNo || 0} 次、仁德溢出送牌 ${gstats.rendeOverflow || 0} 次、狂斧自伤拦截 ${gstats.kuangGuard || 0} 次、防具免疫让位 ${gstats.armor || 0} 次、团体无懈判定 ${gstats.wuxieGroup || 0} 次、残血吃桃 ${gstats.taoEat || 0} 次、身份未明缓手 ${gstats.unknownHold || 0} 次、内奸证据放行 ${gstats.neiEvidence || 0} 次、排除法收内 ${gstats.clearNeiBlow || 0} 次、内奸站位压主忠 ${gstats.neiBalM || 0} 次、内奸站位压反 ${gstats.neiBalF || 0} 次、内奸打主放开 ${gstats.neiZhu || 0} 次、内奸护盾 ${gstats.neiShield || 0} 次、内奸不拆盾 ${gstats.neiLoyalSave || 0} 次、内奸放弃打主 ${gstats.neiZhuHold || 0} 次、内奸装忠收残 ${gstats.neiEndLoyal || 0} 次、内奸压忠 ${gstats.neiPressureLoyal || 0} 次、内奸清忠 ${gstats.neiClearLoyal || 0} 次、内奸收尾护主 ${gstats.neiClearZhuHold || 0} 次、内奸锁定集火 ${gstats.neiLockHit || 0} 次、内奸锁定护忠 ${gstats.neiLockHold || 0} 次、友伤闸门拦下 ${gstats.friendFire || 0} 次、反贼认队友 ${gstats.fanMate || 0} 次、反贼无据不谈同伙 ${gstats.fanNoEviMate || 0} 次、内奸火攻点主忠 ${gstats.neiPoke || 0} 次、内奸兜底被真打否决 ${gstats.neiHoldHit || 0} 次、拆顺记敌 ${gstats.fanCtrl || 0} 次、技能夺牌记敌 ${gstats.theftDir || 0} 次、转移伤害忽略 ${gstats.transIgnore || 0} 次、友方延时控制降级 ${gstats.allyDelay || 0} 次、表忠减罚 ${gstats.loyalDef || 0} 次、技能伤害入账 ${gstats.skillHit || 0} 次、打主明证 ${gstats.eviAntiMain || 0} 次、打反明证 ${gstats.eviLoyalFight || 0} 次、帮主明证（送牌给主忠）${gstats.eviHelpMain || 0} 次、打我方还手 ${gstats.hitOurSide97 || 0} 次、摩擦弱证 ${gstats.mateHurt93 || 0} 次、反贼排除法 ${gstats.fanSweep93 || 0} 次、反贼无明证弃手 ${gstats.fanNoTarget || 0} 次、反贼摩擦熔断 ${gstats.fanFrictionCap || 0} 次、送技能豁免 ${gstats.giftStrike || 0} 次、无据不兜底 ${gstats.foeFloor || 0} 次、反见帮主 ${gstats.fanSeesLoyal || 0} 次、反贼清空收内 ${gstats.neiLockHit || 0} 次（按候选目标计数，不是出牌次数）、反清前不压内 ${gstats.preClearHold || 0} 次、友军摩擦豁免 ${gstats.allyScuffle || 0} 次、内奸不缓手 ${gstats.neiFree || 0} 次、忠不救主公打的人 ${gstats.taoMainFoe || 0} 次、拆敌判定区拦下 ${gstats.delayUnhelp || 0} 次、火攻放行 ${gstats.huogongFree || 0} 次、帮反送牌降为敌档 ${gstats.helpFan || 0} 次、资敌者放行 ${gstats.gateGiftF || 0} 次、无懈阵营拦下 ${gstats.wuxieVeto || 0} 次、顺盾回血 ${gstats.lionGift || 0} 次、内奸护住残反 ${gstats.neiShieldFan || 0} 次、火攻解禁 ${gstats.huogongUnlock || 0} 次、主忠不给内送牌 ${gstats.rendeNeiHold || 0} 次`);
       // 修59：把"排除法当场定死了谁"写进报告，方便对照日志核账
       try {
         const label59 = { zhu: "主", zhong: "忠", fan: "反", nei: "内" };
@@ -10507,6 +10511,32 @@ ${str}`);
     if (typeof target.isAlive === "function" && !target.isAlive()) return 0;
     if (typeof target.hasSkillTag === "function" && target.hasSkillTag("nogain")) return 0;
     if (typeof target.hasJudge === "function" && target.hasJudge("lebu")) return 0;
+    // 修107：主忠不把牌喂给已经露头的内奸。
+    // 病根（刘备局）：甘宁(内) 反清后已经被认定（认定记录第10轮「反贼已清，直接认定 甘宁」，
+    // 嫌疑 4.2），主公还在第6、10轮连着【仁德】给他送 2 张 + 1 张，等于自己养着那个要单挑我的人。
+    let side107 = "";
+    try {
+      side107 = get.smartSideOf(player) || "";
+    } catch (e) {
+      side107 = "";
+    }
+    if (side107 === "M" && target !== game.zhu) {
+      let sus107 = 0, lock107 = false;
+      try {
+        sus107 = get.smartTraitorScoreExcluding(target, player) || 0;
+      } catch (e) {
+        sus107 = 0;
+      }
+      try {
+        lock107 = get.smartNeiSuspect(player) === target;
+      } catch (e) {
+        lock107 = false;
+      }
+      if (lock107 || sus107 >= 3.5) {
+        get.smartBump("rendeNeiHold");
+        return 0;
+      }
+    }
     const att = get.attitude(player, target);
     if (att <= 0) {
       if (att < -0.5) return 0;
@@ -14227,6 +14257,18 @@ ${str}`);
       if (map.isJudge) return null;
       if (state === -1) return null;
       const source = map.player;
+      // 修107：五谷丰登/桃园结义是全场一起发牌发血，一个无懈只能挡掉其中一个目标，
+      // 挡完自己还少一张牌——纯亏。用户口径也是「五谷不是靠一个无懈能挡住的，要看人看情况」。
+      // 病根（刘备局 2026-12-13 第8轮）：张飞(忠) 开【五谷丰登】，主公刘备掏出无懈可击把它解了，
+      // 把自己人的牌一起解掉、白扔一张无懈。这里直接不出，界面上照样能点（不锁牌）。
+      const nm107 = map.card && map.card.name;
+      if (nm107 === "wugu" || nm107 === "taoyuan") {
+        try {
+          get.smartBump("wuxieVeto");
+        } catch (e) {
+        }
+        return 0;
+      }
       let victims = [];
       if (map.targets && map.targets.length) victims = map.targets.slice();
       else if (map.target) victims = [map.target];
@@ -15591,35 +15633,15 @@ ${str}`);
     var smartZhuCard = typeof item === "object" && item && typeof item.name === "string" ? item.name : "";
     if (smartZhuCard === "huogong" && !result.smartHuogongAllyGuard) {
       result.smartHuogongAllyGuard = true;
+      // 修107：撤掉修79 那层「火攻对友人直接在 filterTarget 封死」。
+      // 用户口径：任何情况下都不要硬锁界面上的正常出牌，只能在算法里改态度/估值去影响行动。
+      // 那一层会让火攻在手里变成点不动的废牌（目标全灰），连带技能转化也出不去；
+      // 现在把 filterTarget 还原成原版，对友军的判断交给下面的估值层（att>0 直接 −100，内奸另有小打口子）。
       const hgInfo = lib.card && lib.card.huogong;
-      if (hgInfo && !hgInfo.smartOrigFilterTarget) {
-        // 修79：火攻对"自己人"直接在合法性层面禁掉 —— 不是把估值压低，而是这张牌压根选不到他。
-        // 估值那条路（result.target 是常数 -1.15，谁把它改成 0 就洗白了）靠不住，
-        // 只有 filterTarget 是绕不过去的：出牌、借刀、技能转化都得先过它。
-        hgInfo.smartOrigFilterTarget = hgInfo.filterTarget;
-        hgInfo.filterTarget = function(card2, player2, target2) {
-          if (lib.smartAI !== false && player2 && target2 && target2 !== player2 && target2.identity !== void 0) {
-            let hgAtt2 = 0;
-            try {
-              hgAtt2 = get.attitude(player2, target2);
-            } catch (e) {
-              hgAtt2 = 0;
-            }
-            if (hgAtt2 > 0) {
-              // 修98：内奸对主忠可以用火攻（不补最后一刀时），别再把目标选不到
-              let hgPoke2 = false;
-              try {
-                hgPoke2 = get.smartNeiPokeFire(player2, target2);
-              } catch (e) {
-                hgPoke2 = false;
-              }
-              if (!hgPoke2) return false;
-            }
-          }
-          const hgOrig = hgInfo.smartOrigFilterTarget;
-          if (typeof hgOrig === "function") return hgOrig.call(this, card2, player2, target2);
-          return true;
-        };
+      if (hgInfo && hgInfo.smartOrigFilterTarget) {
+        hgInfo.filterTarget = hgInfo.smartOrigFilterTarget;
+        delete hgInfo.smartOrigFilterTarget;
+        get.smartBump("huogongUnlock");
       }
     }
     if (smartZhuCard && get.smartZhuDamageNames().indexOf(smartZhuCard) >= 0 && !result.smartZhuGuard) {

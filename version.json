@@ -1,19 +1,19 @@
 {
-  "ver": "3.0.50",
-  "note": "3.0.50 热更（修106）：内奸主忠占优时护住残反",
-  "built": "2026-12-13 10:01:15",
+  "ver": "3.0.51",
+  "note": "3.0.51 热更（修107）：火攻解禁、主不给内送牌",
+  "built": "2026-12-13 10:10:33",
   "files": {
     "noname/get/index.js": {
-      "sha256": "0a3a6bab4d816af13e8adc8d89e6388789ce6aa26d70f9180fd5fbe67650356f",
-      "size": 715370
+      "sha256": "d43d947395810a5a6c71593f9f91c827f7fa9d955d51f4557e09dc65c2143ed7",
+      "size": 717821
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "b87de11f859eed563261d75acb77effcfc018815e4a8b9a786532eeb23253e77",
-      "size": 89712
+      "sha256": "f6b1d8e1cb99d70c03cda1ab3f9b7b209ef22c455daf4f4411bb0d3cd6853ce9",
+      "size": 91124
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",
