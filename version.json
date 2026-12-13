@@ -1,19 +1,19 @@
 {
-  "ver": "3.0.52",
-  "note": "3.0.52 热更（修108）：五谷桃园只无懈弱敌",
-  "built": "2026-12-13 10:16:04",
+  "ver": "3.0.57",
+  "note": "3.0.57 热更：技能夺牌算直接行动，反贼不再围杀自己人",
+  "built": "2026-12-13 22:47:26",
   "files": {
     "noname/get/index.js": {
-      "sha256": "c5d25f0f093e46893f74132b512ffdccdd2db47d0a341f0b2daf848b72918df5",
-      "size": 720082
+      "sha256": "c46dde546958c9670658e957e6bb11bcd61aeb6bc29667d9ba7549983d22198d",
+      "size": 756466
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "b82b0f564b4ed7b8b0cedd54e954ceb2bdbb37e5d95363cde425232d4284802d",
-      "size": 91858
+      "sha256": "5079f220345af359c6613bcf730b3486b5258c142abae41b77ac5c4a691aedc8",
+      "size": 97829
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",
