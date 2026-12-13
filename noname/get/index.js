@@ -7252,10 +7252,13 @@ ${str}`);
   }
   /** 热更自带版本号：APK 里的 game/update.js 换不掉，界面版本与更新说明由这里接管 */
   smartHotBannerVer() {
-    return "3.0.47";
+    return "3.0.48";
   }
   smartHotBannerLog() {
     return [
+    	"※ 3.0.48-hot（修104：反贼配额满＝剩下全是敌；内奸打主必须有局势理由）※",
+    	"修【反贼配额满了还用不出顺手】：贾诩(反) 座7 手里两张顺手，范围内只有伊籍(内、被当队友) 和 大乔(忠、0 分路人)，判定「没有敌人」全部弃掉。贾诩视角姜维/曹操/孙尚香都已公开打主，加上自己正好 4 个反，配额早满，大乔必然不是反。原来修93 拿 smartFansLeft（已知活反数）判断「配额打满」，方向是反的——认出的反越多它越大，满编时反而不触发。新增 smartFanUnseen（配额 − 自己 − 已亮明/行为确认的反 − 已阵亡反），返回 0 时态度压到 −3，阵营闸门也放行。",
+    	"修【内奸第1轮直接决斗主公】：伊籍(内) 在 4 反 3 主忠、反贼多一家该压反保主忠的开局，对 3 血主公打【决斗】，主公掉血反贼受益。内奸仍不硬锁，但「打主公」现在必须有理由：局势判定该压主忠（smartNeiSide === M），或主公血厚到能试刀（smartNeiMayHitZhu）；两条都不成立就按放弃打主处理，记「内奸放弃打主」。",
     	"※ 3.0.47-hot（修103：无懈只保自己人，主公不再替反贼解忠臣的火攻）※",
     	"修【主帮反贼无懈火攻】：张辽(忠) 火攻郭嘉(反)，曹操(主) 掏无懈可击把自家忠臣的牌解掉。原版 ai1 只看「受害者态度」的绝对值（<3 就放手），反贼被夹制到 0.00 时一路放行；火攻卡的 ai.wuxie 在态度 0 时乘积也是 0，同样漏判。现在在 _wuxie 的 ai1 最前面加统一闸门：受害方里没有自己人 → 不出（不替敌人买单）；施法者是自家人（自家摩擦/AOE 误伤）→ 不出；自己受害/判定区乐兵闪电/去解别人的无懈 → 交给原逻辑。内奸不拦，仍可自行判断局势。",
     	"【本版起热更清单补上 card/standard.js】：无懈的 AI 决策在这个文件里，之前不在清单里，改了也上不了机。",
@@ -9530,6 +9533,48 @@ ${str}`);
       if (id === "fan") n++;
     }
     return n;
+  }
+  /**
+   * 修104：反贼配额还剩几个"没露面"的（公开信息推断，不读底牌）。
+   * 已露面 = 自己（反贼当然知道自己是反）+ 已亮明/行为上确认的反 + 已阵亡且身份公开的反。
+   * 配额查身份配比表。返回 0 表示"反贼已经凑够人数"，剩下未知的人必然不是反。
+   * 病根（伊籍局）：贾诩(反) 座7，顺手范围内只有伊籍(内、当队友) 和大乔(忠、0 分路人)，
+   * 于是"范围内没有敌人"直接弃掉两张顺手。贾诩视角姜维/曹操/孙尚香都已经公开打主，
+   * 加上自己正好 4 个反，配额已满 —— 大乔必然不是反，顺手就该顺她。
+   * 修93 那条用 smartFansLeft（已知活反数）当"剩余未知反"，方向是反的：
+   * 已知活反越多它越大，配额打满时反而不触发。
+   */
+  smartFanUnseen(viewer) {
+    if (!game || !game.players) return 99;
+    const quota = get.smartFanQuota();
+    if (!quota) return 99;
+    const me = viewer || game.me;
+    let known = 0;
+    try {
+      if (get.smartSideOf(me) === "F") known++;
+    } catch (e) {
+    }
+    for (const p of game.players) {
+      if (!p || p === me) continue;
+      if (typeof p.isAlive === "function" && !p.isAlive()) continue;
+      let hit = false;
+      try {
+        if (get.smartKnowId(me, p) === "fan") hit = true;
+      } catch (e) {
+      }
+      if (!hit) {
+        try {
+          if (get.smartIsMate(me, p, true)) hit = true;
+        } catch (e) {
+        }
+      }
+      if (hit) known++;
+    }
+    try {
+      known += get.smartFanDeadTally(me) || 0;
+    } catch (e) {
+    }
+    return Math.max(0, quota - known);
   }
   /** 修34：这局配几个反贼——查身份配比表，不读活人的底牌。 */
   smartFanQuota() {
@@ -12784,13 +12829,39 @@ ${str}`);
     if (lib.smartAI === false) return null;
     if (!viewer || !target || viewer === target || !card) return null;
     const sv = get.smartSideOf(viewer);
-    if (!sv || sv === "N") return null;
+    if (!sv) return null;
     const name = card.name;
     const off = get._smartCampOff || (get._smartCampOff = ["sha", "huosha", "leisha", "bingsha", "juedou", "huogong", "shunshou", "guohe", "jiedao", "lebu", "bingliang", "tiesuo"]);
     if (off.indexOf(name) < 0) return null;
     if ((name === "shunshou" || name === "guohe") && typeof target.countCards === "function" && target.countCards("j") > 0) return null;
     const hardBase = typeof final === "number" && !isNaN(final) ? Math.min(final, 0) : 0;
     const pen = sv === "M" ? -40 : -25;
+    // 修104：内奸不硬锁（用户口径：判定能平衡局势就可以做任何动作），但「打主公」必须有理由：
+    // 局势该压主忠（smartNeiSide === "M"），或主公血够厚、内奸血够、试一刀不亏
+    // （smartNeiMayHitZhu）。两个都不成立就是白送反贼一个人头。
+    // 病根（伊籍局）：4 反 3 主忠，反贼明明多一家、内奸该压反保主忠，
+    // 他却第 1 轮对 3 血主公打【决斗】，主公掉到 2 血，反贼直接受益。
+    if (sv === "N") {
+      if (target === game.zhu) {
+        let side = null, may = false;
+        try {
+          side = get.smartNeiSide(viewer);
+        } catch (e) {
+          side = null;
+        }
+        try {
+          may = get.smartNeiMayHitZhu(viewer, target);
+        } catch (e) {
+          may = false;
+        }
+        if (side !== "M" && !may) {
+          get.smartBump("neiZhuHold");
+          return hardBase - 12;
+        }
+        get.smartBump("neiZhu");
+      }
+      return null;
+    }
     // 修100：火攻是反贼/主忠的常规点伤手段，不该被阵营闸门的 −25 一刀切锁死。
     // 目标是主公、或已确认忠臣（反贼视角）时直接放行，估值层再按态度/手牌算收益。
     if (name === "huogong") {
@@ -12836,6 +12907,18 @@ ${str}`);
         behLoyal96 = false;
       }
       if (behLoyal96) return null;
+      // 修104：反贼配额已满（自己 + 已露面的反 = 配比表人数），剩下未知的人不可能是反，
+      // 直接按敌人处理——顺手/拆/杀都能落到他们头上，不再整回合弃牌。
+      let unseen104 = 99;
+      try {
+        unseen104 = get.smartFanUnseen(viewer);
+      } catch (e) {
+        unseen104 = 99;
+      }
+      if (unseen104 <= 0) {
+        get.smartBump("fanSweep93");
+        return null;
+      }
       get.smartBump("fanNoTarget");
       return hardBase + pen;
     }
@@ -13303,14 +13386,16 @@ ${str}`);
         }
         // 修93：反贼配额已经打满（4 个反全都有下落），场上除主公外不可能是同伙，
         // 这时候"没有明确目标"就不成立了——手里有杀就该往外打，不许整回合弃牌。
+        // 修104：改成用 smartFanUnseen（配额 − 已露面反数，含自己/行为确认/已阵亡），
+        // 原来拿 smartFansLeft（已知活反数）判断，"已认出的反越多"它越大，配额满时反而不触发。
         if (!fanMate60 && to !== game.zhu) {
-          let fl93 = 99;
+          let fl104 = 99;
           try {
-            fl93 = get.smartFansLeft(from);
+            fl104 = get.smartFanUnseen(from);
           } catch (e) {
-            fl93 = 99;
+            fl104 = 99;
           }
-          if (fl93 <= 0) {
+          if (fl104 <= 0) {
             add = Math.min(add, -3);
             try {
               get.smartBump("fanSweep93");

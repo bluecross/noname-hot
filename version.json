@@ -1,19 +1,19 @@
 {
-  "ver": "3.0.47",
-  "note": "3.0.47 热更（修103）：无懈只保自己人；清单补 card/standard.js",
-  "built": "2026-12-13 09:28:47",
+  "ver": "3.0.48",
+  "note": "3.0.48 热更（修104）：反配额满则剩余为敌；内奸打主需局势理由",
+  "built": "2026-12-13 09:38:51",
   "files": {
     "noname/get/index.js": {
-      "sha256": "dc81b57e50b25e99861d36f4a01b21fd76368d24bbe77fea5a71c5179c11fadc",
-      "size": 701335
+      "sha256": "cf81603529b6319588eb8ae5a07eb5e8907538acd734d2c8c76b1a017ce42b2c",
+      "size": 705927
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "dc3574363a68b32e6ebf88214b80dc1c8933ccc2f001f91d209210b1f7241f2f",
-      "size": 86675
+      "sha256": "bc1bea7f0ade3e61937f59933c3a1fb0e072b8bdaffee3aaae1293709be3d16d",
+      "size": 87905
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",
