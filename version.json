@@ -1,19 +1,19 @@
 {
-  "ver": "3.0.57",
-  "note": "3.0.57 热更：技能夺牌算直接行动，反贼不再围杀自己人",
-  "built": "2026-12-13 22:47:26",
+  "ver": "3.0.61",
+  "note": "3.0.61 热更：内奸站位改纯收益判断 + 直谏按阵营送装备",
+  "built": "2026-12-14 08:58:31",
   "files": {
     "noname/get/index.js": {
-      "sha256": "c46dde546958c9670658e957e6bb11bcd61aeb6bc29667d9ba7549983d22198d",
-      "size": 756466
+      "sha256": "c72ad71ade37a68d2340fb9e18a746c084c1b8432ebcaad12a3a6a7eb059aa2e",
+      "size": 776262
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "5079f220345af359c6613bcf730b3486b5258c142abae41b77ac5c4a691aedc8",
-      "size": 97829
+      "sha256": "a799a0ed58be37533d19d1b1682a7e8485662403e96e4667739f21ee44b184f5",
+      "size": 99696
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",
@@ -24,8 +24,8 @@
       "size": 689016
     },
     "character/shenhua.js": {
-      "sha256": "e924865653405e5e4885d3d74a4d3921087694b0c1d13ad99e57ab0bc3dddd1a",
-      "size": 357527
+      "sha256": "49a4b3ecf34695d0f702beb9cd6b43db58a19cf339bd819c44c0976c248b08fe",
+      "size": 360856
     },
     "character/tw.js": {
       "sha256": "b365d2d2e04e595a6963e4f0c7ebffe4618946f2785973dc463046ae6d319316",

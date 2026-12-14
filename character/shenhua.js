@@ -4649,11 +4649,71 @@ const skills = {
       if (player != target && target.canEquip(card)) {
         // 修67：给装备只看"装上去值多少"，不看人，等于资敌（张昭给反贼标乐进送白银狮子+青釭剑）。
         // 只送给真正当队友的人：态度 >= 1.2，且不是内奸锁定对象。
-        if (get.attitude(player, target) < 1.2) return false;
+        if (get.attitude(player, target) >= 1.2) {
+          try {
+            if (get.smartNeiSuspect && get.smartNeiSuspect(player) === target) return false;
+          } catch (e) { }
+          return true;
+        }
+        // 修120：队友态度被身份闸门压到 0 的时候，直谏就只剩主公能送；主公装备位一满，
+        // 手里多余的装备（尤其武器）就全烂在手里（张昭朱雀羽扇+诸葛连弩，曹操已贯石斧）。
+        // 按"送的人自己站哪边"配同边目标——主忠侧送主忠、反贼侧送反贼，不跨边、不送内。
+        let pSide = "?";
         try {
-          if (get.smartNeiSuspect && get.smartNeiSuspect(player) === target) return false;
-        } catch (e) { }
-        return true;
+          pSide = get.smartSideOf ? get.smartSideOf(player) : "?";
+        } catch (e) {
+          pSide = "?";
+        }
+        let side = "?";
+        try {
+          side = get.smartEvidenceSide ? get.smartEvidenceSide(target) : "?";
+        } catch (e) {
+          side = "?";
+        }
+        let role = null;
+        try {
+          role = get.smartIdRoleOf ? get.smartIdRoleOf(target) : null;
+        } catch (e) {
+          role = null;
+        }
+        // 修120：队友态度被身份闸门压到 0.00 的时候，直谏就只剩主公能送（r20261214 日志：
+        // 张昭→许褚 0.80→0.00，张昭→曹操 10.00）。只要主公武器位一满，手里的散装装备就全烂掉。
+        // 按"送牌人自己站哪边"配同边目标：主忠侧只送主忠，反贼侧只送反贼，不跨边、不送内。
+        const nei = (function () {
+          try { return get.smartNeiSuspect ? get.smartNeiSuspect(player) : null; } catch (e) { return null; }
+        })();
+        if (nei === target) return false;
+        try { if (get.smartRankNei && get.smartRankNei(player) === target) return false; } catch (e) { }
+        if (pSide === "M") {
+          if (role === "fan" || side === "F") return false;
+          try {
+            const h = get.smartHurtMain ? get.smartHurtMain(target) : null;
+            if (h && (h.dmg || 0) >= 1) return false;
+            if (get.smartDirMain && (get.smartDirMain(target) || 0) >= 1) return false;
+            if (get.smartSkillHitMain && get.smartSkillHitMain(target)) return false;
+          } catch (e) { }
+          if (target === game.zhu || role === "zhu" || role === "zhong" || side === "M") return true;
+          try { if (get.smartIsMate && get.smartIsMate(player, target, true)) return true; } catch (e) { }
+          // 身份未明但没做过对主忠有害的事：直谏是"白送装备还摸一张"，宁可能送给自己人，
+          // 也不要为了躲一个还没暴露的反把牌烂在手里（用户口径：有益即同边）。
+          // 但第 1 轮全场还一片黑的时候不乱送（一个反都还没跳出来，未知里反占多数）。
+          if (!role && (side === "?" || side === null)) {
+            let fanKnown = 0;
+            try {
+              for (const q of game.players.concat(game.dead || [])) {
+                if (q && get.smartIdRoleOf && get.smartIdRoleOf(q) === "fan") fanKnown++;
+              }
+            } catch (e) { fanKnown = 0; }
+            if (fanKnown >= 1) return true;
+          }
+          return false;
+        }
+        if (pSide === "F") {
+          if (side === "M" || role === "zhong" || role === "zhu" || target === game.zhu) return false;
+          if (role === "fan" || side === "F") return true;
+          try { if (get.smartIsMate && get.smartIsMate(player, target, true)) return true; } catch (e) { }
+          return false;
+        }
       }
       return false;
     },
