@@ -7257,11 +7257,11 @@ ${str}`);
   }
   /** 热更自带版本号：APK 里的 game/update.js 换不掉，界面版本与更新说明由这里接管 */
   smartHotBannerVer() {
-    return "3.0.68";
+    return "3.0.69";
   }
   smartHotBannerLog() {
     return [
-	"※ 3.0.68-hot（修131：天义/离间算损害；AOE 命中不再默认 0；内奸护主公、反多则打反；乐/兵估值放宽）※",
+	"※ 3.0.69-hot（修132：内奸局势平衡改按「真实还剩多少人」算，不再用信念后验）※",
 	"修【太史慈对主用天义该算跳反】：技能证据表只认【骁果】【反间】【离间】【强袭】，【天义】不在里面。天义拼点不掉血，useCard/damage 两个账本都是空的，主公视角等于没看见，再叠上对方一次弃杀的反向取证，主公反而把他当忠（日志：刘备对太史慈 −3.80→+2.50）。现在天义并入技能证据（按对主忠/对反的方向记损害），驱虎按你的口径不再入账。",
 	"修【南蛮万箭为什么几乎不放】：AOE 命中估算把「手牌未知」当「他必留杀/闪」，敌命中恒 0、己方命中 1.x，净收益永远 −60/−120（30 局长跑放行 47 / 拦下 4834）。现在只有真看见他手里有这张才当 0.05，未知手牌给 0.30 保底；身份未明的人也不算「没人可打」，按 0.7 权重计入敌命中，闸门同步放到 敌命中≥1.5 / 净收益≥6。",
 	"修【内奸开局帮反打主】：内奸视角全场 att≈0 时，主公只值 0.42，火攻藤甲主 的伤害收益直接最高（4 反满编时自毁城墙）。现在主公按「留到单挑的资产」记 +4.5，只有主忠明显领先且主公血厚（smartNeiMayHitZhu 窗口）才放开压；同时反贼数量多于主忠时，打反记为正收益（4 反 3 主忠 就是该帮主忠这边），主忠已经没人时更不再护反。身份未明但后验偏反（≥0.35）给 −0.9/−1.8，避免内奸「全场没敌人」直接弃杀。",
@@ -9184,20 +9184,17 @@ ${str}`);
     if (_status._smartSituationCalc) return 0;
     _status._smartSituationCalc = true;
     try {
-      const belief = get.smartBelief(viewer);
-      if (!belief) return 0;
-      let main = 0, rebel = 0, mass = 0;
-      for (const p of game.players) {
-        const probs = belief.roles[p.playerid] || {};
-        const material = get.smartMaterial(p, probs);
-        const mMass = (probs.zhu || 0) + (probs.zhong || 0);
-        const fMass = probs.fan || 0;
-        main += material * mMass;
-        rebel += material * fMass;
-        mass += mMass + fMass;
+      // 修132（用户口径）：局势值按"真实还剩多少人"算 —— 身份配额是公开的（8 人局 1 主 2 忠 4 反 1 内），
+      // 阵亡身份全场公开，所以 主忠存活 = 活主 + (配额忠 − 已死忠)，反贼存活 = 配额反 − 已死反。
+      // 开局 (3−4)/3 = −0.33（反略占优），死一个反变成 0。不再用信念后验（那时 mass=0，永远返回 0）。
+      let nb132 = null;
+      try {
+        nb132 = get.smartNeiBalance(viewer);
+      } catch (e) {
+        nb132 = null;
       }
-      if (!mass) return 0;
-      const val = Math.max(-1, Math.min(1, (main - rebel) / mass));
+      if (!nb132 || ((nb132.mainAlive || 0) + (nb132.rebelAlive || 0)) <= 0) return 0;
+      const val = Math.max(-1, Math.min(1, nb132.bias || 0));
       cache[vid] = { key: bkey, value: val };
       return val;
     } finally {
@@ -9214,22 +9211,16 @@ ${str}`);
     viewer = viewer || game.me;
     if (lib.smartAI === false || !game || !game.zhu || !game.players || !viewer) return 0;
     try {
-      const belief = get.smartBelief(viewer);
-      if (!belief) return 0;
-      let main = 0,
-        rebel = 0,
-        mass = 0;
-      for (const p of game.players) {
-        const probs = belief.roles[p.playerid] || {};
-        const material = get.smartMaterial(p, probs);
-        const mMass = (probs.zhu || 0) + (probs.zhong || 0);
-        const fMass = probs.fan || 0;
-        main += material * mMass;
-        rebel += material * fMass;
-        mass += mMass + fMass;
+      // 修132（用户口径）：与 smartSituation 同口径，用"真实还剩多少人"的局势平衡，
+      // 不再用信念后验（开局后验全 0 时旧式直接返回 0）。不做 ±1 夹取，乘 2。
+      let nb133 = null;
+      try {
+        nb133 = get.smartNeiBalance(viewer);
+      } catch (e) {
+        nb133 = null;
       }
-      if (!mass) return 0;
-      const val = ((main - rebel) / mass) * 2;
+      if (!nb133 || ((nb133.mainAlive || 0) + (nb133.rebelAlive || 0)) <= 0) return 0;
+      const val = (nb133.bias || 0) * 2;
       return isFinite(val) ? val : 0;
     } catch (e) {
       return 0;
@@ -11938,24 +11929,99 @@ ${str}`);
     const store = get._smartNeiBalStore || (get._smartNeiBalStore = new Map());
     if (store.has(key)) return store.get(key);
     let main = 0, rebel = 0, mainAlive = 0, rebelAlive = 0;
+    let plan132 = null;
     try {
-      const belief = get.smartBelief(nei);
-      for (const p of game.players) {
-        if (!p || p === nei) continue;
-        if (typeof p.isAlive === "function" && !p.isAlive()) continue;
-        const pr = belief && belief.roles && belief.roles[p.playerid] || {};
-        const pz = pr.zhu || 0, pzz = pr.zhong || 0, pf = pr.fan || 0;
-        const mat = get.smartMaterial(p, pr) || 0;
-        const hpW = typeof p.hp === "number" ? Math.max(0.3, Math.min(6, p.hp)) : 1;
-        const w = mat * hpW;
-        main += w * (pz + pzz);
-        rebel += w * pf;
-        if (pz + pzz >= 0.5) mainAlive++;
-        if (pf >= 0.5) rebelAlive++;
-      }
+      plan132 = get.smartIdPlan();
     } catch (e) {
+      plan132 = null;
     }
-    const total = main + rebel;
+    const alive132 = (p) => !!p && !(typeof p.isAlive === "function" && !p.isAlive());
+    // 修132（用户口径）：局势平衡按"真实还剩多少人"算，不再用信念后验。
+    // 身份配额是公开的（8 人局 1 主 2 忠 4 反 1 内），阵亡身份全场公开，所以：
+    //   主忠存活 = 活主 + (配额忠 − 已死忠)
+    //   反贼存活 = 配额反 − 已死反
+    // 开局就是 (3−4)/3 = −0.33（反略占优），死一个反变成 (3−3)/3 = 0。
+    let planOK132 = false;
+    try {
+      planOK132 = !!(plan132 && (plan132.fan > 0 || plan132.zhong > 0) && plan132.total >= 4);
+    } catch (e) {
+      planOK132 = false;
+    }
+    if (planOK132) {
+      let deadZhu132 = 0, deadZhong132 = 0, deadFan132 = 0;
+      const dead132 = [];
+      try {
+        for (const p of (game.dead || [])) if (p) dead132.push(p);
+      } catch (e) {
+      }
+      try {
+        for (const p of (game.players || [])) {
+          if (p && typeof p.isAlive === "function" && !p.isAlive()) dead132.push(p);
+        }
+      } catch (e) {
+      }
+      const seen132 = {};
+      for (const p of dead132) {
+        const k132 = p.playerid != null ? "p" + p.playerid : "n" + (p.name || "?");
+        if (seen132[k132]) continue;
+        seen132[k132] = 1;
+        if (p.identity === "zhu") deadZhu132++;
+        else if (p.identity === "fan") deadFan132++;
+        else if (p.identity === "zhong" || p.identity === "mingzhong") deadZhong132++;
+      }
+      const zhuAlive132 = alive132(game.zhu) ? 1 : Math.max(0, (plan132.zhu || 1) - deadZhu132);
+      mainAlive = zhuAlive132 + Math.max(0, (plan132.zhong || 0) - deadZhong132);
+      rebelAlive = Math.max(0, (plan132.fan || 0) - deadFan132);
+      // 材料：已经公开身份的按人算，身份未定的按"剩余名额比例"分摊到两边
+      let knownM132 = 0, knownF132 = 0, unknownMat132 = 0;
+      let knownMainAlive132 = 0, knownRebelAlive132 = 0;
+      try {
+        for (const p of (game.players || [])) {
+          if (!p || p === nei || !alive132(p)) continue;
+          const mat132 = get.smartMaterial(p, null) || 0;
+          const hpW132 = typeof p.hp === "number" ? Math.max(0.3, Math.min(6, p.hp)) : 1;
+          const w132 = mat132 * hpW132;
+          const isZhu132 = p === game.zhu || p.identity === "zhu";
+          const shown132 = !!(p.identityShown || (typeof p.isAlive === "function" && !p.isAlive()));
+          const shownM132 = isZhu132 || (shown132 && (p.identity === "zhong" || p.identity === "mingzhong"));
+          const shownF132 = shown132 && p.identity === "fan" && !isZhu132;
+          if (shownM132) {
+            knownM132 += w132;
+            knownMainAlive132++;
+          } else if (shownF132) {
+            knownF132 += w132;
+            knownRebelAlive132++;
+          } else {
+            unknownMat132 += w132;
+          }
+        }
+      } catch (e) {
+      }
+      const mSlots132 = Math.max(0, mainAlive - knownMainAlive132);
+      const fSlots132 = Math.max(0, rebelAlive - knownRebelAlive132);
+      const denom132 = mSlots132 + fSlots132;
+      const mShare132 = denom132 > 0 ? mSlots132 / denom132 : 0.5;
+      main = knownM132 + unknownMat132 * mShare132;
+      rebel = knownF132 + unknownMat132 * (1 - mShare132);
+    } else {
+      try {
+        const belief = get.smartBelief(nei);
+        for (const p of game.players) {
+          if (!p || p === nei) continue;
+          if (typeof p.isAlive === "function" && !p.isAlive()) continue;
+          const pr = belief && belief.roles && belief.roles[p.playerid] || {};
+          const pz = pr.zhu || 0, pzz = pr.zhong || 0, pf = pr.fan || 0;
+          const mat = get.smartMaterial(p, pr) || 0;
+          const hpW = typeof p.hp === "number" ? Math.max(0.3, Math.min(6, p.hp)) : 1;
+          const w = mat * hpW;
+          main += w * (pz + pzz);
+          rebel += w * pf;
+          if (pz + pzz >= 0.5) mainAlive++;
+          if (pf >= 0.5) rebelAlive++;
+        }
+      } catch (e) {
+      }
+    }    const total = main + rebel;
     const matBias = total > 0 ? (main - rebel) / total : 0;
     // 修28：人数差必须能压过材料差。4 反 3 主忠 和 3 反 3 主忠 是两种完全不同的局面，
     // 只按血/牌算，内奸会在人数已经一边倒的时候还判成“均势”，谁也不敢动。
@@ -13910,25 +13976,22 @@ ${str}`);
   smartNeiSide(viewer) {
     if (!viewer || get.smartSideOf(viewer) !== "N") return null;
     if (!game || !game.players) return null;
-    let fans = 0, mains = 0;
-    for (const p of game.players) {
-      if (!p || p === viewer) continue;
-      if (typeof p.isAlive === "function" && !p.isAlive()) continue;
-      let id = "";
-      try {
-        id = get.smartKnowId(viewer, p);
-      } catch (e) {
-        id = "";
-      }
-      if (id === "fan") fans++;
-      else if (id === "zhu" || id === "zhong" || id === "mingzhong") mains++;
+    // 修132（用户口径）：该压哪边按"真实还剩多少人"的局势平衡算，不再只数"已认定身份的人"。
+    // 原来只数已认定的：开局内奸只认得主公，fans=0、mains=1，直接判"该压主忠"，
+    // 于是 4 反 3 主忠 的开局去打主公。现在交给 smartNeiBalance 的真实人数比值。
+    let nb = null;
+    try {
+      nb = get.smartNeiBalance(viewer);
+    } catch (e) {
+      nb = null;
     }
-    if (mains <= 0) return null;
-    if (fans <= 0) return "M";
-    if (fans < mains) return "M";
-    if (fans > mains) return "F";
-    if (fans <= 3) return "M";
-    return null;
+    if (!nb) return null;
+    const mainAlive = nb.mainAlive || 0;
+    const rebelAlive = nb.rebelAlive || 0;
+    if (mainAlive <= 0 && rebelAlive <= 0) return null;
+    if (rebelAlive <= 0) return "M";
+    if (mainAlive <= 0) return "F";
+    return (nb.bias || 0) >= 0 ? "M" : "F";
   }
   /**
    * 修106：主忠占优时，谁是内奸必须先护住的"最后一块盾牌"。
