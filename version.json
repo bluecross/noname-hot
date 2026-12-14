@@ -1,19 +1,19 @@
 {
-  "ver": "3.0.66",
-  "note": "3.0.66 热更（修128/129/130）：纵害机械伤害不入敌意账；试探出手与AOE波及证据减半、两次才算敌；反清完按嫌疑最高锁定内奸，分不明显走平衡策略",
-  "built": "2026-12-14 16:55:31",
+  "ver": "3.0.67",
+  "note": "3.0.67 热更（修129 口径修正）：只有对身份不明的人试探（技能夺牌/顺/拆）才记 0.5，身份明确的照旧整条算；AOE 波及仍半条",
+  "built": "2026-12-14 17:22:47",
   "files": {
     "noname/get/index.js": {
-      "sha256": "08018a1d4d67787a298756969bec541f2d05b826a8edde10379fcbd313fff5ad",
-      "size": 799837
+      "sha256": "efd4b102b774bce990a7b91664d5f7263081e866b80e6844e6595bbfeea5567c",
+      "size": 801469
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "8538ae789557793cd76bb431bb18dac055b5c2b3523b37cd26466b1b7ef2cc3d",
-      "size": 2961
+      "sha256": "033c527a1baa52e903bcec73fbbcad36e4fbe5bc758905ebfccc29d7e818cb4c",
+      "size": 1533
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",
