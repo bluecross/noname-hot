@@ -1,19 +1,19 @@
 {
-  "ver": "3.0.67",
-  "note": "3.0.67 热更（修129 口径修正）：只有对身份不明的人试探（技能夺牌/顺/拆）才记 0.5，身份明确的照旧整条算；AOE 波及仍半条",
-  "built": "2026-12-14 17:22:47",
+  "ver": "3.0.68",
+  "note": "3.0.68 热更（修131）：天义/离间算损害；AOE 命中按 0.30 保底、未明身份按 0.7 权重；内奸把主公当资产、反多于主忠时打反；乐/兵可贴态度偏负的未明目标",
+  "built": "2026-12-14 20:15:34",
   "files": {
     "noname/get/index.js": {
-      "sha256": "efd4b102b774bce990a7b91664d5f7263081e866b80e6844e6595bbfeea5567c",
-      "size": 801469
+      "sha256": "60c61aa0f85448859b7bdfc8f32c0445e6bb3626cadf47dd55f5d6c3ca588902",
+      "size": 806167
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "033c527a1baa52e903bcec73fbbcad36e4fbe5bc758905ebfccc29d7e818cb4c",
-      "size": 1533
+      "sha256": "78057e72971dc1830df3c42b8ebd6389a544054af269b208c364adbcd61f8c1c",
+      "size": 1492
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",

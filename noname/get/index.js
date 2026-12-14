@@ -7082,7 +7082,7 @@ ${str}`);
           }
         } catch (e) {
         }
-        const SKILLS = ["骁果", "反间", "离间", "驱虎", "强袭"];
+        const SKILLS = ["骁果", "反间", "离间", "天义", "强袭"];
         let hit = null;
         for (const sn of SKILLS) {
           if (text.indexOf(sn) >= 0) {
@@ -7257,10 +7257,15 @@ ${str}`);
   }
   /** 热更自带版本号：APK 里的 game/update.js 换不掉，界面版本与更新说明由这里接管 */
   smartHotBannerVer() {
-    return "3.0.67";
+    return "3.0.68";
   }
   smartHotBannerLog() {
     return [
+	"※ 3.0.68-hot（修131：天义/离间算损害；AOE 命中不再默认 0；内奸护主公、反多则打反；乐/兵估值放宽）※",
+	"修【太史慈对主用天义该算跳反】：技能证据表只认【骁果】【反间】【离间】【强袭】，【天义】不在里面。天义拼点不掉血，useCard/damage 两个账本都是空的，主公视角等于没看见，再叠上对方一次弃杀的反向取证，主公反而把他当忠（日志：刘备对太史慈 −3.80→+2.50）。现在天义并入技能证据（按对主忠/对反的方向记损害），驱虎按你的口径不再入账。",
+	"修【南蛮万箭为什么几乎不放】：AOE 命中估算把「手牌未知」当「他必留杀/闪」，敌命中恒 0、己方命中 1.x，净收益永远 −60/−120（30 局长跑放行 47 / 拦下 4834）。现在只有真看见他手里有这张才当 0.05，未知手牌给 0.30 保底；身份未明的人也不算「没人可打」，按 0.7 权重计入敌命中，闸门同步放到 敌命中≥1.5 / 净收益≥6。",
+	"修【内奸开局帮反打主】：内奸视角全场 att≈0 时，主公只值 0.42，火攻藤甲主 的伤害收益直接最高（4 反满编时自毁城墙）。现在主公按「留到单挑的资产」记 +4.5，只有主忠明显领先且主公血厚（smartNeiMayHitZhu 窗口）才放开压；同时反贼数量多于主忠时，打反记为正收益（4 反 3 主忠 就是该帮主忠这边），主忠已经没人时更不再护反。身份未明但后验偏反（≥0.35）给 −0.9/−1.8，避免内奸「全场没敌人」直接弃杀。",
+	"修【乐不思蜀总是白弃】：延时锦囊估值只认 smartIsFoe 的目标，态度 −0.2~−0.5 的「身份未明偏负」全被排除，估值恒 −0.50 于是弃掉。现在态度为负即可贴，估值加成上限从 2 提到 3.5。",
 	"※ 3.0.67-hot（修129 口径修正：减半只针对「对身份不明的人试探」，身份明确的顺拆/夺牌照旧整条算）※",
 	"修【减半口径】：用户口径「对身份不明的人试探（包括技能和顺、拆）才计 0.5，对身份明确的人还是按正常计算」。原来一刀切把【突袭】【巧变】这类技能夺牌全部记 0.5，抽已亮明的反贼/主忠也只算半条，会漏掉真证据。现在按被抽/被顺拆那一方的公开身份判：主公、已亮明、已阵亡公开 ⇒ 整条 1 分；还没分出身份的 ⇒ 0.5，两次才凑够 1 分。群体牌（南蛮/万箭/乱武/乱击）扫到的人仍是波及，照旧半条。",
 	"※ 3.0.66-hot（修128/129/130：纵害机械伤害不入账；试探与AOE波及证据减半、两次才算敌；反清完按嫌疑最高锁定内奸、分不明显走平衡）※",
@@ -9394,7 +9399,7 @@ ${str}`);
   smartDelayEV(player, card) {
     const out = { target: null, ev: 0 };
     if (!player || !card) return out;
-    const enemies = game.players.filter((p) => p && p !== player && typeof p.isAlive === "function" && p.isAlive() && get.smartIsFoe(player, p));
+    const enemies = game.players.filter((p) => { if (!p || p === player) return false; if (typeof p.isAlive === "function" && !p.isAlive()) return false; if (get.smartIsFoe(player, p)) return true; try { return (get.attitude(player, p) || 0) < 0; } catch (e) { return false; } });
     for (const target of enemies) {
       let judges = 0;
       try {
@@ -14339,6 +14344,18 @@ ${str}`);
     // 反却先按底牌"他是内"扣了立场分，再叠到 −1.9，然后被"缓手"卡住不敢收人。
     const pubZhu87 = !!(game && game.zhu && to === game.zhu);
     if (!idTo && !pubZhu87) att = 0;
+    // 修131（内奸）：身份未明、但后验高度偏反的目标给一点负分。原来内奸视角全场 att≈0，
+    // 「有敌人不打路人」那条闸门就把出杀全拦了，30 局长跑里内奸 22 局出现过"有杀不出"。
+    if (idFrom === "nei" && !idTo && !pubZhu87) {
+      try {
+        const bb131 = get.smartBelief(from);
+        const pr131 = (bb131 && bb131.roles && bb131.roles[to.playerid || to.name]) || {};
+        const pf131 = pr131.fan || 0;
+        if (pf131 >= 0.5) att -= 1.8;
+        else if (pf131 >= 0.35) att -= 0.9;
+      } catch (e) {
+      }
+    }
     // 修96：阵营大于私仇。已确认的排行队友给正分保底，一次摩擦不能把他打成敌人；
     // 未确认的排行队友（攻击分还没攒够）只标记，最后把态度夹到 0，摩擦不能打穿同伙档。
     let rankSoftMate96 = false;
@@ -14357,11 +14374,40 @@ ${str}`);
     // 标签错位时会砍错人（该收的壮汉不动、去碰没价值的一边）。现在逐目标算收益：
     // 打他有利（收益正）就压态度，打他是帮别人（收益负）就抬态度自己护着。
     if (idFrom === "nei" && idTo) {
+      let nb131 = null;
+      try {
+        nb131 = get.smartNeiBalance(from);
+      } catch (e) {
+        nb131 = null;
+      }
+      const mainAlive131 = nb131 && nb131.mainAlive || 0;
+      const rebelAlive131 = nb131 && nb131.rebelAlive || 0;
+      // 修131（内奸）：主公是内奸必须留到单挑的资产。只要还没到"主忠明显领先、主公血厚"的
+      // 可压窗口（smartNeiMayHitZhu），对主公一律维持正分，不许拿火攻/强袭这类去打主公。
+      // 3.0.67 日志A：李典(内) 第1轮火攻藤甲主公，4 反满编时自毁城墙。
+      if (to === game.zhu) {
+        let mayHit131 = false;
+        try {
+          mayHit131 = get.smartNeiMayHitZhu ? !!get.smartNeiMayHitZhu(from, to) : false;
+        } catch (e) {
+          mayHit131 = false;
+        }
+        if (!mayHit131) {
+          get.smartBump("neiProfitHold");
+          return 4.5;
+        }
+      }
       let neiPF = 0;
       try {
         neiPF = get.smartNeiProfit ? get.smartNeiProfit(from, to) : 0;
       } catch (e) {
         neiPF = 0;
+      }
+      // 修131：反比主忠多 = 反领先，打反就是平衡局势（4 反 3 主忠的开局理应帮主忠这边）；
+      // 主忠已经没人了则只剩清反一条路，更不能再护反。
+      if (idTo === "fan") {
+        if (mainAlive131 <= 0) neiPF = Math.max(neiPF, 1.0);
+        else if (rebelAlive131 > mainAlive131) neiPF = Math.max(neiPF, 0.7);
       }
       if (neiPF > 0) {
         get.smartBump("neiProfitPush");
@@ -15772,7 +15818,16 @@ ${str}`);
         let risk = 1;
         let pWuxie = 0;
         try {
-          risk = 1 - get.smartCardOdds(p, needKey, player);
+          // 修131：未知手牌给 0.30 保底，只有"真的看见他手里有这张牌"才当 0.05（原写法把未知手牌当必留，敌命中恒 0）
+          let kKnown131 = 0;
+          try {
+            const ki131 = get.smartKnownInfo(p, player);
+            kKnown131 = (ki131 && ki131.names && ki131.names[needKey]) || 0;
+          } catch (e) {
+            kKnown131 = 0;
+          }
+          const odds131 = get.smartCardOdds(p, needKey, player);
+          risk = kKnown131 > 0 ? 0.05 : Math.max(0.30, 1 - Math.min(0.85, odds131));
           pWuxie = get.smartCardOdds(p, "wuxie", player);
           if (att < 0) enemyWuxie = Math.max(enemyWuxie, pWuxie);
         } catch (e) {
@@ -15801,8 +15856,11 @@ ${str}`);
           if (risk >= 0.8 && p === zhu && p.hp <= 1) allyDanger = true;
           if (risk >= 0.8 && p.hp <= 1) allyDeath++;
         } else {
+          // 修131：身份未明不等于自己人。原来只记 nHits，敌命中不算，主忠对着四个"还没看清"的反贼
+          // 放 AOE 时敌命中恒 0、净收益永远为负。现在按 0.7 权重计入敌命中与敌方收益。
           res.nHits = (res.nHits || 0) + risk;
-          if (eff > 0) res.enemy += eff * 0.5;
+          res.eHits += risk * 0.7;
+          if (eff > 0) res.enemy += eff * 0.7;
           else if (eff < 0) res.ally -= eff * 0.5;
         }
       }
@@ -15811,7 +15869,7 @@ ${str}`);
       res.enemy *= wuxieFactor;
       const deathCost = allyDeath * 12;
       res.allyDeath = allyDeath;
-      res.ok = !allyDanger && res.eHits >= 2 && res.enemy >= res.ally + deathCost + 5 && res.enemy >= 8;
+      res.ok = !allyDanger && res.eHits >= 1.5 && res.enemy >= res.ally + deathCost + 4 && res.enemy >= 6;
     } finally {
       _status._smartAoeCalc = false;
     }
@@ -16675,7 +16733,7 @@ ${str}`);
     if (typeof item === "object" && player && ["lebu", "bingliang", "shandian"].indexOf(item.name) >= 0) {
       try {
         const delay = get.smartDelayEV(player, item);
-        num += Math.max(0, Math.min(2, delay.ev / 3));
+        num += Math.max(0, Math.min(3.5, delay.ev / 1.6));
       } catch (e) {
       }
     }
