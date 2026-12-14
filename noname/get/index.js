@@ -8460,18 +8460,18 @@ ${str}`);
     }
     if (selfHelp.length) {
       lines.push(`【敌友自检·帮忙】同阵营拆判定区 ${selfHelp.length} 条（拆乐/兵/闪电属于帮忙，不计入敌意）`);
-      try {
-        const zs = [];
-        for (const q of (game.players || []).concat(game.dead || [])) {
-          if (!q) continue;
-          const n = get.smartZhuSkillHelpOf(q) || 0;
-          if (n > 0) zs.push(`${q.name}(${q.identity})配合主公技 ${n} 次`);
-        }
-        if (zs.length) lines.push(`【敌友自检·帮忙】配合主公技 ${zs.length} 人：${zs.join("；")}`);
-      } catch (e) { }
       for (const h of selfHelp.slice(0, 10)) lines.push("  +" + h);
       if (selfHelp.length > 10) lines.push(`  ...另有 ${selfHelp.length - 10} 条`);
     }
+    try {
+      const zs = [];
+      for (const q of (game.players || []).concat(game.dead || [])) {
+        if (!q) continue;
+        const n = get.smartZhuSkillHelpOf(q) || 0;
+        if (n > 0) zs.push(`${q.name}(${q.identity})配合主公技 ${n} 次`);
+      }
+      if (zs.length) lines.push(`【敌友自检·帮忙】配合主公技 ${zs.length} 人：${zs.join("；")}`);
+    } catch (e) { }
     if (selfCombo.length) {
       lines.push(`【敌友自检·配合】同阵营"砍一下换技能" ${selfCombo.length} 条（闪后发动技能，属于配合，不计入敌意）`);
       for (const h of selfCombo.slice(0, 10)) lines.push("  =" + h);

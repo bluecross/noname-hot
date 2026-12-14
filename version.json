@@ -1,11 +1,11 @@
 {
   "ver": "3.0.62",
   "note": "3.0.62 热更：配合主公技＝表忠证据（护驾/激将/救援/颂威/暴虐/制霸等）",
-  "built": "2026-12-14 09:45:13",
+  "built": "2026-12-14 10:00:01",
   "files": {
     "noname/get/index.js": {
-      "sha256": "46a1984123279238fda0ed65ddc5cf34e17171510368a9c4281274cb31ab4674",
-      "size": 781959
+      "sha256": "2201cceb51c583549fe60cb2892b32344ce915f6c9eeee29bd4f385ff652758c",
+      "size": 781941
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
