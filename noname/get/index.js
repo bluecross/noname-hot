@@ -7257,11 +7257,12 @@ ${str}`);
   }
   /** 热更自带版本号：APK 里的 game/update.js 换不掉，界面版本与更新说明由这里接管 */
   smartHotBannerVer() {
-    return "3.0.70";
+    return "3.0.71";
   }
   smartHotBannerLog() {
     return [
-	"※ 3.0.70-hot（修133/134：帮主配合出杀不再记敌意；内奸把「打我」当「打主忠」，会还手）※",
+	"※ 3.0.71-hot（修135：内奸态度分支引用越界变量，改成本地取值）※",
+	"修【内奸分支整段抛异常】：修134 在内奸态度兜底里直接用了上层 if 块里 let 声明的 hit / soft / dirHit，出了那个块就取不到，一执行就 ReferenceError；顺带发现同处 helpF100 也是同样越界（修101 留下的老问题）。表现为内奸对身份未明者的态度整段失效、日志「内奸还手」恒 0。现在这三项在本段内用 get.smartHitMe / smartSoftHit / smartDirHit 现取，送牌次数也本地重算。",	"※ 3.0.70-hot（修133/134：帮主配合出杀不再记敌意；内奸把「打我」当「打主忠」，会还手）※",
 	"修【荀彧帮张角雷击反被认定反】：为触发主公技（雷击等）对主公出的杀，身份账本 H55 照样记「打主公」，叠上帮拆判定区的好证据，主公视角判成「内奸」−5，反手把最后一个忠砍了。现在这类「杀没造成伤害、主公本轮反手打出过伤害」的配合记 combo，只在本人已有帮主好证据时冲抵 bad，反贼砍主公一刀骗雷击洗不白；日志计入「送技能豁免」。",
 	"修【内奸看不出谁是反、挨打不还手】：信念层原来只有「他对主公/已知身份者的态度」两条通道，「他打我」这条谁都没有，反贼围砍内奸时后验还是开局均匀；收益层 smartNeiProfit 对身份未明直接返回 0，态度兜底又把 att 清零，于是没有敌人、杀决斗全弃（黄盖局被四个反打死零还手）。现在内视角把「打我」记成打主忠（真掉血 → 反 +1.15，只挨顺拆 → +0.7），收益改按信念 pM/pF 加权，态度里真掉过血压到 −3.0、只挨定向牌 −2.6、挨打没掉血 −1.6；日志新增「内奸还手」。",
 	"※ 3.0.69-hot（修132：内奸局势平衡改按「真实还剩多少人」算，不再用信念后验）※",
@@ -15092,8 +15093,10 @@ ${str}`);
         // 修100：反贼没清完时，只有"真掉血"的硬账（打主掉血 / 打我方掉血）允许把人压进敌档；
         // 仅"对主出过攻击牌被闪""一次拆顺"这类擦边证据，加上内奸嫌疑分，最多压到 −1.6——
         // 达不到 −2.5 的缓手线，主公就不会在反还在时转头打压内奸/忠臣。
+        let helpFC134 = 0;
+        try { helpFC134 = (get.smartTraitorParts(to) || {}).giftF || 0; } catch (e134) { helpFC134 = 0; }
         try {
-          if (get.smartFansLeft(from) > 0 && !hardMain95 && !hitOurHard100 && helpF100 < 1) {
+          if (get.smartFansLeft(from) > 0 && !hardMain95 && !hitOurHard100 && helpFC134 < 1) {
             if (add < -1.6) {
               add = -1.6;
               get.smartBump("preClearHold");
@@ -15101,7 +15104,7 @@ ${str}`);
           }
         } catch (e) {
         }
-        if (hardMain95 || atkMain97 >= 1 || ctrlMain95 || hitOur97 || helpF100 >= 1) {
+        if (hardMain95 || atkMain97 >= 1 || ctrlMain95 || hitOur97 || helpFC134 >= 1) {
           get.smartBump("mainEviHold97");
           return att + add;
         }
@@ -15140,15 +15143,20 @@ ${str}`);
         // 修134（用户口径）：内奸不杀主公＝在内奸这边表忠，所以"打我"本质上就是"打主忠"，
         // 打我的人就是反。这条不再被纯收益清零：真掉过血的直接压进敌档（−3.0，过"身份未明缓手"线），
         // 只糊过定向牌的压到 −2.6，被打一次但没掉血压到 −1.6。已认定的忠臣仍保留 −0.8 的宽容（可能是误伤）。
-        if (hit) {
+        let h134 = false, s134 = false, d134 = false;
+        try { h134 = !!get.smartHitMe(from, to); } catch (e134) { h134 = false; }
+        if (!h134) {
+          try { s134 = !!get.smartSoftHit(from, to); d134 = !!get.smartDirHit(from, to); } catch (e134) { s134 = false; d134 = false; }
+        }
+        if (h134) {
           out = Math.min(out, idTo === "zhong" ? -0.8 : -3.0);
           try { get.smartBump("neiHitBack"); } catch (e134) {
           }
-        } else if (dirHit) {
+        } else if (d134) {
           out = Math.min(out, idTo === "zhong" ? -0.4 : -2.6);
           try { get.smartBump("neiHitBack"); } catch (e134) {
           }
-        } else if (soft) {
+        } else if (s134) {
           out = Math.min(out, idTo === "zhong" ? -0.2 : -1.6);
         }
         if (pfN > 0.15) get.smartBump("neiProfitPush");

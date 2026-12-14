@@ -1,19 +1,19 @@
 {
-  "ver": "3.0.70",
-  "note": "3.0.70 热更（修133/134）：帮主配合出杀不再记敌意；内奸把「打我」当「打主忠」，会还手",
-  "built": "2026-12-14 22:55:01",
+  "ver": "3.0.71",
+  "note": "3.0.71 热更（修135）：内奸态度分支引用越界变量，改成本地取值",
+  "built": "2026-12-15 06:57:30",
   "files": {
     "noname/get/index.js": {
-      "sha256": "d5fc015d5be85ad08093589dbb7c895286c2b208dbfcc2efd810268f2fa29a89",
-      "size": 815918
+      "sha256": "ec19ac3d56e55c1fc82e69b90db7b53fd4b44b59ec1af2fc013dddff46c03558",
+      "size": 816939
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "a32f3831f6ed524303abccb5d444aa2a68a232cf0ba316ed59c594f80b5c8389",
-      "size": 2369
+      "sha256": "4a54240d08b410d1632b4469fffa135003544eac66bc60b6c94adc32a01dd7a1",
+      "size": 1782
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",
