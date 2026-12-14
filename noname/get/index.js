@@ -7257,10 +7257,14 @@ ${str}`);
   }
   /** 热更自带版本号：APK 里的 game/update.js 换不掉，界面版本与更新说明由这里接管 */
   smartHotBannerVer() {
-    return "3.0.64";
+    return "3.0.65";
   }
   smartHotBannerLog() {
     return [
+	"※ 3.0.65-hot（修126/127：埋祸逼出来的杀不算敌意；反配额满判敌口径统一；更新说明只留最近两版）※",
+	"修【反贼围杀自己人·上】：杨芷的【埋祸】是把打过来的那张杀收进对方武将牌，到对方出牌阶段开始时由引擎逼他把这张杀对杨芷用出去。牌是真牌，修124 的虚拟牌豁免拦不住，账本记 atk、directT 记伤害、自检也记「AI 主动」——rpc0225 里吉本/PE钟会 账上杨芷明明是 +4.50 的队友，却被记成围杀；杨芷反过来把两人从 4.75 掉到 0.00，一局反贼互砍到死。现在账本 useCard／directT／damage 三处都认父事件名 maihuo_effect（事件自带 skill 也认），这类牌按「技能强制」跳过；自检强制名单加入「埋祸」；日志【规则触发】新增「技能强制跳过」计数。",
+	"修【反贼围杀自己人·下】：修110「反配额满转敌」判 −3.2 时只认 smartKnowId === 'fan'，可 smartFanUnseen 数「已露面反」时把 smartIsMate 也算进去——同一个人一边被算进反贼配额（unseen 归零），一边又被当成「配额外只能是主忠内」直接 −3.2。rpc0225 该局「反配额满转敌」触发 36 次，吉本/PE钟会/丑牛 三家反对真反贼杨芷就是这么来的。现在两处统一口径：smartIsMate 判成的同伙同样跳过这条。",
+	"修【更新说明停在 3.0.59】：smartHotTakeover 里 `lib.version === ver` 那句早退会把「说明合并」一起跳过——热包把 game/update.js 换成当版之后，版本号变了、说明还是好几版前的。现在不再早退：首块说明自动等于当前版本号（banner 没写就补一条「※ x.x.x-hot（本次热更）※」），按版本号去重，界面只显示最近两版。",
 	"※ 3.0.64-hot（修124：离间逼出来的虚拟牌不再记成「打主」，主公不再反手打自家忠臣）※",
 	"修【张飞为什么对姜维用决斗】：貂蝉(反) 第1轮对张飞(主)、姜维(忠) 发动【离间】，姜维被迫跟主公决斗（日志里是虚拟牌【◈】），主公掉 1 血。敌友自检认得这是「技能强制：离间」，可身份账本 smartTraitorParts 漏了这条豁免——只要 useCard 里有「姜维→主公 决斗」就记 atk，伤害循环再按同一批 useCard 记 dmg，硬证据档直接把张飞对姜维从 5.70 压到 −4.00，孙坚(忠) 对姜维也从 3.80 变 −4.00，第2轮张飞那张决斗估值转正、打自家忠臣。现在账本三处统一按「有没有实体牌」判：useCard 记 atk、directT 建表、damage 记 dmg 都跳过虚拟牌（修35 在 _smartHist 那条链上早就有，只有这个老账本漏了）。修89 的真技能伤害（damage 事件里根本没原牌）照旧入账，不受影响。",
 	"※ 3.0.63-hot（修123：主公技认人改到触发点＋剔除制霸）※",
@@ -7421,21 +7425,56 @@ ${str}`);
       if (!hot || String(hot) !== ver) {
         return true;
       }
-      if (lib.version === ver) {
-        return true;
-      }
+      // 修125：这里原来是 `if (lib.version === ver) return true;`——热包把 game/update.js
+      // 换成当版之后，lib.version 已经等于 ver，这行早退会连「说明合并」一起跳过，
+      // 于是版本号变了、说明还停在好几版前（手机上停在 3.0.59 就是这么来的）；
+      // 而 update.js 里的说明在 APK 里又换不掉。现在只写版本号，说明永远按 banner 重建。
       lib.version = ver;
-      const log = get.smartHotBannerLog();
-      if (Array.isArray(lib.changeLog)) {
-        const rest = lib.changeLog.filter((x) => log.indexOf(x) < 0);
-        lib.changeLog = log.concat(rest);
-      } else {
-        lib.changeLog = log.slice();
-      }
+      lib.changeLog = get.smartHotChangeLogMerge(get.smartHotBannerLog());
       return true;
     } catch (e) {
       return true;
     }
+  }
+  /**
+   * 修125：把更新说明压成「版本块」——首块必须是当前版本，按版本号去重，只留最近两版。
+   * 块 = 一行「※ x.x.x-hot（…）※」标题 + 紧跟其后的明细行。
+   */
+  smartHotChangeLogMerge(banner) {
+    const ver = String(get.smartHotBannerVer() || "");
+    const raw = Array.isArray(banner) ? banner.slice() : [];
+    const rest = Array.isArray(lib.changeLog) ? lib.changeLog.slice() : [];
+    const blocks = [];
+    const push = (line) => {
+      const t = String(line == null ? "" : line);
+      if (!t) return;
+      if (t.indexOf("※") === 0) {
+        const mv = t.match(/(\d+\.\d+\.\d+)/);
+        blocks.push({ ver: mv ? mv[1] : "", lines: [t] });
+      } else if (blocks.length) {
+        blocks[blocks.length - 1].lines.push(t);
+      } else {
+        blocks.push({ ver: "", lines: [t] });
+      }
+    };
+    for (const x of raw) push(x);
+    // banner 之外（update.js 带来的旧条目）补在后面，保证最短也有「上一版」可显示
+    for (const x of rest) if (raw.indexOf(x) < 0) push(x);
+    if (!blocks.length || blocks[0].ver !== ver) {
+      blocks.unshift({ ver, lines: ["※ " + ver + "-hot（本次热更）※"] });
+    }
+    const seen = new Set();
+    const picked = [];
+    for (const b of blocks) {
+      const k = b.ver || b.lines[0];
+      if (seen.has(k)) continue;
+      seen.add(k);
+      picked.push(b);
+      if (picked.length >= 2) break;
+    }
+    const out = [];
+    for (const b of picked) out.push.apply(out, b.lines);
+    return out.length ? out : ["※ " + ver + "-hot ※"];
   }
   smartHotDefaultSources() {
     // 依次尝试：GitHub 原始文件 → jsDelivr CDN → ghproxy 镜像（国内哪个通就用哪个）
@@ -8314,7 +8353,9 @@ ${str}`);
     const selfHide = (n) => (selfPublic[n] ? "" : "　(身份隐蔽·终局判定)");
     const selfStrip = (str) => String(str == null ? "" : str).replace(/<[^>]*>/g, "");
     const selfCombat = ["杀", "火杀", "雷杀", "冰杀", "决斗", "火攻", "借刀", "南蛮入侵", "万箭齐发", "乱武", "奇袭", "水淹七军", "顺手牵羊", "过河拆桥", "乐不思蜀", "兵粮寸断"];
-    const selfForced = ["离间", "驱虎", "挑衅", "蛊惑", "借刀杀人", "流离", "乱武", "破怠", "焚城", "密诏", "危坠"];
+    // 修126：埋祸＝把你砍她的那张杀收进去，下回合逼你对她用出来。日志里紧挨着那张杀，
+    // 靠下面回看 4 行就能认出来（rpc0225：吉本/PE钟会 被记成围杀自己人）。
+    const selfForced = ["离间", "驱虎", "挑衅", "蛊惑", "借刀杀人", "流离", "乱武", "破怠", "焚城", "密诏", "危坠", "埋祸"];
     const selfHits = [];
     const selfHelp = [];
     const selfCombo = [];
@@ -8542,7 +8583,7 @@ ${str}`);
       }
     } catch (e) {
     }
-    lines.push(`【规则触发】主公守卫 ${gstats.zhu || 0} 次、AOE 判负 ${gstats.zhuAoe || 0} 次、AOE 主公让行 ${gstats.zhuAoeFree || 0} 次、救人守卫 ${gstats.tao || 0} 次、打内奸守卫 ${gstats.nei || 0} 次、打内奸拦截 ${gstats.neiUse || 0} 次、内奸已咬我方放行 ${gstats.neiPass || 0} 次、内奸残血收人放行 ${gstats.neiOpen || 0} 次、团体牌拦截 ${gstats.group || 0} 次、集智锦囊加成 ${gstats.trickDraw || 0} 次、仁德桃自食压制 ${gstats.rendeTao || 0} 次、酒前置压制 ${gstats.jiuHold || 0} 次、火攻让位无中 ${gstats.huogongWuzhong || 0} 次、反悔 ${gstats.undo || 0} 次、延时锦囊放行 ${gstats.delayFree || 0} 次、延时锦囊出手 ${gstats.delayUse || 0} 次、延时锦囊让位 ${gstats.delayHold || 0} 次、团体牌让位 ${gstats.groupHold || 0} 次、AOE 净收益放行 ${gstats.aoeNet || 0} 次、AOE 净收益拦下 ${gstats.aoeNetNo || 0} 次、仁德溢出送牌 ${gstats.rendeOverflow || 0} 次、狂斧自伤拦截 ${gstats.kuangGuard || 0} 次、防具免疫让位 ${gstats.armor || 0} 次、团体无懈判定 ${gstats.wuxieGroup || 0} 次、残血吃桃 ${gstats.taoEat || 0} 次、身份未明缓手 ${gstats.unknownHold || 0} 次、内奸证据放行 ${gstats.neiEvidence || 0} 次、排除法收内 ${gstats.clearNeiBlow || 0} 次、内奸收益压 ${gstats.neiProfitPush || 0} 次、内奸收益护 ${gstats.neiProfitHold || 0} 次、内奸打主放开 ${gstats.neiZhu || 0} 次、内奸护盾 ${gstats.neiShield || 0} 次、内奸不拆盾 ${gstats.neiLoyalSave || 0} 次、内奸放弃打主 ${gstats.neiZhuHold || 0} 次、内奸装忠收残 ${gstats.neiEndLoyal || 0} 次、内奸压忠 ${gstats.neiPressureLoyal || 0} 次、内奸清忠 ${gstats.neiClearLoyal || 0} 次、内奸收尾护主 ${gstats.neiClearZhuHold || 0} 次、内奸锁定集火 ${gstats.neiLockHit || 0} 次、内奸锁定护忠 ${gstats.neiLockHold || 0} 次、友伤闸门拦下 ${gstats.friendFire || 0} 次、反贼认队友 ${gstats.fanMate || 0} 次、反贼无据不谈同伙 ${gstats.fanNoEviMate || 0} 次、内奸火攻点主忠 ${gstats.neiPoke || 0} 次、内奸兜底被真打否决 ${gstats.neiHoldHit || 0} 次、拆顺记敌 ${gstats.fanCtrl || 0} 次、技能夺牌记敌 ${gstats.theftDir || 0} 次、转移伤害忽略 ${gstats.transIgnore || 0} 次、友方延时控制降级 ${gstats.allyDelay || 0} 次、表忠减罚 ${gstats.loyalDef || 0} 次、技能伤害入账 ${gstats.skillHit || 0} 次、打主明证 ${gstats.eviAntiMain || 0} 次、打反明证 ${gstats.eviLoyalFight || 0} 次、帮主明证（送牌给主忠）${gstats.eviHelpMain || 0} 次、打我方还手 ${gstats.hitOurSide97 || 0} 次、摩擦弱证 ${gstats.mateHurt93 || 0} 次、反贼排除法 ${gstats.fanSweep93 || 0} 次、反贼无明证弃手 ${gstats.fanNoTarget || 0} 次、反贼摩擦熔断 ${gstats.fanFrictionCap || 0} 次、送技能豁免 ${gstats.giftStrike || 0} 次、无据不兜底 ${gstats.foeFloor || 0} 次、反见帮主 ${gstats.fanSeesLoyal || 0} 次、反贼清空收内 ${gstats.neiLockHit || 0} 次（按候选目标计数，不是出牌次数）、反清前不压内 ${gstats.preClearHold || 0} 次、友军摩擦豁免 ${gstats.allyScuffle || 0} 次、内奸不缓手 ${gstats.neiFree || 0} 次、忠不救主公打的人 ${gstats.taoMainFoe || 0} 次、拆敌判定区拦下 ${gstats.delayUnhelp || 0} 次、火攻放行 ${gstats.huogongFree || 0} 次、帮反送牌降为敌档 ${gstats.helpFan || 0} 次、资敌者放行 ${gstats.gateGiftF || 0} 次、无懈阵营拦下 ${gstats.wuxieVeto || 0} 次、顺盾回血 ${gstats.lionGift || 0} 次、内奸护住残反 ${gstats.neiShieldFan || 0} 次、火攻解禁 ${gstats.huogongUnlock || 0} 次、主忠不给内送牌 ${gstats.rendeNeiHold || 0} 次、只无懈弱敌 ${gstats.wuxieWeakFoe || 0} 次、有敌人不打路人 ${gstats.noFoeHold || 0} 次、反配额满转敌 ${gstats.fanQuotaFull || 0} 次、反贼还手 ${gstats.fanRetaliate || 0} 次、身份引擎生效 ${gstats.idEngine || 0} 次、身份溢出改判 ${gstats.idOverflow || 0} 次、反清点完 ${gstats.idFanFull || 0} 次、反内点齐 ${gstats.idFanNeiFull || 0} 次、帮拆判定区 ${gstats.judgeHelp19 || 0} 次、配合主公技 ${gstats.zhuSkillHelp || 0} 次`);
+    lines.push(`【规则触发】主公守卫 ${gstats.zhu || 0} 次、AOE 判负 ${gstats.zhuAoe || 0} 次、AOE 主公让行 ${gstats.zhuAoeFree || 0} 次、救人守卫 ${gstats.tao || 0} 次、打内奸守卫 ${gstats.nei || 0} 次、打内奸拦截 ${gstats.neiUse || 0} 次、内奸已咬我方放行 ${gstats.neiPass || 0} 次、内奸残血收人放行 ${gstats.neiOpen || 0} 次、团体牌拦截 ${gstats.group || 0} 次、集智锦囊加成 ${gstats.trickDraw || 0} 次、仁德桃自食压制 ${gstats.rendeTao || 0} 次、酒前置压制 ${gstats.jiuHold || 0} 次、火攻让位无中 ${gstats.huogongWuzhong || 0} 次、反悔 ${gstats.undo || 0} 次、延时锦囊放行 ${gstats.delayFree || 0} 次、延时锦囊出手 ${gstats.delayUse || 0} 次、延时锦囊让位 ${gstats.delayHold || 0} 次、团体牌让位 ${gstats.groupHold || 0} 次、AOE 净收益放行 ${gstats.aoeNet || 0} 次、AOE 净收益拦下 ${gstats.aoeNetNo || 0} 次、仁德溢出送牌 ${gstats.rendeOverflow || 0} 次、狂斧自伤拦截 ${gstats.kuangGuard || 0} 次、防具免疫让位 ${gstats.armor || 0} 次、团体无懈判定 ${gstats.wuxieGroup || 0} 次、残血吃桃 ${gstats.taoEat || 0} 次、身份未明缓手 ${gstats.unknownHold || 0} 次、内奸证据放行 ${gstats.neiEvidence || 0} 次、排除法收内 ${gstats.clearNeiBlow || 0} 次、内奸收益压 ${gstats.neiProfitPush || 0} 次、内奸收益护 ${gstats.neiProfitHold || 0} 次、内奸打主放开 ${gstats.neiZhu || 0} 次、内奸护盾 ${gstats.neiShield || 0} 次、内奸不拆盾 ${gstats.neiLoyalSave || 0} 次、内奸放弃打主 ${gstats.neiZhuHold || 0} 次、内奸装忠收残 ${gstats.neiEndLoyal || 0} 次、内奸压忠 ${gstats.neiPressureLoyal || 0} 次、内奸清忠 ${gstats.neiClearLoyal || 0} 次、内奸收尾护主 ${gstats.neiClearZhuHold || 0} 次、内奸锁定集火 ${gstats.neiLockHit || 0} 次、内奸锁定护忠 ${gstats.neiLockHold || 0} 次、友伤闸门拦下 ${gstats.friendFire || 0} 次、反贼认队友 ${gstats.fanMate || 0} 次、反贼无据不谈同伙 ${gstats.fanNoEviMate || 0} 次、内奸火攻点主忠 ${gstats.neiPoke || 0} 次、内奸兜底被真打否决 ${gstats.neiHoldHit || 0} 次、拆顺记敌 ${gstats.fanCtrl || 0} 次、技能夺牌记敌 ${gstats.theftDir || 0} 次、转移伤害忽略 ${gstats.transIgnore || 0} 次、友方延时控制降级 ${gstats.allyDelay || 0} 次、表忠减罚 ${gstats.loyalDef || 0} 次、技能伤害入账 ${gstats.skillHit || 0} 次、打主明证 ${gstats.eviAntiMain || 0} 次、打反明证 ${gstats.eviLoyalFight || 0} 次、帮主明证（送牌给主忠）${gstats.eviHelpMain || 0} 次、打我方还手 ${gstats.hitOurSide97 || 0} 次、摩擦弱证 ${gstats.mateHurt93 || 0} 次、反贼排除法 ${gstats.fanSweep93 || 0} 次、反贼无明证弃手 ${gstats.fanNoTarget || 0} 次、反贼摩擦熔断 ${gstats.fanFrictionCap || 0} 次、送技能豁免 ${gstats.giftStrike || 0} 次、无据不兜底 ${gstats.foeFloor || 0} 次、反见帮主 ${gstats.fanSeesLoyal || 0} 次、反贼清空收内 ${gstats.neiLockHit || 0} 次（按候选目标计数，不是出牌次数）、反清前不压内 ${gstats.preClearHold || 0} 次、友军摩擦豁免 ${gstats.allyScuffle || 0} 次、内奸不缓手 ${gstats.neiFree || 0} 次、忠不救主公打的人 ${gstats.taoMainFoe || 0} 次、拆敌判定区拦下 ${gstats.delayUnhelp || 0} 次、火攻放行 ${gstats.huogongFree || 0} 次、帮反送牌降为敌档 ${gstats.helpFan || 0} 次、资敌者放行 ${gstats.gateGiftF || 0} 次、无懈阵营拦下 ${gstats.wuxieVeto || 0} 次、顺盾回血 ${gstats.lionGift || 0} 次、内奸护住残反 ${gstats.neiShieldFan || 0} 次、火攻解禁 ${gstats.huogongUnlock || 0} 次、主忠不给内送牌 ${gstats.rendeNeiHold || 0} 次、只无懈弱敌 ${gstats.wuxieWeakFoe || 0} 次、有敌人不打路人 ${gstats.noFoeHold || 0} 次、反配额满转敌 ${gstats.fanQuotaFull || 0} 次、反贼还手 ${gstats.fanRetaliate || 0} 次、身份引擎生效 ${gstats.idEngine || 0} 次、身份溢出改判 ${gstats.idOverflow || 0} 次、反清点完 ${gstats.idFanFull || 0} 次、反内点齐 ${gstats.idFanNeiFull || 0} 次、帮拆判定区 ${gstats.judgeHelp19 || 0} 次、配合主公技 ${gstats.zhuSkillHelp || 0} 次、技能强制跳过 ${gstats.forcedUse || 0} 次`);
       // 修59：把"排除法当场定死了谁"写进报告，方便对照日志核账
       try {
         const label59 = { zhu: "主", zhong: "忠", fan: "反", nei: "内" };
@@ -11422,6 +11463,36 @@ ${str}`);
     }
     return false;
   }
+  /**
+   * 修126：这张牌是不是「被别人技能强制打出来的」。
+   * 【埋祸】（杨芷）：你一刀砍过去，她把这张杀收进你的武将牌（maihuo_effect），
+   * 到你出牌阶段开始时由引擎逼你把这张杀对她用出去。牌是货真价实的实体牌，
+   * 修124 的虚拟牌豁免拦不住，账本就把这一下记成「你主动打她」。
+   * rpc0225：吉本/PE钟会 账上杨芷是 +4.50 的队友，却被记成围杀，杨芷反过来把
+   * 两人从 4.75 掉到 0.00——一局反贼互砍。返回中文技能名，非强制返回 null。
+   */
+  smartForcedUse(evt) {
+    if (!evt) return null;
+    const forced = { maihuo_effect: "埋祸" };
+    try {
+      if (evt.skill && forced[evt.skill]) return forced[evt.skill];
+    } catch (e) {
+    }
+    let e = evt;
+    for (let i = 0; i < 5; i++) {
+      try {
+        e = e && typeof e.getParent === "function" ? e.getParent(1) : e && e.parent;
+      } catch (err) {
+        return null;
+      }
+      if (!e) return null;
+      const name = e.name;
+      if (forced[name]) return forced[name];
+      // 走到阶段/全局层就停，别把同一阶段里别的技能事件当成本张牌的父事件
+      if (name === "phaseUse" || name === "phase" || name === "game") return null;
+    }
+    return null;
+  }
   smartTraitorParts(player) {
     if (lib.smartAI === false || !player || !player.storage) return null;
     const st = player.storage.smartTraitor || (player.storage.smartTraitor = { score: 0, extra: 0, version: "", v: {} });
@@ -11532,6 +11603,20 @@ ${str}`);
             virt124 = false;
           }
           if (virt124) continue;
+          // 修126：【埋祸】逼出来的杀是实体牌，虚拟牌豁免拦不住——按父事件名认出来跳过。
+          let forced126 = null;
+          try {
+            forced126 = get.smartForcedUse(evt);
+          } catch (e) {
+            forced126 = null;
+          }
+          if (forced126) {
+            try {
+              get.smartBump("forcedUse");
+            } catch (e) {
+            }
+            continue;
+          }
           const targets = evt.targets || [];
           if (name === "shandian" || name === "fulei") {
             // 修73：这里原来数的是"把闪电贴给自己"，和内奸证据的方向正好相反——
@@ -11601,6 +11686,14 @@ ${str}`);
           // 否则下面的伤害循环会把这一下的掉血也归到他头上。
           const cs2 = e2.card && e2.card.cards;
           if (!cs2 || !cs2.length) continue;
+          // 修126：埋祸逼出来的杀不能进 directT，否则下面的伤害循环会把这一下算成他的敌意。
+          let forced126b = null;
+          try {
+            forced126b = get.smartForcedUse(e2);
+          } catch (e) {
+            forced126b = null;
+          }
+          if (forced126b) continue;
           for (const t2 of e2.targets || []) if (t2) directT[keyOf(t2)] = 1;
         }
         for (const evt of round.damage) {
@@ -11622,6 +11715,14 @@ ${str}`);
             virtD124 = false;
           }
           if (virtD124) continue;
+          // 修126：埋祸逼出来的杀打出的伤害同样不算他的敌意（伤害事件的父链里能找到 maihuo_effect）。
+          let forcedD126 = null;
+          try {
+            forcedD126 = get.smartForcedUse(evt);
+          } catch (e) {
+            forcedD126 = null;
+          }
+          if (forcedD126) continue;
           let skillDmg89 = false;
           if (!directT[keyOf(tgt)]) {
             const cn89 = evt.card && evt.card.name;
@@ -14250,18 +14351,33 @@ ${str}`);
             kid110 = null;
           }
           if (fl110 <= 0 && kid110 !== "fan") {
-            let proMain110 = false;
+            // 修127：smartFanUnseen 数「已露面反」时用的是 knowId==='fan' || smartIsMate 两条，
+            // 这里却只认 knowId —— 同一个人一边被算进反贼配额（unseen 因此归零），
+            // 一边又被当成「配额外只能是主忠内」直接 −3.2打。rpc0225 里吉本/PE钟会/丑牛
+            // 三家反把真反贼杨芷围杀掉，就是这条（该局「反配额满转敌」触发 36 次）。
+            // 两处统一口径：排行认过的同伙同样不能按配额外敌人处理。
+            let mate110 = false;
             try {
-              proMain110 = !!get.smartSkillHitMain(to) ||
-                (get.smartAtkMain(to) || 0) > 0 ||
-                ((get.smartHurtMain(to) || {}).dmg || 0) > 0 ||
-                (get.smartDirMain(to) || 0) > 0;
+              mate110 = !!get.smartIsMate(from, to, true);
             } catch (e) {
-              proMain110 = false;
+              mate110 = false;
             }
-            if (!proMain110) {
-              get.smartBump("fanQuotaFull");
-              return -3.2;
+            if (mate110) {
+              get.smartBump("fanMate");
+            } else {
+              let proMain110 = false;
+              try {
+                proMain110 = !!get.smartSkillHitMain(to) ||
+                  (get.smartAtkMain(to) || 0) > 0 ||
+                  ((get.smartHurtMain(to) || {}).dmg || 0) > 0 ||
+                  (get.smartDirMain(to) || 0) > 0;
+              } catch (e) {
+                proMain110 = false;
+              }
+              if (!proMain110) {
+                get.smartBump("fanQuotaFull");
+                return -3.2;
+              }
             }
           }
         }

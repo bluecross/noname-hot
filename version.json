@@ -1,19 +1,19 @@
 {
-  "ver": "3.0.64",
-  "note": "3.0.64 热更（修124）：离间/驱虎逼出来的虚拟牌不再记成打主，主公不再反手打自家忠臣",
-  "built": "2026-12-14 13:00:18",
+  "ver": "3.0.65",
+  "note": "3.0.65 热更（修126/127）：埋祸逼出来的杀不再算敌意，反配额满判敌与配额口径统一；更新说明只留最近两版且首条跟随版本号",
+  "built": "2026-12-14 14:55:52",
   "files": {
     "noname/get/index.js": {
-      "sha256": "cf26416e958f1cb80800395a069f4b166f7b0c72c1f9ed2e049cadf36051cda9",
-      "size": 785137
+      "sha256": "64ba2fa275e17320be2df41251b6c9e3c7b3a5ea071ba1ec724a14bd3afc272a",
+      "size": 792475
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "9d40efb74559657c1b74927b47e21f5a69badc409cbd5d4ac184d5a1853df0ad",
-      "size": 100575
+      "sha256": "502b1af8fb9129a3c31278e3432af51e4651acca03265923298f884a72564030",
+      "size": 2597
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",
