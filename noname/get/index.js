@@ -11958,9 +11958,16 @@ ${str}`);
     if (pend) {
       game._smartZhuPend = null;
       if (actor && actor !== game.zhu && round === pend.r) {
-        const act = plain.match(/^(.+?)(打出了|使用了|进行)/);
-        const okAct = /^(.+?)打出了(闪|杀|桃)/.test(plain) || /^(.+?)对.+?使用了(闪|杀|桃)/.test(plain) || /^(.+?)进行.*?判定/.test(plain);
-        if (act && okAct) {
+        // 按技能要求的配合形式做匹配，避免"主护驾、下一个同势力的人正好在决斗里出杀"被误记成配合。
+        const need =
+          { 护驾: "shan", 黄天: "shan", 激将: "sha", 救援: "tao", 暴虐: "judge", 颂威: "judge" }[pend.n] || "";
+        let okAct = false;
+        if (need === "judge") okAct = /^(.+?)进行.*?判定/.test(plain);
+        else if (need === "shan") okAct = /^(.+?)打出了闪/.test(plain) || /^(.+?)对.+?使用了闪/.test(plain);
+        else if (need === "sha") okAct = /^(.+?)打出了杀/.test(plain) || /^(.+?)对.+?使用了杀/.test(plain);
+        else if (need === "tao") okAct = /^(.+?)打出了桃/.test(plain) || /^(.+?)对.+?使用了桃/.test(plain);
+        else okAct = /^(.+?)打出了(闪|杀|桃)/.test(plain) || /^(.+?)对.+?使用了(闪|杀|桃)/.test(plain) || /^(.+?)进行.*?判定/.test(plain);
+        if (okAct) {
           let sameGroup = false;
           try {
             sameGroup = !!pend.group && actor.group === pend.group;
