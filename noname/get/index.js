@@ -7257,10 +7257,13 @@ ${str}`);
   }
   /** 热更自带版本号：APK 里的 game/update.js 换不掉，界面版本与更新说明由这里接管 */
   smartHotBannerVer() {
-    return "3.0.69";
+    return "3.0.70";
   }
   smartHotBannerLog() {
     return [
+	"※ 3.0.70-hot（修133/134：帮主配合出杀不再记敌意；内奸把「打我」当「打主忠」，会还手）※",
+	"修【荀彧帮张角雷击反被认定反】：为触发主公技（雷击等）对主公出的杀，身份账本 H55 照样记「打主公」，叠上帮拆判定区的好证据，主公视角判成「内奸」−5，反手把最后一个忠砍了。现在这类「杀没造成伤害、主公本轮反手打出过伤害」的配合记 combo，只在本人已有帮主好证据时冲抵 bad，反贼砍主公一刀骗雷击洗不白；日志计入「送技能豁免」。",
+	"修【内奸看不出谁是反、挨打不还手】：信念层原来只有「他对主公/已知身份者的态度」两条通道，「他打我」这条谁都没有，反贼围砍内奸时后验还是开局均匀；收益层 smartNeiProfit 对身份未明直接返回 0，态度兜底又把 att 清零，于是没有敌人、杀决斗全弃（黄盖局被四个反打死零还手）。现在内视角把「打我」记成打主忠（真掉血 → 反 +1.15，只挨顺拆 → +0.7），收益改按信念 pM/pF 加权，态度里真掉过血压到 −3.0、只挨定向牌 −2.6、挨打没掉血 −1.6；日志新增「内奸还手」。",
 	"※ 3.0.69-hot（修132：内奸局势平衡改按「真实还剩多少人」算，不再用信念后验）※",
 	"修【太史慈对主用天义该算跳反】：技能证据表只认【骁果】【反间】【离间】【强袭】，【天义】不在里面。天义拼点不掉血，useCard/damage 两个账本都是空的，主公视角等于没看见，再叠上对方一次弃杀的反向取证，主公反而把他当忠（日志：刘备对太史慈 −3.80→+2.50）。现在天义并入技能证据（按对主忠/对反的方向记损害），驱虎按你的口径不再入账。",
 	"修【南蛮万箭为什么几乎不放】：AOE 命中估算把「手牌未知」当「他必留杀/闪」，敌命中恒 0、己方命中 1.x，净收益永远 −60/−120（30 局长跑放行 47 / 拦下 4834）。现在只有真看见他手里有这张才当 0.05，未知手牌给 0.30 保底；身份未明的人也不算「没人可打」，按 0.7 权重计入敌命中，闸门同步放到 敌命中≥1.5 / 净收益≥6。",
@@ -8595,7 +8598,7 @@ ${str}`);
       }
     } catch (e) {
     }
-    lines.push(`【规则触发】主公守卫 ${gstats.zhu || 0} 次、AOE 判负 ${gstats.zhuAoe || 0} 次、AOE 主公让行 ${gstats.zhuAoeFree || 0} 次、救人守卫 ${gstats.tao || 0} 次、打内奸守卫 ${gstats.nei || 0} 次、打内奸拦截 ${gstats.neiUse || 0} 次、内奸已咬我方放行 ${gstats.neiPass || 0} 次、内奸残血收人放行 ${gstats.neiOpen || 0} 次、团体牌拦截 ${gstats.group || 0} 次、集智锦囊加成 ${gstats.trickDraw || 0} 次、仁德桃自食压制 ${gstats.rendeTao || 0} 次、酒前置压制 ${gstats.jiuHold || 0} 次、火攻让位无中 ${gstats.huogongWuzhong || 0} 次、反悔 ${gstats.undo || 0} 次、延时锦囊放行 ${gstats.delayFree || 0} 次、延时锦囊出手 ${gstats.delayUse || 0} 次、延时锦囊让位 ${gstats.delayHold || 0} 次、团体牌让位 ${gstats.groupHold || 0} 次、AOE 净收益放行 ${gstats.aoeNet || 0} 次、AOE 净收益拦下 ${gstats.aoeNetNo || 0} 次、仁德溢出送牌 ${gstats.rendeOverflow || 0} 次、狂斧自伤拦截 ${gstats.kuangGuard || 0} 次、防具免疫让位 ${gstats.armor || 0} 次、团体无懈判定 ${gstats.wuxieGroup || 0} 次、残血吃桃 ${gstats.taoEat || 0} 次、身份未明缓手 ${gstats.unknownHold || 0} 次、内奸证据放行 ${gstats.neiEvidence || 0} 次、排除法收内 ${gstats.clearNeiBlow || 0} 次、内奸收益压 ${gstats.neiProfitPush || 0} 次、内奸收益护 ${gstats.neiProfitHold || 0} 次、内奸打主放开 ${gstats.neiZhu || 0} 次、内奸护盾 ${gstats.neiShield || 0} 次、内奸不拆盾 ${gstats.neiLoyalSave || 0} 次、内奸放弃打主 ${gstats.neiZhuHold || 0} 次、内奸装忠收残 ${gstats.neiEndLoyal || 0} 次、内奸压忠 ${gstats.neiPressureLoyal || 0} 次、内奸清忠 ${gstats.neiClearLoyal || 0} 次、内奸收尾护主 ${gstats.neiClearZhuHold || 0} 次、内奸锁定集火 ${gstats.neiLockHit || 0} 次、内奸锁定护忠 ${gstats.neiLockHold || 0} 次、友伤闸门拦下 ${gstats.friendFire || 0} 次、反贼认队友 ${gstats.fanMate || 0} 次、反贼无据不谈同伙 ${gstats.fanNoEviMate || 0} 次、内奸火攻点主忠 ${gstats.neiPoke || 0} 次、内奸兜底被真打否决 ${gstats.neiHoldHit || 0} 次、拆顺记敌 ${gstats.fanCtrl || 0} 次、技能夺牌记敌 ${gstats.theftDir || 0} 次、转移伤害忽略 ${gstats.transIgnore || 0} 次、友方延时控制降级 ${gstats.allyDelay || 0} 次、表忠减罚 ${gstats.loyalDef || 0} 次、技能伤害入账 ${gstats.skillHit || 0} 次、打主明证 ${gstats.eviAntiMain || 0} 次、打反明证 ${gstats.eviLoyalFight || 0} 次、帮主明证（送牌给主忠）${gstats.eviHelpMain || 0} 次、打我方还手 ${gstats.hitOurSide97 || 0} 次、摩擦弱证 ${gstats.mateHurt93 || 0} 次、反贼排除法 ${gstats.fanSweep93 || 0} 次、反贼无明证弃手 ${gstats.fanNoTarget || 0} 次、反贼摩擦熔断 ${gstats.fanFrictionCap || 0} 次、送技能豁免 ${gstats.giftStrike || 0} 次、无据不兜底 ${gstats.foeFloor || 0} 次、反见帮主 ${gstats.fanSeesLoyal || 0} 次、反贼清空收内 ${gstats.neiLockHit || 0} 次（按候选目标计数，不是出牌次数）、反清前不压内 ${gstats.preClearHold || 0} 次、友军摩擦豁免 ${gstats.allyScuffle || 0} 次、内奸不缓手 ${gstats.neiFree || 0} 次、忠不救主公打的人 ${gstats.taoMainFoe || 0} 次、拆敌判定区拦下 ${gstats.delayUnhelp || 0} 次、火攻放行 ${gstats.huogongFree || 0} 次、帮反送牌降为敌档 ${gstats.helpFan || 0} 次、资敌者放行 ${gstats.gateGiftF || 0} 次、无懈阵营拦下 ${gstats.wuxieVeto || 0} 次、顺盾回血 ${gstats.lionGift || 0} 次、内奸护住残反 ${gstats.neiShieldFan || 0} 次、火攻解禁 ${gstats.huogongUnlock || 0} 次、主忠不给内送牌 ${gstats.rendeNeiHold || 0} 次、只无懈弱敌 ${gstats.wuxieWeakFoe || 0} 次、有敌人不打路人 ${gstats.noFoeHold || 0} 次、反配额满转敌 ${gstats.fanQuotaFull || 0} 次、反贼还手 ${gstats.fanRetaliate || 0} 次、身份引擎生效 ${gstats.idEngine || 0} 次、身份溢出改判 ${gstats.idOverflow || 0} 次、反清点完 ${gstats.idFanFull || 0} 次、反内点齐 ${gstats.idFanNeiFull || 0} 次、帮拆判定区 ${gstats.judgeHelp19 || 0} 次、配合主公技 ${gstats.zhuSkillHelp || 0} 次、技能强制跳过 ${gstats.forcedUse || 0} 次、试探半权 ${gstats.halfEvi || 0} 次、内奸平衡 ${gstats.neiBalance || 0} 次`);
+    lines.push(`【规则触发】主公守卫 ${gstats.zhu || 0} 次、AOE 判负 ${gstats.zhuAoe || 0} 次、AOE 主公让行 ${gstats.zhuAoeFree || 0} 次、救人守卫 ${gstats.tao || 0} 次、打内奸守卫 ${gstats.nei || 0} 次、打内奸拦截 ${gstats.neiUse || 0} 次、内奸已咬我方放行 ${gstats.neiPass || 0} 次、内奸残血收人放行 ${gstats.neiOpen || 0} 次、团体牌拦截 ${gstats.group || 0} 次、集智锦囊加成 ${gstats.trickDraw || 0} 次、仁德桃自食压制 ${gstats.rendeTao || 0} 次、酒前置压制 ${gstats.jiuHold || 0} 次、火攻让位无中 ${gstats.huogongWuzhong || 0} 次、反悔 ${gstats.undo || 0} 次、延时锦囊放行 ${gstats.delayFree || 0} 次、延时锦囊出手 ${gstats.delayUse || 0} 次、延时锦囊让位 ${gstats.delayHold || 0} 次、团体牌让位 ${gstats.groupHold || 0} 次、AOE 净收益放行 ${gstats.aoeNet || 0} 次、AOE 净收益拦下 ${gstats.aoeNetNo || 0} 次、仁德溢出送牌 ${gstats.rendeOverflow || 0} 次、狂斧自伤拦截 ${gstats.kuangGuard || 0} 次、防具免疫让位 ${gstats.armor || 0} 次、团体无懈判定 ${gstats.wuxieGroup || 0} 次、残血吃桃 ${gstats.taoEat || 0} 次、身份未明缓手 ${gstats.unknownHold || 0} 次、内奸证据放行 ${gstats.neiEvidence || 0} 次、排除法收内 ${gstats.clearNeiBlow || 0} 次、内奸收益压 ${gstats.neiProfitPush || 0} 次、内奸收益护 ${gstats.neiProfitHold || 0} 次、内奸打主放开 ${gstats.neiZhu || 0} 次、内奸护盾 ${gstats.neiShield || 0} 次、内奸不拆盾 ${gstats.neiLoyalSave || 0} 次、内奸放弃打主 ${gstats.neiZhuHold || 0} 次、内奸装忠收残 ${gstats.neiEndLoyal || 0} 次、内奸压忠 ${gstats.neiPressureLoyal || 0} 次、内奸清忠 ${gstats.neiClearLoyal || 0} 次、内奸收尾护主 ${gstats.neiClearZhuHold || 0} 次、内奸锁定集火 ${gstats.neiLockHit || 0} 次、内奸锁定护忠 ${gstats.neiLockHold || 0} 次、友伤闸门拦下 ${gstats.friendFire || 0} 次、反贼认队友 ${gstats.fanMate || 0} 次、反贼无据不谈同伙 ${gstats.fanNoEviMate || 0} 次、内奸火攻点主忠 ${gstats.neiPoke || 0} 次、内奸兜底被真打否决 ${gstats.neiHoldHit || 0} 次、拆顺记敌 ${gstats.fanCtrl || 0} 次、技能夺牌记敌 ${gstats.theftDir || 0} 次、转移伤害忽略 ${gstats.transIgnore || 0} 次、友方延时控制降级 ${gstats.allyDelay || 0} 次、表忠减罚 ${gstats.loyalDef || 0} 次、技能伤害入账 ${gstats.skillHit || 0} 次、打主明证 ${gstats.eviAntiMain || 0} 次、打反明证 ${gstats.eviLoyalFight || 0} 次、帮主明证（送牌给主忠）${gstats.eviHelpMain || 0} 次、打我方还手 ${gstats.hitOurSide97 || 0} 次、摩擦弱证 ${gstats.mateHurt93 || 0} 次、反贼排除法 ${gstats.fanSweep93 || 0} 次、反贼无明证弃手 ${gstats.fanNoTarget || 0} 次、反贼摩擦熔断 ${gstats.fanFrictionCap || 0} 次、送技能豁免 ${gstats.giftStrike || 0} 次、无据不兜底 ${gstats.foeFloor || 0} 次、反见帮主 ${gstats.fanSeesLoyal || 0} 次、反贼清空收内 ${gstats.neiLockHit || 0} 次（按候选目标计数，不是出牌次数）、反清前不压内 ${gstats.preClearHold || 0} 次、友军摩擦豁免 ${gstats.allyScuffle || 0} 次、内奸不缓手 ${gstats.neiFree || 0} 次、忠不救主公打的人 ${gstats.taoMainFoe || 0} 次、拆敌判定区拦下 ${gstats.delayUnhelp || 0} 次、火攻放行 ${gstats.huogongFree || 0} 次、帮反送牌降为敌档 ${gstats.helpFan || 0} 次、资敌者放行 ${gstats.gateGiftF || 0} 次、无懈阵营拦下 ${gstats.wuxieVeto || 0} 次、顺盾回血 ${gstats.lionGift || 0} 次、内奸护住残反 ${gstats.neiShieldFan || 0} 次、火攻解禁 ${gstats.huogongUnlock || 0} 次、主忠不给内送牌 ${gstats.rendeNeiHold || 0} 次、只无懈弱敌 ${gstats.wuxieWeakFoe || 0} 次、有敌人不打路人 ${gstats.noFoeHold || 0} 次、反配额满转敌 ${gstats.fanQuotaFull || 0} 次、反贼还手 ${gstats.fanRetaliate || 0} 次、身份引擎生效 ${gstats.idEngine || 0} 次、身份溢出改判 ${gstats.idOverflow || 0} 次、反清点完 ${gstats.idFanFull || 0} 次、反内点齐 ${gstats.idFanNeiFull || 0} 次、帮拆判定区 ${gstats.judgeHelp19 || 0} 次、配合主公技 ${gstats.zhuSkillHelp || 0} 次、技能强制跳过 ${gstats.forcedUse || 0} 次、试探半权 ${gstats.halfEvi || 0} 次、内奸平衡 ${gstats.neiBalance || 0} 次、内奸还手 ${gstats.neiHitBack || 0} 次`);
       // 修59：把"排除法当场定死了谁"写进报告，方便对照日志核账
       try {
         const label59 = { zhu: "主", zhong: "忠", fan: "反", nei: "内" };
@@ -9011,6 +9014,23 @@ ${str}`);
         scores.nei += 0.85;
       } else if (attZhu > 0.5) {
         scores.zhong += 1.05;
+      }
+    } catch (e) {
+    }
+    // 修134（用户口径）：内奸立场下"打我"＝"打主忠"。内奸不杀主公，本身就在对内表忠；
+    // 反贼痛打内奸，等于在砍主忠的帮手，所以打我的人就是反。亮明身份的照旧由 smartKnowId 直接定，
+    // 这里补的是"身份还没摊开时"的信念证据，让内奸至少能认出正在砍自己的那几个人。
+    try {
+      if (viewer !== target && get.smartKnowId(viewer, viewer) === "nei") {
+        const hitNei134 = get.smartHitMe(viewer, target) ? 1 : 0;
+        const dirNei134 = get.smartDirHit(viewer, target) ? 1 : 0;
+        if (hitNei134) {
+          scores.fan += 1.15;
+          scores.nei -= 0.35;
+        } else if (dirNei134) {
+          scores.fan += 0.7;
+          scores.nei -= 0.2;
+        }
       }
     } catch (e) {
     }
@@ -12336,6 +12356,7 @@ ${str}`);
     const CTRL55 = ["guohe", "shunshou", "lebu", "bingliang"];
     const AOE55 = ["nanman", "wanjian", "luanwu", "luanji", "wugu", "taoyuan"];
     const H55 = {};
+    const comboZhu55 = {};
     const T55 = {};
     const J55 = {};
     const put55 = (m, a, b, v) => {
@@ -12367,6 +12388,17 @@ ${str}`);
             }
           }
         }
+        // 修133：先算出本轮的伤害配对（谁打掉谁的血、谁对第三方造成过伤害），给下面的配合判定用。
+        const dmgIn55 = {};
+        const dmgTgt55 = {};
+        for (const dm133 of r.damage || []) {
+          if (!dm133 || !dm133.source || !dm133.player || dm133.source === dm133.player) continue;
+          if ((dm133.num || 1) <= 0) continue;
+          dmgIn55[keyOf(dm133.source) + ">" + keyOf(dm133.player)] = 1;
+          const sk133 = keyOf(dm133.source);
+          if (!dmgTgt55[sk133]) dmgTgt55[sk133] = [];
+          dmgTgt55[sk133].push(keyOf(dm133.player));
+        }
         for (const e of r.useCard || []) {
           if (!e || !e.player) continue;
           const s55 = keyOf(e.player);
@@ -12380,6 +12412,11 @@ ${str}`);
           if (ATTK55.indexOf(nm55) < 0 && CTRL55.indexOf(nm55) < 0) continue;
           for (const t of e.targets || []) {
             if (!t || t === e.player) continue;
+            // 修133：这张杀是「送闪配合」吗？主公没被这张牌打掉血、且主公随即打了第三方（不是他本人）。
+            if (t === game.zhu && (nm55 === "sha" || nm55 === "huosha" || nm55 === "leisha" || nm55 === "bingsha") &&
+              !dmgIn55[s55 + ">" + keyOf(t)] && (dmgTgt55[keyOf(t)] || []).some((x133) => x133 !== s55)) {
+              comboZhu55[s55] = (comboZhu55[s55] || 0) + 1;
+            }
             if (nm55 === "guohe" || nm55 === "shunshou") {
               const jk19 = s55 + ">" + keyOf(t);
               if ((jgLeft19[jk19] || 0) > 0) {
@@ -12454,6 +12491,22 @@ ${str}`);
         good = taoOn(p, game.zhu);
       }
       base[k] = { good, bad };
+    }
+    // 修133（用户裁定 A）：朝主公出杀、主公闪后发动反击技能打第三方（张角雷击这类）＝送闪配合，不进敌意账。
+    // 病根：荀彧(忠) 为触发张角雷击吃了一张火杀，H55 按「牌名+目标」记成打主公 bad=1，
+    // 配上拆判定区那条 good=1，正好落进「双面证据＝内奸嫌疑」，主公对他的锚点直接 −5，第 5 轮砍了最后一个忠。
+    // 只对「另有帮主好证据」的人扣（good>=1），反贼不能靠一次送闪配合洗白。
+    for (const p of all) {
+      if (!p) continue;
+      const k133 = keyOf(p);
+      const b133 = base[k133];
+      if (!b133) continue;
+      const cb133 = comboZhu55[k133] || 0;
+      if (cb133 > 0 && b133.good >= 1 && b133.bad > 0) {
+        b133.bad = Math.max(0, b133.bad - cb133);
+        try { get.smartBump("giftStrike"); } catch (e133) {
+        }
+      }
     }
     // 第二类证据：对上一类已经分出来的忠/反再作参照——打忠＝反、打反＝忠、帮忠＝忠、帮反＝反。
     // 用三轮互证：第 1 轮只靠"打主公"分出反，第 2 轮靠"打反"分出忠，第 3 轮才看得见"打忠"。
@@ -13932,6 +13985,26 @@ ${str}`);
     }
     const isM = forceCamp ? forceCamp === "M" : (kid === "zhu" || kid === "zhong" || kid === "mingzhong" || target === game.zhu);
     const isF = forceCamp ? forceCamp === "F" : kid === "fan";
+    if (!isM && !isF) {
+      // 修134（用户口径）：目标身份没认出来时不要直接返回 0——那样内奸对反贼的收益恒为 0，
+      // 挨打也不还手（3.0.69 黄盖局：四个反围着打，内奸一次没打回去）。
+      // 这里用信念概率把「按主忠算」「按反贼算」两档收益加权，identity 不明也能算出正负。
+      let pM134 = 0, pF134 = 0;
+      try {
+        const bb134 = get.smartBelief(nei);
+        const pr134 = (bb134 && bb134.roles && bb134.roles[target.playerid || target.name]) || {};
+        pM134 = (pr134.zhu || 0) + (pr134.zhong || 0) + (pr134.mingzhong || 0);
+        pF134 = pr134.fan || 0;
+      } catch (e134) {
+        pM134 = 0;
+        pF134 = 0;
+      }
+      if (pM134 + pF134 < 0.05) return 0;
+      let pvM134 = 0, pvF134 = 0;
+      try { pvM134 = get.smartNeiProfit(nei, target, "M"); } catch (e134) { pvM134 = 0; }
+      try { pvF134 = get.smartNeiProfit(nei, target, "F"); } catch (e134) { pvF134 = 0; }
+      return (pvM134 * pM134 + pvF134 * pF134) / (pM134 + pF134);
+    }
     if (!isM && !isF) return 0;
     const main = nb.main || 0, rebel = nb.rebel || 0;
     const mainAlive = nb.mainAlive || 0, rebelAlive = nb.rebelAlive || 0;
@@ -15064,8 +15137,20 @@ ${str}`);
           pfN = 0;
         }
         let out = -pfN * 1.8;
-        // 刚被这人打过：敌意还是要记，但不能盖过收益方向
-        if (idTo === "zhong" && hit) out = Math.min(out, -0.8);
+        // 修134（用户口径）：内奸不杀主公＝在内奸这边表忠，所以"打我"本质上就是"打主忠"，
+        // 打我的人就是反。这条不再被纯收益清零：真掉过血的直接压进敌档（−3.0，过"身份未明缓手"线），
+        // 只糊过定向牌的压到 −2.6，被打一次但没掉血压到 −1.6。已认定的忠臣仍保留 −0.8 的宽容（可能是误伤）。
+        if (hit) {
+          out = Math.min(out, idTo === "zhong" ? -0.8 : -3.0);
+          try { get.smartBump("neiHitBack"); } catch (e134) {
+          }
+        } else if (dirHit) {
+          out = Math.min(out, idTo === "zhong" ? -0.4 : -2.6);
+          try { get.smartBump("neiHitBack"); } catch (e134) {
+          }
+        } else if (soft) {
+          out = Math.min(out, idTo === "zhong" ? -0.2 : -1.6);
+        }
         if (pfN > 0.15) get.smartBump("neiProfitPush");
         else if (pfN < -0.15) get.smartBump("neiProfitHold");
         return Math.min(Math.max(out, -4), 4);
