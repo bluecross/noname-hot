@@ -1,19 +1,19 @@
 {
-  "ver": "3.0.61",
-  "note": "3.0.61 热更：内奸站位改纯收益判断 + 直谏按阵营送装备",
-  "built": "2026-12-14 08:58:31",
+  "ver": "3.0.62",
+  "note": "3.0.62 热更：配合主公技＝表忠证据（护驾/激将/救援/颂威/暴虐/制霸等）",
+  "built": "2026-12-14 09:40:31",
   "files": {
     "noname/get/index.js": {
-      "sha256": "c72ad71ade37a68d2340fb9e18a746c084c1b8432ebcaad12a3a6a7eb059aa2e",
-      "size": 776262
+      "sha256": "4e0f9be7021216dced32ccd3044cb96710f0aa117276fdef492dd5bb96dda173",
+      "size": 781289
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "a799a0ed58be37533d19d1b1682a7e8485662403e96e4667739f21ee44b184f5",
-      "size": 99696
+      "sha256": "8791b19b5e0f479434bd5c8460b01995cf95520100b29aa8c648bf1d0f65e2b4",
+      "size": 99765
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",

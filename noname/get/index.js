@@ -7052,6 +7052,11 @@ ${str}`);
     if (!text) return;
     const round = game && game.roundNumber || 0;
     d.flow.push({ round, text });
+    // 修122：主公技（护驾/激将/救援/颂威/暴虐/制霸/黄天…）从定义上就是对主公有益的，
+    // 同势力角色愿意配合＝表忠动作，这里单独取证，交给身份引擎当第①类"有益＝忠"证据。
+    try {
+      get.smartZhuSkillLine(actor, text, round);
+    } catch (e) { }
     try {
       // 修67：弃牌不再当作表忠。原来只要"弃置了"南蛮/万箭/决斗/火攻就给他记 +0.6 亲主忠分，
       // 而弃牌阶段的弃置是手牌溢出、被拆被顺也会触发"弃置了"、技能弃牌（骁果弃杀）同样算——
@@ -7252,7 +7257,7 @@ ${str}`);
   }
   /** 热更自带版本号：APK 里的 game/update.js 换不掉，界面版本与更新说明由这里接管 */
   smartHotBannerVer() {
-    return "3.0.61";
+    return "3.0.62";
   }
   smartHotBannerLog() {
     return [
@@ -8455,6 +8460,15 @@ ${str}`);
     }
     if (selfHelp.length) {
       lines.push(`【敌友自检·帮忙】同阵营拆判定区 ${selfHelp.length} 条（拆乐/兵/闪电属于帮忙，不计入敌意）`);
+      try {
+        const zs = [];
+        for (const q of (game.players || []).concat(game.dead || [])) {
+          if (!q) continue;
+          const n = get.smartZhuSkillHelpOf(q) || 0;
+          if (n > 0) zs.push(`${q.name}(${q.identity})配合主公技 ${n} 次`);
+        }
+        if (zs.length) lines.push(`【敌友自检·帮忙】配合主公技 ${zs.length} 人：${zs.join("；")}`);
+      } catch (e) { }
       for (const h of selfHelp.slice(0, 10)) lines.push("  +" + h);
       if (selfHelp.length > 10) lines.push(`  ...另有 ${selfHelp.length - 10} 条`);
     }
@@ -8524,7 +8538,7 @@ ${str}`);
       }
     } catch (e) {
     }
-    lines.push(`【规则触发】主公守卫 ${gstats.zhu || 0} 次、AOE 判负 ${gstats.zhuAoe || 0} 次、AOE 主公让行 ${gstats.zhuAoeFree || 0} 次、救人守卫 ${gstats.tao || 0} 次、打内奸守卫 ${gstats.nei || 0} 次、打内奸拦截 ${gstats.neiUse || 0} 次、内奸已咬我方放行 ${gstats.neiPass || 0} 次、内奸残血收人放行 ${gstats.neiOpen || 0} 次、团体牌拦截 ${gstats.group || 0} 次、集智锦囊加成 ${gstats.trickDraw || 0} 次、仁德桃自食压制 ${gstats.rendeTao || 0} 次、酒前置压制 ${gstats.jiuHold || 0} 次、火攻让位无中 ${gstats.huogongWuzhong || 0} 次、反悔 ${gstats.undo || 0} 次、延时锦囊放行 ${gstats.delayFree || 0} 次、延时锦囊出手 ${gstats.delayUse || 0} 次、延时锦囊让位 ${gstats.delayHold || 0} 次、团体牌让位 ${gstats.groupHold || 0} 次、AOE 净收益放行 ${gstats.aoeNet || 0} 次、AOE 净收益拦下 ${gstats.aoeNetNo || 0} 次、仁德溢出送牌 ${gstats.rendeOverflow || 0} 次、狂斧自伤拦截 ${gstats.kuangGuard || 0} 次、防具免疫让位 ${gstats.armor || 0} 次、团体无懈判定 ${gstats.wuxieGroup || 0} 次、残血吃桃 ${gstats.taoEat || 0} 次、身份未明缓手 ${gstats.unknownHold || 0} 次、内奸证据放行 ${gstats.neiEvidence || 0} 次、排除法收内 ${gstats.clearNeiBlow || 0} 次、内奸收益压 ${gstats.neiProfitPush || 0} 次、内奸收益护 ${gstats.neiProfitHold || 0} 次、内奸打主放开 ${gstats.neiZhu || 0} 次、内奸护盾 ${gstats.neiShield || 0} 次、内奸不拆盾 ${gstats.neiLoyalSave || 0} 次、内奸放弃打主 ${gstats.neiZhuHold || 0} 次、内奸装忠收残 ${gstats.neiEndLoyal || 0} 次、内奸压忠 ${gstats.neiPressureLoyal || 0} 次、内奸清忠 ${gstats.neiClearLoyal || 0} 次、内奸收尾护主 ${gstats.neiClearZhuHold || 0} 次、内奸锁定集火 ${gstats.neiLockHit || 0} 次、内奸锁定护忠 ${gstats.neiLockHold || 0} 次、友伤闸门拦下 ${gstats.friendFire || 0} 次、反贼认队友 ${gstats.fanMate || 0} 次、反贼无据不谈同伙 ${gstats.fanNoEviMate || 0} 次、内奸火攻点主忠 ${gstats.neiPoke || 0} 次、内奸兜底被真打否决 ${gstats.neiHoldHit || 0} 次、拆顺记敌 ${gstats.fanCtrl || 0} 次、技能夺牌记敌 ${gstats.theftDir || 0} 次、转移伤害忽略 ${gstats.transIgnore || 0} 次、友方延时控制降级 ${gstats.allyDelay || 0} 次、表忠减罚 ${gstats.loyalDef || 0} 次、技能伤害入账 ${gstats.skillHit || 0} 次、打主明证 ${gstats.eviAntiMain || 0} 次、打反明证 ${gstats.eviLoyalFight || 0} 次、帮主明证（送牌给主忠）${gstats.eviHelpMain || 0} 次、打我方还手 ${gstats.hitOurSide97 || 0} 次、摩擦弱证 ${gstats.mateHurt93 || 0} 次、反贼排除法 ${gstats.fanSweep93 || 0} 次、反贼无明证弃手 ${gstats.fanNoTarget || 0} 次、反贼摩擦熔断 ${gstats.fanFrictionCap || 0} 次、送技能豁免 ${gstats.giftStrike || 0} 次、无据不兜底 ${gstats.foeFloor || 0} 次、反见帮主 ${gstats.fanSeesLoyal || 0} 次、反贼清空收内 ${gstats.neiLockHit || 0} 次（按候选目标计数，不是出牌次数）、反清前不压内 ${gstats.preClearHold || 0} 次、友军摩擦豁免 ${gstats.allyScuffle || 0} 次、内奸不缓手 ${gstats.neiFree || 0} 次、忠不救主公打的人 ${gstats.taoMainFoe || 0} 次、拆敌判定区拦下 ${gstats.delayUnhelp || 0} 次、火攻放行 ${gstats.huogongFree || 0} 次、帮反送牌降为敌档 ${gstats.helpFan || 0} 次、资敌者放行 ${gstats.gateGiftF || 0} 次、无懈阵营拦下 ${gstats.wuxieVeto || 0} 次、顺盾回血 ${gstats.lionGift || 0} 次、内奸护住残反 ${gstats.neiShieldFan || 0} 次、火攻解禁 ${gstats.huogongUnlock || 0} 次、主忠不给内送牌 ${gstats.rendeNeiHold || 0} 次、只无懈弱敌 ${gstats.wuxieWeakFoe || 0} 次、有敌人不打路人 ${gstats.noFoeHold || 0} 次、反配额满转敌 ${gstats.fanQuotaFull || 0} 次、反贼还手 ${gstats.fanRetaliate || 0} 次、身份引擎生效 ${gstats.idEngine || 0} 次、身份溢出改判 ${gstats.idOverflow || 0} 次、反清点完 ${gstats.idFanFull || 0} 次、反内点齐 ${gstats.idFanNeiFull || 0} 次、帮拆判定区 ${gstats.judgeHelp19 || 0} 次`);
+    lines.push(`【规则触发】主公守卫 ${gstats.zhu || 0} 次、AOE 判负 ${gstats.zhuAoe || 0} 次、AOE 主公让行 ${gstats.zhuAoeFree || 0} 次、救人守卫 ${gstats.tao || 0} 次、打内奸守卫 ${gstats.nei || 0} 次、打内奸拦截 ${gstats.neiUse || 0} 次、内奸已咬我方放行 ${gstats.neiPass || 0} 次、内奸残血收人放行 ${gstats.neiOpen || 0} 次、团体牌拦截 ${gstats.group || 0} 次、集智锦囊加成 ${gstats.trickDraw || 0} 次、仁德桃自食压制 ${gstats.rendeTao || 0} 次、酒前置压制 ${gstats.jiuHold || 0} 次、火攻让位无中 ${gstats.huogongWuzhong || 0} 次、反悔 ${gstats.undo || 0} 次、延时锦囊放行 ${gstats.delayFree || 0} 次、延时锦囊出手 ${gstats.delayUse || 0} 次、延时锦囊让位 ${gstats.delayHold || 0} 次、团体牌让位 ${gstats.groupHold || 0} 次、AOE 净收益放行 ${gstats.aoeNet || 0} 次、AOE 净收益拦下 ${gstats.aoeNetNo || 0} 次、仁德溢出送牌 ${gstats.rendeOverflow || 0} 次、狂斧自伤拦截 ${gstats.kuangGuard || 0} 次、防具免疫让位 ${gstats.armor || 0} 次、团体无懈判定 ${gstats.wuxieGroup || 0} 次、残血吃桃 ${gstats.taoEat || 0} 次、身份未明缓手 ${gstats.unknownHold || 0} 次、内奸证据放行 ${gstats.neiEvidence || 0} 次、排除法收内 ${gstats.clearNeiBlow || 0} 次、内奸收益压 ${gstats.neiProfitPush || 0} 次、内奸收益护 ${gstats.neiProfitHold || 0} 次、内奸打主放开 ${gstats.neiZhu || 0} 次、内奸护盾 ${gstats.neiShield || 0} 次、内奸不拆盾 ${gstats.neiLoyalSave || 0} 次、内奸放弃打主 ${gstats.neiZhuHold || 0} 次、内奸装忠收残 ${gstats.neiEndLoyal || 0} 次、内奸压忠 ${gstats.neiPressureLoyal || 0} 次、内奸清忠 ${gstats.neiClearLoyal || 0} 次、内奸收尾护主 ${gstats.neiClearZhuHold || 0} 次、内奸锁定集火 ${gstats.neiLockHit || 0} 次、内奸锁定护忠 ${gstats.neiLockHold || 0} 次、友伤闸门拦下 ${gstats.friendFire || 0} 次、反贼认队友 ${gstats.fanMate || 0} 次、反贼无据不谈同伙 ${gstats.fanNoEviMate || 0} 次、内奸火攻点主忠 ${gstats.neiPoke || 0} 次、内奸兜底被真打否决 ${gstats.neiHoldHit || 0} 次、拆顺记敌 ${gstats.fanCtrl || 0} 次、技能夺牌记敌 ${gstats.theftDir || 0} 次、转移伤害忽略 ${gstats.transIgnore || 0} 次、友方延时控制降级 ${gstats.allyDelay || 0} 次、表忠减罚 ${gstats.loyalDef || 0} 次、技能伤害入账 ${gstats.skillHit || 0} 次、打主明证 ${gstats.eviAntiMain || 0} 次、打反明证 ${gstats.eviLoyalFight || 0} 次、帮主明证（送牌给主忠）${gstats.eviHelpMain || 0} 次、打我方还手 ${gstats.hitOurSide97 || 0} 次、摩擦弱证 ${gstats.mateHurt93 || 0} 次、反贼排除法 ${gstats.fanSweep93 || 0} 次、反贼无明证弃手 ${gstats.fanNoTarget || 0} 次、反贼摩擦熔断 ${gstats.fanFrictionCap || 0} 次、送技能豁免 ${gstats.giftStrike || 0} 次、无据不兜底 ${gstats.foeFloor || 0} 次、反见帮主 ${gstats.fanSeesLoyal || 0} 次、反贼清空收内 ${gstats.neiLockHit || 0} 次（按候选目标计数，不是出牌次数）、反清前不压内 ${gstats.preClearHold || 0} 次、友军摩擦豁免 ${gstats.allyScuffle || 0} 次、内奸不缓手 ${gstats.neiFree || 0} 次、忠不救主公打的人 ${gstats.taoMainFoe || 0} 次、拆敌判定区拦下 ${gstats.delayUnhelp || 0} 次、火攻放行 ${gstats.huogongFree || 0} 次、帮反送牌降为敌档 ${gstats.helpFan || 0} 次、资敌者放行 ${gstats.gateGiftF || 0} 次、无懈阵营拦下 ${gstats.wuxieVeto || 0} 次、顺盾回血 ${gstats.lionGift || 0} 次、内奸护住残反 ${gstats.neiShieldFan || 0} 次、火攻解禁 ${gstats.huogongUnlock || 0} 次、主忠不给内送牌 ${gstats.rendeNeiHold || 0} 次、只无懈弱敌 ${gstats.wuxieWeakFoe || 0} 次、有敌人不打路人 ${gstats.noFoeHold || 0} 次、反配额满转敌 ${gstats.fanQuotaFull || 0} 次、反贼还手 ${gstats.fanRetaliate || 0} 次、身份引擎生效 ${gstats.idEngine || 0} 次、身份溢出改判 ${gstats.idOverflow || 0} 次、反清点完 ${gstats.idFanFull || 0} 次、反内点齐 ${gstats.idFanNeiFull || 0} 次、帮拆判定区 ${gstats.judgeHelp19 || 0} 次、配合主公技 ${gstats.zhuSkillHelp || 0} 次`);
       // 修59：把"排除法当场定死了谁"写进报告，方便对照日志核账
       try {
         const label59 = { zhu: "主", zhong: "忠", fan: "反", nei: "内" };
@@ -11883,6 +11897,97 @@ ${str}`);
     game._smartSkillHitRev = (game._smartSkillHitRev || 0) + 1;
     try { get.smartBump("skillHit"); } catch (e) { }
   }
+  /**
+   * 修122：主公技名字表（zhuSkill: true 的技能，取中文名）。
+   * 主公技在设计上只对主公产生收益：别人主动发动 / 响应 / 陪判定＝白送主公好处＝表忠。
+   */
+  smartZhuSkillNames() {
+    if (get._smartZhuSkillNames) return get._smartZhuSkillNames;
+    const set = {};
+    try {
+      for (const k in lib.skill) {
+        const s = lib.skill[k];
+        if (!s || !s.zhuSkill) continue;
+        let nm = "";
+        try {
+          nm = get.translation(k);
+        } catch (e) {
+          nm = "";
+        }
+        if (typeof nm === "string" && nm && nm !== k) set[nm.replace(/[〖〗【】]/g, "")] = 1;
+      }
+    } catch (e) { }
+    get._smartZhuSkillNames = set;
+    return set;
+  }
+  smartRecordZhuSkillHelp(p, name, weight) {
+    if (!p || !game) return;
+    const k = p.playerid || p.name;
+    const sig = k + "|" + name + "|" + (game.roundNumber || 0);
+    const keys = game._smartZhuHelpKeys || (game._smartZhuHelpKeys = {});
+    if (keys[sig]) return;
+    keys[sig] = 1;
+    const arr = game._smartZhuHelp || (game._smartZhuHelp = []);
+    arr.push({ p: k, n: name, r: game.roundNumber || 0, w: weight || 1 });
+    if (arr.length > 200) arr.splice(0, 60);
+    game._smartZhuHelpRev = (game._smartZhuHelpRev || 0) + 1;
+    try { get.smartBump("zhuSkillHelp"); } catch (e) { }
+  }
+  smartZhuSkillHelpOf(p) {
+    if (!p || !game) return 0;
+    const k = p.playerid || p.name;
+    let s = 0;
+    for (const x of game._smartZhuHelp || []) if (x && x.p === k) s += x.w || 1;
+    return s;
+  }
+  /**
+   * 修122：解析一行流水，认出主公技的配合动作。
+   *   A 别人主动发动主公技（制霸/黄天这类由同势力角色发起）→ 直接记表忠；
+   *   B 主公自己发动（护驾/激将/救援/暴虐/颂威…）→ 把这一行挂起，看紧跟的那一行：
+   *     同势力角色打出了闪/杀/桃、或陪着进行 XX 判定 ＝ 配合，记表忠。
+   * 注意：引擎不写"拒绝发动"的日志（护驾不出闪、颂威不点头都是静默的），
+   * 所以反向的"不配合＝表反"在日志层取证不到，只能拿到正向。
+   */
+  smartZhuSkillLine(actor, text, round) {
+    if (!game || !game.zhu) return;
+    const names = get.smartZhuSkillNames();
+    if (!names || !Object.keys(names).length) return;
+    const plain = String(text || "").replace(/<[^>]+>/g, "").replace(/#[a-z]/g, "").trim();
+    if (!plain) return;
+    const pend = game._smartZhuPend;
+    if (pend) {
+      game._smartZhuPend = null;
+      if (actor && actor !== game.zhu && round === pend.r) {
+        const act = plain.match(/^(.+?)(打出了|使用了|进行)/);
+        const okAct = /^(.+?)打出了(闪|杀|桃)/.test(plain) || /^(.+?)对.+?使用了(闪|杀|桃)/.test(plain) || /^(.+?)进行.*?判定/.test(plain);
+        if (act && okAct) {
+          let sameGroup = false;
+          try {
+            sameGroup = !!pend.group && actor.group === pend.group;
+          } catch (e) {
+            sameGroup = false;
+          }
+          if (sameGroup) get.smartRecordZhuSkillHelp(actor, pend.n, 1);
+        }
+      }
+    }
+    const m = plain.match(/^(.+?)(?:对(.+?))?发动了【([^】]+)】/);
+    if (!m || !actor) return;
+    const nm = m[3].replace(/[〖〗【】]/g, "");
+    if (!names[nm]) return;
+    if (actor === game.zhu) {
+      let group = "";
+      try {
+        group = game.zhu.group || "";
+      } catch (e) {
+        group = "";
+      }
+      game._smartZhuPend = { n: nm, r: round, group: group };
+    } else {
+      // 别人主动发动主公技：白送主公好处，表忠
+      get.smartRecordZhuSkillHelp(actor, nm, 1);
+    }
+  }
   /** 修67：这个人有没有用技能打过主公（兜底豁免用，和 dirMain 同级）。 */
   smartSkillHitMain(p) {
     if (!p || !game || !game.zhu) return false;
@@ -12080,7 +12185,14 @@ ${str}`);
       const tk = keyOf(t);
       return (J55[k] && J55[k][tk]) || 0;
     };
-    // 第一类证据：直接针对主公——有益＝忠（送牌/桃/帮拆判定区），有害＝反（杀/锦囊/技能）
+    const zhuHelp = (p) => {
+      try {
+        return get.smartZhuSkillHelpOf ? get.smartZhuSkillHelpOf(p) || 0 : 0;
+      } catch (e) {
+        return 0;
+      }
+    };
+    // 第一类证据：直接针对主公——有益＝忠（送牌/桃/帮拆判定区/配合主公技），有害＝反（杀/锦囊/技能）
     const base = {};
     for (const p of all) {
       if (!p) continue;
@@ -12089,7 +12201,7 @@ ${str}`);
       let good = 0;
       const bad = harmTo(p, game.zhu);
       try {
-        good = (get.smartHelpMain(p) || 0) + taoOn(p, game.zhu) + helpJudge(p, game.zhu);
+        good = (get.smartHelpMain(p) || 0) + taoOn(p, game.zhu) + helpJudge(p, game.zhu) + zhuHelp(p) * 1.2;
       } catch (e) {
         good = taoOn(p, game.zhu);
       }
@@ -13443,6 +13555,10 @@ ${str}`);
       return false;
     }
     if (kid === "zhu" || kid === "zhong" || kid === "mingzhong") return true;
+    // 修122：配合过主公技（护驾出闪、激将出杀、颂威点头、暴虐陪判定、制霸主动拼点）＝表忠动作
+    try {
+      if ((get.smartZhuSkillHelpOf(target) || 0) > 0) return true;
+    } catch (e) { }
     if (target.identityShown && (target.identity === "zhong" || target.identity === "mingzhong")) return true;
     // 修96：行为排行认队友
     if (get.smartIsRankMate(viewer, target, hardOnly)) return true;
