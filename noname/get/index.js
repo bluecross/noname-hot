@@ -7257,10 +7257,13 @@ ${str}`);
   }
   /** 热更自带版本号：APK 里的 game/update.js 换不掉，界面版本与更新说明由这里接管 */
   smartHotBannerVer() {
-    return "3.0.63";
+    return "3.0.64";
   }
   smartHotBannerLog() {
     return [
+	"※ 3.0.64-hot（修124：离间逼出来的虚拟牌不再记成「打主」，主公不再反手打自家忠臣）※",
+	"修【张飞为什么对姜维用决斗】：貂蝉(反) 第1轮对张飞(主)、姜维(忠) 发动【离间】，姜维被迫跟主公决斗（日志里是虚拟牌【◈】），主公掉 1 血。敌友自检认得这是「技能强制：离间」，可身份账本 smartTraitorParts 漏了这条豁免——只要 useCard 里有「姜维→主公 决斗」就记 atk，伤害循环再按同一批 useCard 记 dmg，硬证据档直接把张飞对姜维从 5.70 压到 −4.00，孙坚(忠) 对姜维也从 3.80 变 −4.00，第2轮张飞那张决斗估值转正、打自家忠臣。现在账本三处统一按「有没有实体牌」判：useCard 记 atk、directT 建表、damage 记 dmg 都跳过虚拟牌（修35 在 _smartHist 那条链上早就有，只有这个老账本漏了）。修89 的真技能伤害（damage 事件里根本没原牌）照旧入账，不受影响。",
+	"※ 3.0.63-hot（修123：主公技认人改到触发点＋剔除制霸）※",
 	"※ 3.0.59-hot（修120：直谏不再只认主公一个目标）※",
 	"修【张昭只能直谏给主公】：修67 把直谏的送装备门槛卡在「态度 ≥ 1.2」，而主忠队友的对外态度被身份闸门压到 0.00 —— 张昭眼里只剩曹操(+10) 能送。曹操自己回合先装了贯石斧、又吃了一张八卦阵，武器位满了，张昭手里的朱雀羽扇、诸葛连弩就再也送不出去（r20261214-063835，日志里直谏只成功一次）。现在 filterTarget 分两档：态度 ≥ 1.2 照旧；不够 1.2 但行为侧已经判成主忠这边（smartEvidenceSide = M 或引擎定性为忠），并且明确不是反、没打过主公、不在内奸嫌疑名单里的，也允许送装备。",
 	"※ 3.0.58-hot（修119：帮主拆判定区不再被记成打主，主公不再杀自家忠臣）※",
@@ -11518,6 +11521,17 @@ ${str}`);
           const card = evt.card;
           if (!card || !card.name) continue;
           const name = card.name;
+          // 修124：离间/驱虎这类「被别人技能逼着出的牌」是虚拟牌（没有实体牌），
+          // 不能算成出牌者本人的敌意证据。张飞局实测：姜维(忠) 被貂蝉【离间】逼着跟主张飞决斗，
+          // 账本记成打主，主张飞对姜维 5.70→−4.00，第2轮反手一张决斗打自家忠臣。
+          // 修35 在 _smartHist 那条链上早就加了这条豁免，只有这个老账本漏了。
+          let virt124 = false;
+          try {
+            virt124 = !(card.cards && card.cards.length);
+          } catch (e) {
+            virt124 = false;
+          }
+          if (virt124) continue;
           const targets = evt.targets || [];
           if (name === "shandian" || name === "fulei") {
             // 修73：这里原来数的是"把闪电贴给自己"，和内奸证据的方向正好相反——
@@ -11583,6 +11597,10 @@ ${str}`);
           if (!e2 || e2.player !== player) continue;
           const cn2 = e2.card && e2.card.name;
           if (!cn2 || (ATK.indexOf(cn2) < 0 && CTRL.indexOf(cn2) < 0)) continue;
+          // 修124：虚拟牌（离间/驱虎逼出来的决斗等）不算"他自己直接对这个人出的牌"，
+          // 否则下面的伤害循环会把这一下的掉血也归到他头上。
+          const cs2 = e2.card && e2.card.cards;
+          if (!cs2 || !cs2.length) continue;
           for (const t2 of e2.targets || []) if (t2) directT[keyOf(t2)] = 1;
         }
         for (const evt of round.damage) {
@@ -11595,6 +11613,15 @@ ${str}`);
           // 修66b 的"只认自己直接出过的牌"就把他整条跳反证据滤掉了——张辽眼里他仍是 0.00，
           // 【突袭】顺手偷了自己人一张牌。现在把"没有原牌"的伤害（即技能伤害）补进账本；
           // 铁索传导 / 流离 / 借刀转移都带原牌，仍然排除在外。
+          // 修124：虚拟牌（离间/驱虎逼出来的决斗、决斗本身的伤害卡）造成的掉血不算他的敌意伤害。
+          // 只有 evt.card 带实体牌、或者压根没有原牌（修89 的真技能伤害）才算。
+          let virtD124 = false;
+          try {
+            virtD124 = !!(evt.card && evt.card.name && (!evt.card.cards || !evt.card.cards.length));
+          } catch (e) {
+            virtD124 = false;
+          }
+          if (virtD124) continue;
           let skillDmg89 = false;
           if (!directT[keyOf(tgt)]) {
             const cn89 = evt.card && evt.card.name;

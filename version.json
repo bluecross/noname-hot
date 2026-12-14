@@ -1,19 +1,19 @@
 {
-  "ver": "3.0.63",
-  "note": "3.0.63 热更：主公技认人改到触发点：暴虐/颂威按愿不愿意发动记忠/反，剔除制霸",
-  "built": "2026-12-14 11:11:33",
+  "ver": "3.0.64",
+  "note": "3.0.64 热更（修124）：离间/驱虎逼出来的虚拟牌不再记成打主，主公不再反手打自家忠臣",
+  "built": "2026-12-14 13:00:18",
   "files": {
     "noname/get/index.js": {
-      "sha256": "fcc2dd879cabb23f51a8cf9e4edfdb37d2c1cd1437541c88857803f2fa3c4e50",
-      "size": 782552
+      "sha256": "cf26416e958f1cb80800395a069f4b166f7b0c72c1f9ed2e049cadf36051cda9",
+      "size": 785137
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "de4908774f3d439534deff056101317cb85d7dec34d1b789ae3b6363aa95b15c",
-      "size": 99765
+      "sha256": "9d40efb74559657c1b74927b47e21f5a69badc409cbd5d4ac184d5a1853df0ad",
+      "size": 100575
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",
