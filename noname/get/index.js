@@ -7257,7 +7257,7 @@ ${str}`);
   }
   /** 热更自带版本号：APK 里的 game/update.js 换不掉，界面版本与更新说明由这里接管 */
   smartHotBannerVer() {
-    return "3.0.62";
+    return "3.0.63";
   }
   smartHotBannerLog() {
     return [
@@ -8469,8 +8469,9 @@ ${str}`);
         if (!q) continue;
         const n = get.smartZhuSkillHelpOf(q) || 0;
         if (n > 0) zs.push(`${q.name}(${q.identity})配合主公技 ${n} 次`);
+        else if (n < 0) zs.push(`${q.name}(${q.identity})拒绝发动主公技 ${Math.abs(n)} 次（表反）`);
       }
-      if (zs.length) lines.push(`【敌友自检·帮忙】配合主公技 ${zs.length} 人：${zs.join("；")}`);
+      if (zs.length) lines.push(`【敌友自检·主公技】${zs.join("；")}`);
     } catch (e) { }
     if (selfCombo.length) {
       lines.push(`【敌友自检·配合】同阵营"砍一下换技能" ${selfCombo.length} 条（闪后发动技能，属于配合，不计入敌意）`);
@@ -11900,14 +11901,18 @@ ${str}`);
   /**
    * 修122：主公技名字表（zhuSkill: true 的技能，取中文名）。
    * 主公技在设计上只对主公产生收益：别人主动发动 / 响应 / 陪判定＝白送主公好处＝表忠。
+   * 修123：制霸（孙策）排除——它是拼点，里面有主自己"接受/拒绝"的两层选择，
+   * 简单按"谁发动"定性会误判，且日志里配合者不具名，直接不计。
    */
   smartZhuSkillNames() {
     if (get._smartZhuSkillNames) return get._smartZhuSkillNames;
     const set = {};
+    const skip = { zhiba: 1, zhiba_rewrite: 1 };
     try {
       for (const k in lib.skill) {
         const s = lib.skill[k];
         if (!s || !s.zhuSkill) continue;
+        if (skip[k]) continue;
         let nm = "";
         try {
           nm = get.translation(k);
@@ -12206,9 +12211,13 @@ ${str}`);
       const k = keyOf(p);
       if (role[k]) continue;
       let good = 0;
-      const bad = harmTo(p, game.zhu);
+      let bad = harmTo(p, game.zhu);
+      let zh22 = 0;
       try {
-        good = (get.smartHelpMain(p) || 0) + taoOn(p, game.zhu) + helpJudge(p, game.zhu) + zhuHelp(p) * 1.2;
+        zh22 = zhuHelp(p);
+        good = (get.smartHelpMain(p) || 0) + taoOn(p, game.zhu) + helpJudge(p, game.zhu) + Math.max(0, zh22) * 1.2;
+        // 修123：暴虐/颂威这类系统触发的主公技，同势力角色主动选"不发动"＝不想帮主公＝表反动作
+        if (zh22 < 0) bad += Math.abs(zh22) * 1.2;
       } catch (e) {
         good = taoOn(p, game.zhu);
       }

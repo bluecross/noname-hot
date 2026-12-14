@@ -1,18 +1,18 @@
 {
-  "ver": "3.0.62",
-  "note": "3.0.62 热更：配合主公技＝表忠证据（护驾/激将/救援/颂威/暴虐/制霸等）",
-  "built": "2026-12-14 10:00:01",
+  "ver": "3.0.63",
+  "note": "3.0.63 热更：主公技认人改到触发点：暴虐/颂威按愿不愿意发动记忠/反，剔除制霸",
+  "built": "2026-12-14 11:11:33",
   "files": {
     "noname/get/index.js": {
-      "sha256": "2201cceb51c583549fe60cb2892b32344ce915f6c9eeee29bd4f385ff652758c",
-      "size": 781941
+      "sha256": "fcc2dd879cabb23f51a8cf9e4edfdb37d2c1cd1437541c88857803f2fa3c4e50",
+      "size": 782552
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "8791b19b5e0f479434bd5c8460b01995cf95520100b29aa8c648bf1d0f65e2b4",
+      "sha256": "de4908774f3d439534deff056101317cb85d7dec34d1b789ae3b6363aa95b15c",
       "size": 99765
     },
     "card/standard.js": {
@@ -24,8 +24,8 @@
       "size": 689016
     },
     "character/shenhua.js": {
-      "sha256": "49a4b3ecf34695d0f702beb9cd6b43db58a19cf339bd819c44c0976c248b08fe",
-      "size": 360856
+      "sha256": "ee10cadc64ee647e8a6bf03385d16de1b81a43dd47fa7337a241d02c067c56eb",
+      "size": 361780
     },
     "character/tw.js": {
       "sha256": "b365d2d2e04e595a6963e4f0c7ebffe4618946f2785973dc463046ae6d319316",

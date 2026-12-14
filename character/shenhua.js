@@ -5672,6 +5672,14 @@ const skills = {
     },
     async cost(event, trigger, player) {
       event.result = await trigger.player.chooseBool("是否发动【颂威】，令" + get.translation(player) + "摸一张牌？").set("choice", get.attitude(trigger.player, player) > 0).forResult();
+      // 修123：颂威的配合者在日志里不具名，只能在魏将的决策点直接记名。
+      // 点头＝送主公一张牌＝表忠；拒绝＝表反。
+      try {
+        const okay123 = !!(event.result && event.result.bool === true);
+        if (typeof get.smartRecordZhuSkillHelp === "function") {
+          get.smartRecordZhuSkillHelp(trigger.player, "颂威", okay123 ? 1 : -1);
+        }
+      } catch (e) { }
     },
     async content(event, trigger, player) {
       trigger.player.line(player, "green");
@@ -6231,6 +6239,14 @@ const skills = {
     },
     async cost(event, trigger, player) {
       event.result = await trigger.source.chooseBool("是否对" + get.translation(player) + "发动【暴虐】？").set("choice", get.attitude(trigger.source, player) > 0).forResult();
+      // 修123：暴虐是系统触发的，群势力角色"愿不愿意"这一下才是他自己表态。
+      // 愿意＝白送主公一次判定（可能回血）＝表忠；不愿意＝不想让主公获益＝表反。
+      try {
+        const okay123 = !!(event.result && event.result.bool === true);
+        if (typeof get.smartRecordZhuSkillHelp === "function") {
+          get.smartRecordZhuSkillHelp(trigger.source, "暴虐", okay123 ? 1 : -1);
+        }
+      } catch (e) { }
     },
     async content(event, trigger, player) {
       trigger.source.line(player, "green");

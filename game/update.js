@@ -1,5 +1,5 @@
 window.noname_update = {
-	version: "3.0.62",
+	version: "3.0.63",
 	update: "AI",
 	changeLog: [
 		"※ 3.0.62-hot（修122：配合主公技＝表忠证据）※",
