@@ -1,19 +1,19 @@
 {
-    "ver":  "3.0.76",
-    "note":  "3.0.76 热更（修143）：反清后点名压过身份引擎定性；两套内奸认定合并",
-    "built":  "2026-12-15 17:11:22",
+    "ver":  "3.0.77",
+    "note":  "3.0.77 热更（修144）：内死后不再误认内；借刀配对三档诊断",
+    "built":  "2026-12-15 19:09:18",
     "files":  {
                   "noname/get/index.js":  {
-                                              "sha256":  "7b07ef14a2c4a6ea627066c2f968f4218bf9978f3c6dd590142c4af99ca06a19",
-                                              "size":  844617
+                                              "sha256":  "36836a90b76e5449d186f90c30bdc3a6d9ee12eb485cfa4e3362f25f84c18aa9",
+                                              "size":  847617
                                           },
                   "noname/get/audio.js":  {
                                               "sha256":  "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
                                               "size":  13240
                                           },
                   "game/update.js":  {
-                                         "sha256":  "7fbf0464f3041b84e7002024076422c92d95227bfaad37a0fedc37961efd6f31",
-                                         "size":  7220
+                                         "sha256":  "adc940a733832e3a3ef3762f04351bac25c350df086b666f94ab20153c2f18d1",
+                                         "size":  7999
                                      },
                   "card/standard.js":  {
                                            "sha256":  "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",
