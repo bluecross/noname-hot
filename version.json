@@ -1,11 +1,11 @@
 {
   "ver": "3.0.73",
   "note": "3.0.73 热更（修140）：内奸点名改用内奸倾向分，纯内不再点不到；高嫌疑者不再占忠位",
-  "built": "2026-12-15 11:46:07",
+  "built": "2026-12-15 11:51:17",
   "files": {
     "noname/get/index.js": {
-      "sha256": "16122a7cbca65258223453b4c0a8f0c3362dfd981fbba45de28b4fe03bef38fd",
-      "size": 830781
+      "sha256": "809d5f18c6045a9388f872bc9e37ae767aad2f6cc2f8a827e06076aad4f2bc56",
+      "size": 831215
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",

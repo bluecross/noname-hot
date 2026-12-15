@@ -8266,14 +8266,23 @@ ${str}`);
       // 修140 打点：把"点名"用的三个量摊开——s（打反攻击分）、倾向分、忠位/硬队友状态。
       // 只读，不改变任何判定。长跑里看这一行就能判断阈值要不要再调。
       try {
-        const vw140 = game.zhu;
-        const rv140 = get.smartRankView96(vw140);
-        if (rv140) {
+        const vw140 = game.zhu || (game.players || [])[0];
+        const rv140 = vw140 ? get.smartRankView96(vw140) : null;
+        if (vw140) {
+          let sc140 = {};
+          try {
+            const r140 = get.smartRank96(get.smartSideOf(vw140));
+            sc140 = (r140 && r140.scores) || {};
+          } catch (e) {
+            sc140 = {};
+          }
           const seg = [];
-          for (const x of (rv140.ranked || []).slice(0, 8)) {
-            if (!x || !x.p) continue;
+          const pool140 = (game.players || []).slice(0, 8);
+          for (const xp of pool140) {
+            if (!xp || xp === vw140) continue;
+            const x = { p: xp, s: sc140[xp.playerid || xp.name] || 0 };
             const nm = (get.translation(x.p) || x.p.name || "").replace(/<[^>]+>/g, "");
-            const mi = rv140.mates.indexOf(x.p);
+            const mi = rv140 ? rv140.mates.indexOf(x.p) : -1;
             let hm140b = false;
             try {
               hm140b = !!get.smartIsMate(vw140, x.p, true);
@@ -8282,13 +8291,13 @@ ${str}`);
             }
             seg.push(nm + " s=" + (Math.round((x.s || 0) * 100) / 100) +
               " 倾向=" + get.smartNeiLean(x.p, vw140) +
-              (mi >= 0 ? " 忠位" + (rv140.mateConfirmed[mi] ? "已确认" : "未确认") : "") +
+              (mi >= 0 && rv140 ? " 忠位" + (rv140.mateConfirmed[mi] ? "已确认" : "未确认") : "") +
               (hm140b ? " 硬队友" : ""));
           }
           lines.push("  点名打点（主公视角）：" + seg.join("｜"));
-          const nmn = rv140.nei ? ((get.translation(rv140.nei) || rv140.nei.name || "").replace(/<[^>]+>/g, "")) : "";
-          lines.push("  点名结果：" + (rv140.nei ? nmn + (rv140.neiEarly ? "（提前点名）" : "（反清后点名）") : "未点名") +
-            "、反存活 " + (rv140.fanAlive == null ? "?" : rv140.fanAlive));
+          const nmn = rv140 && rv140.nei ? ((get.translation(rv140.nei) || rv140.nei.name || "").replace(/<[^>]+>/g, "")) : "";
+          lines.push("  点名结果：" + (rv140 && rv140.nei ? nmn + (rv140.neiEarly ? "（提前点名）" : "（反清后点名）") : "未点名") +
+            "、反存活 " + (rv140 && rv140.fanAlive != null ? rv140.fanAlive : "?"));
         }
       } catch (e) {
       }
