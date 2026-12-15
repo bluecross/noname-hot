@@ -1,19 +1,19 @@
 {
-  "ver": "3.0.73",
-  "note": "3.0.73 热更（修140）：内奸点名改用内奸倾向分，纯内不再点不到；高嫌疑者不再占忠位",
-  "built": "2026-12-15 11:51:17",
+  "ver": "3.0.74",
+  "note": "3.0.74 热更（修140/141）：内奸点名改用倾向分；反清完后按排除法点名，避免死局",
+  "built": "2026-12-15 12:11:12",
   "files": {
     "noname/get/index.js": {
-      "sha256": "809d5f18c6045a9388f872bc9e37ae767aad2f6cc2f8a827e06076aad4f2bc56",
-      "size": 831215
+      "sha256": "2eefd29c7840a54134bd616f12a0bc769e4e99ad866bb67390076c45d72455d3",
+      "size": 833291
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "7459225554c58a49248339d3cf2f52c275cec479702c4466aa6081079b4eb477",
-      "size": 3614
+      "sha256": "0469be10c585ad459e96cd122f69b7d865b455966874a6f65b5ea3fdb5e4db8f",
+      "size": 4207
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",
