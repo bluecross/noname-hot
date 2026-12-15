@@ -1,19 +1,19 @@
 {
-  "ver": "3.0.74",
-  "note": "3.0.74 热更（修140/141）：内奸点名改用倾向分；反清完后按排除法点名，避免死局",
-  "built": "2026-12-15 12:11:12",
+  "ver": "3.0.75",
+  "note": "3.0.75 热更（修142）：借刀敌意归因修正；送闪配合不再被当反；排除法点名换内奸度",
+  "built": "2026-12-15 13:17:43",
   "files": {
     "noname/get/index.js": {
-      "sha256": "2eefd29c7840a54134bd616f12a0bc769e4e99ad866bb67390076c45d72455d3",
-      "size": 833291
+      "sha256": "a5862b7e4ac6cb8022e498d3428bc1ef7e482238bfa6cf53b86b7d51d6b4e4e5",
+      "size": 841076
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "0469be10c585ad459e96cd122f69b7d865b455966874a6f65b5ea3fdb5e4db8f",
-      "size": 4207
+      "sha256": "e10c2714ade21f53f208c90b5a280a369c115569c53840622255ec45c3f9a8ee",
+      "size": 6044
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",
