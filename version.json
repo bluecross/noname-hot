@@ -1,19 +1,19 @@
 {
-  "ver": "3.0.72",
-  "note": "3.0.72 热更（修136/138）：离间逼出的决斗不再算被迫方打主公；残局里内奸点名不再等反清完",
-  "built": "2026-12-15 10:27:49",
+  "ver": "3.0.73",
+  "note": "3.0.73 热更（修140）：内奸点名改用内奸倾向分，纯内不再点不到；高嫌疑者不再占忠位",
+  "built": "2026-12-15 11:46:07",
   "files": {
     "noname/get/index.js": {
-      "sha256": "dde73edc9850009e32f8abfff16f2f9123569c0633f8c3bb994640849c6fb0ab",
-      "size": 823925
+      "sha256": "16122a7cbca65258223453b4c0a8f0c3362dfd981fbba45de28b4fe03bef38fd",
+      "size": 830781
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "3638e63a90ef79bb58c64f1e2258e2018759e04393f36a16c4c83b45c6930457",
-      "size": 2934
+      "sha256": "7459225554c58a49248339d3cf2f52c275cec479702c4466aa6081079b4eb477",
+      "size": 3614
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",
