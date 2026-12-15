@@ -1,19 +1,19 @@
 {
-    "ver":  "3.0.78",
-    "note":  "3.0.78 热更（修145）：伤害事件数据源修正 + 影子计数",
-    "built":  "2026-12-15 19:27:14",
+    "ver":  "3.0.79",
+    "note":  "3.0.79 热更（修146）：送闪配合改读真实伤害事件",
+    "built":  "2026-12-15 20:32:40",
     "files":  {
                   "noname/get/index.js":  {
-                                              "sha256":  "b833e024946c3a562cbaca538c117a01dedf0b5b8390ad67654975b581b47d11",
-                                              "size":  851566
+                                              "sha256":  "55d5b145da37f2283720aa3c1f75f9bb4601189e93cdd87f9cfc5c5898420652",
+                                              "size":  853251
                                           },
                   "noname/get/audio.js":  {
                                               "sha256":  "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
                                               "size":  13240
                                           },
                   "game/update.js":  {
-                                         "sha256":  "1a344b61da7d565d3b91b85de692fa959ce25fa2c7993ccf5b2dc1d9eb4581fa",
-                                         "size":  8710
+                                         "sha256":  "0301d282d19c9856945c0f30ded453f085e6f9f0b35a9b5b8748a615cd8b8c6b",
+                                         "size":  9358
                                      },
                   "card/standard.js":  {
                                            "sha256":  "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",
