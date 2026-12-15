@@ -1,19 +1,19 @@
 {
-    "ver":  "3.0.77",
-    "note":  "3.0.77 热更（修144）：内死后不再误认内；借刀配对三档诊断",
-    "built":  "2026-12-15 19:09:18",
+    "ver":  "3.0.78",
+    "note":  "3.0.78 热更（修145）：伤害事件数据源修正 + 影子计数",
+    "built":  "2026-12-15 19:27:14",
     "files":  {
                   "noname/get/index.js":  {
-                                              "sha256":  "36836a90b76e5449d186f90c30bdc3a6d9ee12eb485cfa4e3362f25f84c18aa9",
-                                              "size":  847617
+                                              "sha256":  "b833e024946c3a562cbaca538c117a01dedf0b5b8390ad67654975b581b47d11",
+                                              "size":  851566
                                           },
                   "noname/get/audio.js":  {
                                               "sha256":  "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
                                               "size":  13240
                                           },
                   "game/update.js":  {
-                                         "sha256":  "adc940a733832e3a3ef3762f04351bac25c350df086b666f94ab20153c2f18d1",
-                                         "size":  7999
+                                         "sha256":  "1a344b61da7d565d3b91b85de692fa959ce25fa2c7993ccf5b2dc1d9eb4581fa",
+                                         "size":  8710
                                      },
                   "card/standard.js":  {
                                            "sha256":  "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",
