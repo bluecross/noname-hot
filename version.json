@@ -1,47 +1,47 @@
 {
-    "ver":  "3.0.80",
-    "note":  "3.0.80 热更（修147）：送闪配合不再被锚成反",
-    "built":  "2026-12-15 22:31:31",
-    "files":  {
-                  "noname/get/index.js":  {
-                                              "sha256":  "fa23f21d191bdc469919fba631308bfd2a4fbbb88c7372e84e3f6d89cb1ffad8",
-                                              "size":  855527
-                                          },
-                  "noname/get/audio.js":  {
-                                              "sha256":  "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
-                                              "size":  13240
-                                          },
-                  "game/update.js":  {
-                                         "sha256":  "527d4ca8998312f04e936506e4b189deb6cb7d386f07af24bc8fe5f76605938e",
-                                         "size":  9881
-                                     },
-                  "card/standard.js":  {
-                                           "sha256":  "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",
-                                           "size":  163829
-                                       },
-                  "card/jiubian.js":  {
-                                          "sha256":  "5e506acfe7a863c952fc1ae612eb2bdac34d62694ae5a5812a28b16930d970e5",
-                                          "size":  689016
-                                      },
-                  "character/shenhua.js":  {
-                                               "sha256":  "ee10cadc64ee647e8a6bf03385d16de1b81a43dd47fa7337a241d02c067c56eb",
-                                               "size":  361780
-                                           },
-                  "character/tw.js":  {
-                                          "sha256":  "b365d2d2e04e595a6963e4f0c7ebffe4618946f2785973dc463046ae6d319316",
-                                          "size":  1226947
-                                      },
-                  "character/xianding.js":  {
-                                                "sha256":  "7fd6a144f47ebb1d6f8ff07e3400fc353dda651878423d410bbaa4cf50cb7501",
-                                                "size":  2068857
-                                            },
-                  "mode/guozhan.js":  {
-                                          "sha256":  "be9046fdb330e4ff50befc829b5eceeaba689826a8464602b94bb5c0e4745d2d",
-                                          "size":  1594108
-                                      },
-                  "mode/boss.js":  {
-                                       "sha256":  "a3ed8aa03422c01a7dca2965190abd37e96312f222e56c1f662b69e9797651c9",
-                                       "size":  384546
-                                   }
-              }
+  "ver": "3.0.81",
+  "note": "3.0.81 热更（修148）：取消硬拦截+AOE不入证据+排除法含自己",
+  "built": "2026-12-16 07:09:24",
+  "files": {
+    "noname/get/index.js": {
+      "sha256": "f4ff345f049a39a259280cc774d7cf1df8685423a03cb63a5c34e8184cf70f62",
+      "size": 861662
+    },
+    "noname/get/audio.js": {
+      "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
+      "size": 13240
+    },
+    "game/update.js": {
+      "sha256": "483f81e3d08bc7f7024d332ec42ab7e35e83b9f15b67733304089986a3c15e5a",
+      "size": 11294
+    },
+    "card/standard.js": {
+      "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",
+      "size": 163829
+    },
+    "card/jiubian.js": {
+      "sha256": "5e506acfe7a863c952fc1ae612eb2bdac34d62694ae5a5812a28b16930d970e5",
+      "size": 689016
+    },
+    "character/shenhua.js": {
+      "sha256": "ee10cadc64ee647e8a6bf03385d16de1b81a43dd47fa7337a241d02c067c56eb",
+      "size": 361780
+    },
+    "character/tw.js": {
+      "sha256": "b365d2d2e04e595a6963e4f0c7ebffe4618946f2785973dc463046ae6d319316",
+      "size": 1226947
+    },
+    "character/xianding.js": {
+      "sha256": "7fd6a144f47ebb1d6f8ff07e3400fc353dda651878423d410bbaa4cf50cb7501",
+      "size": 2068857
+    },
+    "mode/guozhan.js": {
+      "sha256": "be9046fdb330e4ff50befc829b5eceeaba689826a8464602b94bb5c0e4745d2d",
+      "size": 1594108
+    },
+    "mode/boss.js": {
+      "sha256": "a3ed8aa03422c01a7dca2965190abd37e96312f222e56c1f662b69e9797651c9",
+      "size": 384546
+    }
+  }
 }
