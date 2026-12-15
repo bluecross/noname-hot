@@ -1,19 +1,19 @@
 {
-  "ver": "3.0.81",
-  "note": "3.0.81 热更（修148）：取消硬拦截+AOE不入证据+排除法含自己",
-  "built": "2026-12-16 07:09:24",
+  "ver": "3.0.82",
+  "note": "3.0.82 热更（修149）：非阵营类拦截也取消+自己身份可读",
+  "built": "2026-12-16 07:59:03",
   "files": {
     "noname/get/index.js": {
-      "sha256": "f4ff345f049a39a259280cc774d7cf1df8685423a03cb63a5c34e8184cf70f62",
-      "size": 861662
+      "sha256": "b0313f6708fe33fb8941a751916be77142d6e67699449a72852e685a6f124f64",
+      "size": 862415
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "483f81e3d08bc7f7024d332ec42ab7e35e83b9f15b67733304089986a3c15e5a",
-      "size": 11294
+      "sha256": "a4dc55ca0afeba32f8c17486fa2bfdc84f3585320c40d4c3795256d4ef640901",
+      "size": 11884
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",

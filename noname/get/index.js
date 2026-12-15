@@ -7257,10 +7257,13 @@ ${str}`);
   }
   /** 热更自带版本号：APK 里的 game/update.js 换不掉，界面版本与更新说明由这里接管 */
   smartHotBannerVer() {
-    return "3.0.81";
+    return "3.0.82";
   }
   smartHotBannerLog() {
     return [
+	"※ 3.0.82-hot（修149：拦截全部取消，一切按态度/收益分行动；自己身份可读）※",
+	"改【非阵营类拦截也取消】：修148 保留的牌械免疫 −30、青囊/结姻估值覆盖、狂斧自保、借刀目标重算、五谷/桃园的团体牌 −10 拦截、仁德不喂已认定内奸，这次全部关掉（同一个开关 lib.smartHardGateOff148）。现在出牌只认态度/收益算出来的分。",
+	"改【可以读自己的身份】：撤回修148 对 smartKnownFoeReachable 的改动，恢复用 player.identity 判断自己是哪边（自己的身份允许读，不读别人的）。",
 	"※ 3.0.81-hot（修148：取消硬拦截；内死只看公开翻牌；不读真实身份；AOE 不入证据；忠视角打点；排除法把自己算进去）※",
 	"改【取消所有拦截】：用户口径「只要算出来对己方有利就都可以做」。result() 里的主忠保护/救人/打内奸/技能目标/同伙保护/顺拆队友 六个 target 拦截、effect_use() 与 effect() 里的同阵营扣分、AOE 判负、火攻对友军 −100、打内奸守卫、身份未明缓手、出牌层友伤闸门(campGate)、友伤闸门73、有敌人不打路人 全部关闭（lib.smartHardGateOff148=true）。牌械免疫、青囊/结姻估值、狂斧自保保留。",
 	"改【内亡不点名】：只看死者公开翻出的身份是不是内（同时扫 game.players 与 game.dead），不用推断；只要翻出来的内还没出现就继续按嫌疑/排除法点名。",
@@ -9869,15 +9872,8 @@ ${str}`);
    */
   smartKnownFoeReachable(player) {
     if (!game || !game.players || !player) return false;
-    // 修148（用户口径③）：不读真实身份。按「他自己公开表现出的立场」去找敌人；
-    // 还没表过态（?）就无从说谁是"明确的敌人"，返回 false，弃攻击牌也就不算他摆烂。
-    let self = "";
-    try {
-      self = get.smartEvidenceSide(player) || "";
-    } catch (e148s) {
-      self = "";
-    }
-    if (self !== "M" && self !== "F") return false;
+    // 修149：撤回修148 对这里的改动——只是不读别人的身份，自己的身份可以读。
+    const self = player.identity === "fan" ? "F" : "M";
     const oldQuiet = _status.smartLogQuiet;
     _status.smartLogQuiet = true;
     try {
@@ -10880,7 +10876,8 @@ ${str}`);
       } catch (e) {
         lock107 = false;
       }
-      if (lock107 || sus107 >= 3.5) {
+      // 修149：取消拦截，仁德送不送只按态度/收益分走。
+      if (lib.smartHardGateOff148 === false && (lock107 || sus107 >= 3.5)) {
         get.smartBump("rendeNeiHold");
         return 0;
       }
@@ -17680,7 +17677,7 @@ ${str}`);
         return 0;
       };
     }
-    if (smartZhuCard === "jiedao" && !result.smartJiedaoBoost) {
+    if (lib.smartHardGateOff148 !== true && smartZhuCard === "jiedao" && !result.smartJiedaoBoost) {
       // 修24：借刀杀人的目标评分按"出牌人视角"重算。
       // 敌方手里有武器、且他能杀到一个敌方 -> 他杀谁我们都赚（杀了掉血，不杀交武器）。
       // 只对敌方武器手生效；友方武器手保留原判。
@@ -17857,7 +17854,7 @@ ${str}`);
       };
     }
     var smartKuangCard = typeof item === "object" && item && typeof item.name === "string" ? item.name : "";
-    if (smartKuangCard === "sha" && !result.smartKuangGuard) {
+    if (lib.smartHardGateOff148 !== true && smartKuangCard === "sha" && !result.smartKuangGuard) {
       result.smartKuangGuard = true;
       var smartKuangOrigTarget = result.target;
       result.target = function(player, target) {
@@ -17903,7 +17900,7 @@ ${str}`);
       };
     }
     var smartHealKey = typeof item === "string" ? item : item && item.name || "";
-    if (["jieyin", "qingnang"].indexOf(smartHealKey) >= 0 && !result.smartHealGuard) {
+    if (lib.smartHardGateOff148 !== true && ["jieyin", "qingnang"].indexOf(smartHealKey) >= 0 && !result.smartHealGuard) {
       result.smartHealGuard = true;
       var smartHealOrigPlayer = result.player;
       var smartHealOrigTarget = result.target;
@@ -18605,7 +18602,7 @@ ${str}`);
         }
       }
     }
-    if (lib.smartAI !== false && !linking && typeof card === "object" && player && (card.name === "wugu" || card.name === "taoyuan")) {
+    if (lib.smartHardGateOff148 !== true && lib.smartAI !== false && !linking && typeof card === "object" && player && (card.name === "wugu" || card.name === "taoyuan")) {
       const groupScore = get.smartGroupCardScore(card, player);
       if (groupScore <= -6) {
         get.smartBump("group");
@@ -18641,7 +18638,7 @@ ${str}`);
         }
       }
     }
-    if (lib.smartAI !== false && target && target !== player && typeof card === "object" && player && (!player2 || player2 === player)) {
+    if (lib.smartHardGateOff148 !== true && lib.smartAI !== false && target && target !== player && typeof card === "object" && player && (!player2 || player2 === player)) {
       if (get.smartImmuneCard(card, player, target)) {
         get.smartBump("armor");
         return -30;
@@ -19059,7 +19056,7 @@ ${str}`);
         }
       }
     }
-    if (lib.smartAI !== false && !linking && typeof card === "object" && player && (card.name === "wugu" || card.name === "taoyuan")) {
+    if (lib.smartHardGateOff148 !== true && lib.smartAI !== false && !linking && typeof card === "object" && player && (card.name === "wugu" || card.name === "taoyuan")) {
       const groupScore = get.smartGroupCardScore(card, player);
       if (groupScore <= -6) {
         get.smartBump("group");
@@ -19098,7 +19095,7 @@ ${str}`);
         }
       }
     }
-    if (lib.smartAI !== false && target && target !== player && typeof card === "object" && player && (!player2 || player2 === player)) {
+    if (lib.smartHardGateOff148 !== true && lib.smartAI !== false && target && target !== player && typeof card === "object" && player && (!player2 || player2 === player)) {
       if (get.smartImmuneCard(card, player, target)) {
         get.smartBump("armor");
         return -30;
