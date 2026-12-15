@@ -1,47 +1,47 @@
 {
-  "ver": "3.0.75",
-  "note": "3.0.75 热更（修142）：借刀敌意归因修正；送闪配合不再被当反；排除法点名换内奸度",
-  "built": "2026-12-15 13:17:43",
-  "files": {
-    "noname/get/index.js": {
-      "sha256": "a5862b7e4ac6cb8022e498d3428bc1ef7e482238bfa6cf53b86b7d51d6b4e4e5",
-      "size": 841076
-    },
-    "noname/get/audio.js": {
-      "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
-      "size": 13240
-    },
-    "game/update.js": {
-      "sha256": "e10c2714ade21f53f208c90b5a280a369c115569c53840622255ec45c3f9a8ee",
-      "size": 6044
-    },
-    "card/standard.js": {
-      "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",
-      "size": 163829
-    },
-    "card/jiubian.js": {
-      "sha256": "5e506acfe7a863c952fc1ae612eb2bdac34d62694ae5a5812a28b16930d970e5",
-      "size": 689016
-    },
-    "character/shenhua.js": {
-      "sha256": "ee10cadc64ee647e8a6bf03385d16de1b81a43dd47fa7337a241d02c067c56eb",
-      "size": 361780
-    },
-    "character/tw.js": {
-      "sha256": "b365d2d2e04e595a6963e4f0c7ebffe4618946f2785973dc463046ae6d319316",
-      "size": 1226947
-    },
-    "character/xianding.js": {
-      "sha256": "7fd6a144f47ebb1d6f8ff07e3400fc353dda651878423d410bbaa4cf50cb7501",
-      "size": 2068857
-    },
-    "mode/guozhan.js": {
-      "sha256": "be9046fdb330e4ff50befc829b5eceeaba689826a8464602b94bb5c0e4745d2d",
-      "size": 1594108
-    },
-    "mode/boss.js": {
-      "sha256": "a3ed8aa03422c01a7dca2965190abd37e96312f222e56c1f662b69e9797651c9",
-      "size": 384546
-    }
-  }
+    "ver":  "3.0.76",
+    "note":  "3.0.76 热更（修143）：反清后点名压过身份引擎定性；两套内奸认定合并",
+    "built":  "2026-12-15 17:11:22",
+    "files":  {
+                  "noname/get/index.js":  {
+                                              "sha256":  "7b07ef14a2c4a6ea627066c2f968f4218bf9978f3c6dd590142c4af99ca06a19",
+                                              "size":  844617
+                                          },
+                  "noname/get/audio.js":  {
+                                              "sha256":  "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
+                                              "size":  13240
+                                          },
+                  "game/update.js":  {
+                                         "sha256":  "7fbf0464f3041b84e7002024076422c92d95227bfaad37a0fedc37961efd6f31",
+                                         "size":  7220
+                                     },
+                  "card/standard.js":  {
+                                           "sha256":  "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",
+                                           "size":  163829
+                                       },
+                  "card/jiubian.js":  {
+                                          "sha256":  "5e506acfe7a863c952fc1ae612eb2bdac34d62694ae5a5812a28b16930d970e5",
+                                          "size":  689016
+                                      },
+                  "character/shenhua.js":  {
+                                               "sha256":  "ee10cadc64ee647e8a6bf03385d16de1b81a43dd47fa7337a241d02c067c56eb",
+                                               "size":  361780
+                                           },
+                  "character/tw.js":  {
+                                          "sha256":  "b365d2d2e04e595a6963e4f0c7ebffe4618946f2785973dc463046ae6d319316",
+                                          "size":  1226947
+                                      },
+                  "character/xianding.js":  {
+                                                "sha256":  "7fd6a144f47ebb1d6f8ff07e3400fc353dda651878423d410bbaa4cf50cb7501",
+                                                "size":  2068857
+                                            },
+                  "mode/guozhan.js":  {
+                                          "sha256":  "be9046fdb330e4ff50befc829b5eceeaba689826a8464602b94bb5c0e4745d2d",
+                                          "size":  1594108
+                                      },
+                  "mode/boss.js":  {
+                                       "sha256":  "a3ed8aa03422c01a7dca2965190abd37e96312f222e56c1f662b69e9797651c9",
+                                       "size":  384546
+                                   }
+              }
 }
