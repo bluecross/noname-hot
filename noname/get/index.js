@@ -12426,6 +12426,8 @@ ${str}`);
           if (!dmgTgt55[sk133]) dmgTgt55[sk133] = [];
           dmgTgt55[sk133].push(keyOf(dm133.player));
         }
+        // 修136：本轮被技能强制出去的（谁>谁）配对，伤害那一圈遇到就不再算一次。
+        const forcedPair136 = {};
         for (const e of r.useCard || []) {
           if (!e || !e.player) continue;
           const s55 = keyOf(e.player);
@@ -12456,11 +12458,10 @@ ${str}`);
             } catch (x136) {
             }
             const by136 = fs136.by;
-            if (by136 && by136 !== e.player) {
-              for (const t of e.targets || []) {
-                if (!t || t === by136 || t === e.player) continue;
-                put55(H55, keyOf(by136), keyOf(t), 1);
-              }
+            for (const t of e.targets || []) {
+              if (!t || t === e.player) continue;
+              forcedPair136[s55 + ">" + keyOf(t)] = 1;
+              if (by136 && by136 !== e.player && t !== by136) put55(H55, keyOf(by136), keyOf(t), 1);
             }
             continue;
           }
@@ -12495,6 +12496,7 @@ ${str}`);
           if (!fd136 && e.card && e.card.name === "juedou" && e.card.suit == null && e.card.number == null) {
             fd136 = { skill: "离间", by: null };
           }
+          if (!fd136 && forcedPair136[keyOf(e.source) + ">" + keyOf(e.player)]) fd136 = { skill: "离间", by: null };
           if (fd136) {
             try {
               get.smartBump("forced136");
