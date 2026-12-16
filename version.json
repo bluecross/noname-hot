@@ -1,19 +1,19 @@
 {
-  "ver": "3.0.87",
-  "note": "3.0.87 热更（修150a/b/c）：死反登记公开身份覆盖+内亡闸门前置+主内单挑必开打",
-  "built": "2026-12-16 22:05:17",
+  "ver": "3.0.88",
+  "note": "3.0.88 热更（修153 弃牌方向整条判定+修154 铁索连环入 151a 状态机/解锁反向记）",
+  "built": "2026-12-16 22:22:24",
   "files": {
     "noname/get/index.js": {
-      "sha256": "8e37464c75cceb7555608c3a965211dbd8fd88fa357252211e40d1addda525d1",
-      "size": 877419
+      "sha256": "c37bbcf1767d8ef9532c3323bacaf643f1d7d23724a03c12b8b128b172956f4c",
+      "size": 881073
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "c01ea678c0fd96b7531cc89089d961258c18188cf8a485a3c7354387ae7a832a",
-      "size": 16701
+      "sha256": "8be5832c50d225df3e89fab5cb7ac584fded6db9ea6a0bbf2167387658b0503b",
+      "size": 17435
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",
