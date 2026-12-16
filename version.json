@@ -1,19 +1,19 @@
 {
-  "ver": "3.0.84",
-  "note": "3.0.84 热更（修150a/b/c）：死反登记公开身份覆盖+内亡闸门前置+主内单挑必开打",
-  "built": "2026-12-16 12:46:31",
+  "ver": "3.0.85",
+  "note": "3.0.85 热更（修150a/b/c）：死反登记公开身份覆盖+内亡闸门前置+主内单挑必开打",
+  "built": "2026-12-16 21:33:37",
   "files": {
     "noname/get/index.js": {
-      "sha256": "9e4f7817e7af81117fe6b33ed0afa2a894cd88fffb66cda44d379bfb1e9c9224",
-      "size": 870585
+      "sha256": "d705bb954fde539f537fb3dc1ef39c593d55c52c4d6ca5aa91528c3037e045b9",
+      "size": 877401
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "3895c1f12d4a45888d2a5e8f74a762392906e2f434b29601fbafe504033c6f21",
-      "size": 13885
+      "sha256": "2abaa967d3631dbe9079b4c38f53bba930679c732a197c0cf8ce1db1b3daa5ff",
+      "size": 15636
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",
