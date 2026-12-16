@@ -11458,12 +11458,16 @@ ${str}`);
    * （那部分已经由 smartHitMe 的 -5 计过，不能重复扣）。
    */
   smartTraitorScore(player, exclude) {
+    try { if (get.smartNeiDeadPublic151 && get.smartNeiDeadPublic151()) return 0; } catch (e151) {
+    }
     const parts = get.smartTraitorParts(player);
     if (!parts) return 0;
     return get.smartTraitorAssemble(player, parts, exclude, true);
   }
   /** 去掉"打观察者自己"的部分，并且不计"空过"这类手牌层面的加分（别人看不见他手里有什么）。 */
   smartTraitorScoreExcluding(player, viewer) {
+    try { if (get.smartNeiDeadPublic151 && get.smartNeiDeadPublic151()) return 0; } catch (e151) {
+    }
     const parts = get.smartTraitorParts(player);
     if (!parts) return 0;
     return get.smartTraitorAssemble(player, parts, viewer, false);
@@ -12858,6 +12862,65 @@ ${str}`);
       }
       return n;
     };
+    // 修151a（用户口径）：身份引擎不再按整本旧账累计。按时间顺序扫公开行为，每人只记「最新一条行为」，
+    // 新行为与上一条比：同性质→排进那一侧；相反→进内奸嫌疑并清掉旧记录只留本条；没旧记录→按本条排位。
+    const acts151 = [];
+    const zk151 = keyOf(game.zhu);
+    try {
+      for (const r of _status.globalHistory || []) {
+        if (!r) continue;
+        for (const e of r.useCard || []) {
+          if (!e || !e.player || !e.card) continue;
+          const nm151 = e.card.name;
+          if (!nm151) continue;
+          if (AOE55.indexOf(nm151) >= 0) continue;
+          if (nm151 === "jiedao") continue;
+          let forced151 = false;
+          try { forced151 = !!get.smartForceSrc(e); } catch (x151) { forced151 = false; }
+          if (forced151) continue;
+          for (const t151 of e.targets || []) {
+            if (!t151 || t151 === e.player) continue;
+            if (nm151 === "tao") acts151.push({ a: keyOf(e.player), t: keyOf(t151), k: "tao" });
+            else if (ATTK55.indexOf(nm151) >= 0 || CTRL55.indexOf(nm151) >= 0) acts151.push({ a: keyOf(e.player), t: keyOf(t151), k: "harm" });
+          }
+        }
+        for (const e of r.damage || []) {
+          if (!e || !e.source || !e.player || e.source === e.player) continue;
+          if ((e.num || 1) <= 0) continue;
+          let forced151b = false;
+          try { forced151b = !!get.smartForceSrc(e); } catch (x151) { forced151b = false; }
+          if (forced151b) continue;
+          let aoe151 = false;
+          for (const u of r.useCard || []) {
+            if (!u || u.player !== e.source || !u.card) continue;
+            if (AOE55.indexOf(u.card.name) < 0) continue;
+            if ((u.targets || []).indexOf(e.player) >= 0) { aoe151 = true; break; }
+          }
+          if (aoe151) continue;
+          acts151.push({ a: keyOf(e.source), t: keyOf(e.player), k: "harm" });
+        }
+      }
+    } catch (x151) {
+    }
+    const calcPlaced151 = (labNow) => {
+      const st = {};
+      for (const a of acts151) {
+        if (!a || !a.a || !a.t) continue;
+        if (a.a === zk151) continue;
+        const lt = a.t === zk151 ? "zhu" : (labNow[a.t] || "");
+        if (lt !== "zhu" && lt !== "zhong" && lt !== "fan") continue;
+        let cls = null;
+        if (a.k === "harm") cls = (lt === "zhu" || lt === "zhong") ? "anti" : "pro";
+        else if (a.k === "tao") cls = (lt === "zhu" || lt === "zhong") ? "pro" : "anti";
+        if (!cls) continue;
+        const s = st[a.a] || (st[a.a] = { last: null, placed: "" });
+        if (!s.last) { s.last = cls; s.placed = cls; }
+        else if (cls === s.last) { s.selected = 1; s.placed = cls; s.last = cls; }
+        else { s.placed = "dual"; s.last = cls; }
+      }
+      return st;
+    };
+    let placedFinal151 = {};
     let ev = {};
     for (let iter55 = 0; iter55 < 3; iter55++) {
       ev = {};
@@ -12967,6 +13030,23 @@ ${str}`);
           }
         } catch (x) {
         }
+      }
+      // 修151a：用「最新一条行为」状态机覆盖累计得分，再走原有名额分流。
+      try {
+        const st151 = calcPlaced151(lab);
+        placedFinal151 = st151;
+        for (const k in ev) {
+          if (role[k]) continue;
+          const s151 = st151[k];
+          const pl151 = s151 ? s151.placed : "";
+          const e151 = ev[k];
+          if (!e151) continue;
+          if (pl151 === "pro") { e151.bad = 0; e151.good = Math.max(1, e151.good || 0); }
+          else if (pl151 === "anti") { e151.good = 0; e151.bad = Math.max(2, e151.bad || 0); }
+          else if (pl151 === "dual") { e151.good = 1; e151.bad = 2; }
+          else { e151.good = 0; e151.bad = 0; }
+        }
+      } catch (x151c) {
       }
       const nl = {};
       for (const k in lab) nl[k] = lab[k];
@@ -13083,7 +13163,15 @@ ${str}`);
         get.smartBump("idFanNeiFull");
       }
     }
-    const out = { ver, role, ev, nei, plan };
+    // 修151a：把「内奸嫌疑（双面）」名单和每人最新一条行为的性质留给态度层用。
+    const neiSuspects151 = [];
+    for (const p151 of set.dual) if (p151 && p151 !== nei) neiSuspects151.push(keyOf(p151));
+    if (nei) neiSuspects151.push(keyOf(nei));
+    const last151 = {};
+    for (const kk151 in placedFinal151) {
+      if (placedFinal151[kk151] && placedFinal151[kk151].last) last151[kk151] = placedFinal151[kk151].last;
+    }
+    const out = { ver, role, ev, nei, plan, neiSuspects: neiSuspects151, last151 };
 
     game._smartIdEng = out;
     return out;
@@ -13105,7 +13193,16 @@ ${str}`);
     if (to === game.zhu) return null;
     const side = get.smartSideOf(from);
     if (side !== "M" && side !== "F") return null;
-    const role = get.smartIdRoleOf(to);
+    let role = get.smartIdRoleOf(to);
+    // 修151b（用户口径）：待定但在「内奸嫌疑」名单里的人，主忠/反贼一律按内奸来对待。
+    if (!role) {
+      try {
+        const eng151 = get.smartIdEngine();
+        const susList151 = eng151 && eng151.neiSuspects;
+        if (susList151 && susList151.indexOf(get.smartIdKey(to)) >= 0) role = "nei";
+      } catch (x151s) {
+      }
+    }
     if (role !== "fan" && role !== "zhong" && role !== "nei") return null;
     get.smartBump("idEngine");
     // 修147：送闪配合豁免过的伤害，不能反过来定成「反」。
@@ -13138,6 +13235,15 @@ ${str}`);
     // 定成中立 0，让「有敌人不打路人」那条闸门替他挡刀；反清完后没有敌人，0 分目标才会被小打。
     // 例外：他正在实打实地打我方，那就按敌人还手（「当前内是打己方的就可以打内」）。
     if (role === "nei") {
+      // 修151c（用户口径）：主忠反看内奸最近一条行动——最近帮反，主忠按收益可打（−3，过缓手线）；
+      // 最近帮主忠，主忠护着（+2.5）、反贼按敌对待（−3）。内奸嫌疑是否成立仍看历史积累。
+      try {
+        const engL151 = get.smartIdEngine();
+        const la151 = engL151 && engL151.last151 && engL151.last151[get.smartIdKey(to)];
+        if (la151 === "anti") return side === "M" ? -3.0 : 2.5;
+        if (la151 === "pro") return side === "M" ? 2.5 : -3.0;
+      } catch (x151l) {
+      }
       // 修130：反一清完，"排行认定的内"就是当前唯一目标，直接放开杀（−5）。
       // 原来看他有没实打实打我方，没打就给 0，于是反清完后主公顶着 5/5 满血也不收内。
       if (side === "M") {
@@ -14430,8 +14536,22 @@ ${str}`);
    * 这里换成和"内"正相关的三项：内奸嫌疑分（打主忠/弃攻击牌/闪电，已含弃牌 pts）
    * ＋ 主动资敌 giftF（送牌给反、桃救反）；再用"实打反"的 s 作反向扣减，打反越凶越不像内。
    */
+  /** 修151d：内奸已经公开阵亡（翻出 nei）＝内奸位已定死，不再算任何人的内奸嫌疑分。 */
+  smartNeiDeadPublic151() {
+    if (!game) return false;
+    const lists151 = (game.players || []).concat(game.dead || []);
+    for (const p151 of lists151) {
+      if (!p151 || p151.identity !== "nei") continue;
+      let shown151 = false;
+      try { shown151 = !!(p151.identityShown || (typeof p151.isAlive === "function" && !p151.isAlive())); } catch (e151) { shown151 = false; }
+      if (shown151) return true;
+    }
+    return false;
+  }
   smartNeiLean(p, viewer) {
     if (!p) return 0;
+    try { if (get.smartNeiDeadPublic151()) return 0; } catch (e151) {
+    }
     let susp = 0, gift = 0, s = 0;
     try {
       susp = get.smartTraitorScoreExcluding(p, viewer) || 0;
