@@ -1,19 +1,19 @@
 {
-  "ver": "3.0.82",
-  "note": "3.0.82 热更（修149）：非阵营类拦截也取消+自己身份可读",
-  "built": "2026-12-16 07:59:03",
+  "ver": "3.0.83",
+  "note": "3.0.83 热更（修150a/b/c）：死反登记公开身份覆盖+内亡闸门前置+主内单挑必开打",
+  "built": "2026-12-16 10:08:06",
   "files": {
     "noname/get/index.js": {
-      "sha256": "b0313f6708fe33fb8941a751916be77142d6e67699449a72852e685a6f124f64",
-      "size": 862415
+      "sha256": "8a431c2b7b256e4b0a52241d465543f17be01a97308bb323c31303b5925fd468",
+      "size": 864552
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "a4dc55ca0afeba32f8c17486fa2bfdc84f3585320c40d4c3795256d4ef640901",
-      "size": 11884
+      "sha256": "69076c79f96b67f534d51d8f107c6d01d67c76b929a6026d8ea4a19200773b2b",
+      "size": 12958
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",

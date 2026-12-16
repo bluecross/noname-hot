@@ -7257,10 +7257,14 @@ ${str}`);
   }
   /** 热更自带版本号：APK 里的 game/update.js 换不掉，界面版本与更新说明由这里接管 */
   smartHotBannerVer() {
-    return "3.0.82";
+    return "3.0.83";
   }
   smartHotBannerLog() {
     return [
+	"※ 3.0.83-hot（修150a/b/c：死反登记不再粘旧推断；内亡闸门前置；主内单挑必开打）※",
+	"修150a【标潘凤是内却算成反清完】：smartFanDeadTally 的 rec.fan 原来一记上就永不清除——标潘凤(内)活着时被身份引擎定成 fan 记 fan:true，死后公开身份是 nei 仍被算作死反，死反 3+他=4 达配额 → smartFansWiped 误判「反贼已清」。现在阵亡/亮明的人一律以公开身份覆盖 rec.fan。",
+	"修150b【内亡不点名被绕过】：_smartNeiSuspectBody 的 wiped 分支里，修143 的 smartRankNei 同步分支写在修144 前面，命中就直接 return——公开内奸已死仍点名（标潘凤局把真反孙权点成内奸）。修144 的 neiDead144 检查提到分支最前。",
+	"修150c【内到后面不出手】：smartNeiMayHitZhu 的 hp<4 / 内残血两条闸门写在「只剩主内」判断之前，主 3 血时单挑永远判「不能打主」，内奸对主公恒 4.50，杀/决斗/南蛮全弃。现在先数 thirdAlive<=0，单挑直接返回 true。",
 	"※ 3.0.82-hot（修149：拦截全部取消，一切按态度/收益分行动；自己身份可读）※",
 	"改【非阵营类拦截也取消】：修148 保留的牌械免疫 −30、青囊/结姻估值覆盖、狂斧自保、借刀目标重算、五谷/桃园的团体牌 −10 拦截、仁德不喂已认定内奸，这次全部关掉（同一个开关 lib.smartHardGateOff148）。现在出牌只认态度/收益算出来的分。",
 	"改【可以读自己的身份】：撤回修148 对 smartKnownFoeReachable 的改动，恢复用 player.identity 判断自己是哪边（自己的身份允许读，不读别人的）。",
@@ -9845,7 +9849,19 @@ ${str}`);
         kid = "";
       }
       const rec = seen[id] || (seen[id] = { fan: false, dead: false });
-      if (kid === "fan") rec.fan = true;
+      // 修150a：阵亡/亮明的人身份全场公开，必须以公开身份为准，不能粘着活着时的推断。
+      // 标潘凤局：内奸活着时被引擎定成 fan 记了 fan:true，死后公开 nei 仍被算死反 → 死反 4=配额 → 误判「反贼已清」。
+      let pub150 = false;
+      try {
+        pub150 = !!(p.identityShown || (typeof p.isAlive === "function" && !p.isAlive()));
+      } catch (e150) {
+        pub150 = false;
+      }
+      if (pub150) {
+        rec.fan = (kid === "fan" || p.identity === "fan");
+      } else if (kid === "fan") {
+        rec.fan = true;
+      }
       if (typeof p.isAlive === "function" && !p.isAlive()) rec.dead = true;
     }
     let n = 0;
@@ -10154,25 +10170,13 @@ ${str}`);
       wiped = false;
     }
     if (wiped) {
-      // 修143：老的「弃牌/嫌疑最高者」和新的排除法点名叫两套口径，结论经常互相打架
-      // （rpc0378 老路径认定真忠 荆神曹仁，新点名认定真内 族荀淑，主的态度被两边来回改）。
-      // 现在统一以新点名为准，老路径只在点名给不出人时兜底。
-      try {
-        const lock143b = get.smartRankNei(viewer);
-        if (lock143b && lock143b !== viewer && lock143b !== game.zhu) {
-          try {
-            get.smartBump("neiSuspectSync143");
-          } catch (e143b) {
-          }
-          return lock143b;
-        }
-      } catch (e143b) {
-      }
       // 修144：反清完后先问「内还活着吗」。内一死就没有人可点，剩下全是忠。
       // rpc0403 曹丕局 标潘凤(内) 已死，老兜底 alive.length===1 认了真忠 夏侯惇；
       // rpc0405 张角局 庞统(内) 已死，排行兜底认了真忠 公孙瓒。阵亡亮身份属公开信息。
       // 修148（用户口径②）：内死没死只看「死者公开翻出来的身份是不是内」，不靠推断；
       // 只要翻出来的内还没出现，就继续按嫌疑/排除法点名。阵亡者可能不在 game.players 里，补扫 game.dead。
+      // 修150b：这道闸门必须排在修143 同步分支前面——标潘凤局标潘凤(内)已公开死亡，
+      // 修143 却先 return 了 smartRankNei 的孙权（真反），内亡不点名永远走不到。
       let neiDead144 = false;
       try {
         const seen144 = {};
@@ -10191,6 +10195,20 @@ ${str}`);
         try { get.smartBump("neiDeadNoName144"); } catch (e144) {
         }
         return null;
+      }
+      // 修143：老的「弃牌/嫌疑最高者」和新的排除法点名叫两套口径，结论经常互相打架
+      // （rpc0378 老路径认定真忠 荆神曹仁，新点名认定真内 族荀淑，主的态度被两边来回改）。
+      // 现在统一以新点名为准，老路径只在点名给不出人时兜底。
+      try {
+        const lock143b = get.smartRankNei(viewer);
+        if (lock143b && lock143b !== viewer && lock143b !== game.zhu) {
+          try {
+            get.smartBump("neiSuspectSync143");
+          } catch (e143b) {
+          }
+          return lock143b;
+        }
+      } catch (e143b) {
       }
       // 修48：先取全场共识锁定的那一个，各算各的会算出一对互相指认的忠臣
       let lock = null;
@@ -12240,15 +12258,17 @@ ${str}`);
   smartNeiMayHitZhu(nei, zhu) {
     if (!nei || !zhu || nei === zhu) return false;
     if (nei.identity !== "nei") return false;
-    if (typeof zhu.hp !== "number" || zhu.hp < 4) return false;
-    if (typeof nei.hp === "number" && nei.hp <= 1) return false;
-    let thirdAlive = 0;
+    // 修150c：先数「只剩主内」。单挑阶段主公几血、内奸几血都必须开打，
+    // 不能被下面的 hp<4 / 内残血闸门挡掉（内到后面不出手：主 3 血，内对主恒 4.50，杀/决斗/南蛮全弃）。
+    let thirdAlive150 = 0;
     for (const p of game && game.players || []) {
       if (!p || p === nei || p === zhu) continue;
       if (typeof p.isAlive === "function" && !p.isAlive()) continue;
-      thirdAlive++;
+      thirdAlive150++;
     }
-    if (thirdAlive <= 0) return true; // 只剩主内，才收主
+    if (thirdAlive150 <= 0) return true; // 只剩主内，才收主
+    if (typeof zhu.hp !== "number" || zhu.hp < 4) return false;
+    if (typeof nei.hp === "number" && nei.hp <= 1) return false;
     const nb = get.smartNeiBalance(nei) || { bias: 0, rebelAlive: 0 };
     // 反贼已经翻不了身：先把残反清干净，主公留到最后单挑
     if (nb.rebelAlive <= 1) {

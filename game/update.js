@@ -1,7 +1,11 @@
 window.noname_update = {
-	version: "3.0.82",
+	version: "3.0.83",
 	update: "AI",
 	changeLog: [
+		"※ 3.0.83-hot（修150a/b/c：死反登记不再粘旧推断；内亡闸门前置；主内单挑必开打）※",
+		"修150a【标潘凤是内却算成反清完】：smartFanDeadTally 的 rec.fan 原来一记上就永不清除——标潘凤(内)活着时被身份引擎定成 fan 记 fan:true，死后公开身份是 nei 仍被算作死反，死反 3+他=4 达配额 → smartFansWiped 误判「反贼已清」。现在阵亡/亮明的人一律以公开身份覆盖 rec.fan。",
+		"修150b【内亡不点名被绕过】：_smartNeiSuspectBody 的 wiped 分支里，修143 的 smartRankNei 同步分支写在修144 前面，命中就直接 return——公开内奸已死仍点名（标潘凤局把真反孙权点成内奸）。修144 的 neiDead144 检查提到分支最前。",
+		"修150c【内到后面不出手】：smartNeiMayHitZhu 的 hp<4 / 内残血两条闸门写在「只剩主内」判断之前，主 3 血时单挑永远判「不能打主」，内奸对主公恒 4.50，杀/决斗/南蛮全弃。现在先数 thirdAlive<=0，单挑直接返回 true。",
 		"※ 3.0.82-hot（修149：拦截全部取消，一切按态度/收益分行动；自己身份可读）※",
 		"改【非阵营类拦截也取消】：修148 保留的牌械免疫 −30、青囊/结姻估值覆盖、狂斧自保、借刀目标重算、五谷/桃园的团体牌 −10 拦截、仁德不喂已认定内奸，这次全部关掉（同一个开关 lib.smartHardGateOff148）。现在出牌只认态度/收益算出来的分。",
 		"改【可以读自己的身份】：撤回修148 对 smartKnownFoeReachable 的改动，恢复用 player.identity 判断自己是哪边。",
