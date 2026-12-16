@@ -1,19 +1,19 @@
 {
-  "ver": "3.0.92",
-  "note": "3.0.92 热更（修161：未定目标的行为方向等身份迭代收敛后再入缓存）",
-  "built": "2026-12-17 06:39:26",
+  "ver": "3.0.93",
+  "note": "3.0.93 热更（修162：新行为重算身份并更新缓存，旧行为不回溯）",
+  "built": "2026-12-17 06:48:24",
   "files": {
     "noname/get/index.js": {
-      "sha256": "ed5617c255783798875c22b8e250a1c3125fd2d6cfc099d11ab1d986934d8509",
-      "size": 885678
+      "sha256": "f45e19d5d48bfc9cc23d1bffbf43184a6ec4946bb6f04efbb5ac59066cfdc19b",
+      "size": 885955
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "ed346730c59919365dfa70047b6c140ec47a18c4e0943aef334968c104d5f559",
-      "size": 19612
+      "sha256": "b811fb5938b93a886838082b6e0b5897884bab171bd607258c3350979ebde667",
+      "size": 20113
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",

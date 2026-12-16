@@ -13069,7 +13069,16 @@ ${str}`);
       acts151.sort((x152, y152) => (x152.ord || 0) - (y152.ord || 0));
     } catch (x151) {
     }
-    const calcPlaced151 = (labNow, final151) => {
+    // 修162（用户口径）：允许新行为先写缓存，但每次出现新行为时重新迭代身份并把新行为的缓存更新到最终方向；
+    // 旧行为（已在缓存里的 key）只读缓存，不因后来有人死亡翻牌回溯改判。
+    const cachePre162 = game && (game._smartActDir151 || (game._smartActDir151 = {}));
+    const newActs162 = {};
+    for (const a162 of acts151) {
+      if (!a162 || !a162.a || !a162.t || a162.a === zk151) continue;
+      const k162 = (a162.k || "") + "|" + a162.a + "|" + a162.t + "|" + (a162.ord || 0);
+      if (!Object.prototype.hasOwnProperty.call(cachePre162, k162)) newActs162[k162] = 1;
+    }
+    const calcPlaced151 = (labNow) => {
       const st = {};
       // 修153：一次弃牌是一个整体动作——只有「弃掉能打的牌，其可及目标全在同一侧」时才表态；
       // 可及范围内敌我两边都有（如无距离限制的决斗）说明不了方向，整条不算证据。
@@ -13084,9 +13093,8 @@ ${str}`);
         if (discCls153[a153.g] === "pro" || discCls153[a153.g] === "anti") get.smartBump("discDirOneSide153");
         else get.smartBump("discDirMixed153");
       }
-      // 修161：未定目标的临时方向不再第一轮就写死，等身份迭代出结果后再落缓存；已定目标/旧缓存不回溯。
-      // 修158b：每条公开行为的方向在它「第一次被引擎看见时」就按当时的标签定死并缓存，
-      // 之后不再拿最终标签重算旧账（避免后期误判反过来把早期行为全部翻向）。
+      // 修162：新行为（newActs162）每轮迭代都重算并覆盖缓存，最终轮的值即收敛后的方向；
+      // 旧行为（非 newActs162）只读缓存，不回溯重算。
       // 同时按用户口径：伤害牌（杀/决斗/火攻等）没用在主身上、而打在身份未定的人身上 → 记忠向（pro）。
       const cache158 = game && (game._smartActDir151 || (game._smartActDir151 = {}));
       for (const a of acts151) {
@@ -13096,7 +13104,8 @@ ${str}`);
         const lt = a.t === zk151 ? "zhu" : (labNow[a.t] || "");
         let cls = null;
         let cached158 = false;
-        if (cache158 && Object.prototype.hasOwnProperty.call(cache158, actKey158)) {
+        const isNew158 = !!newActs162[actKey158];
+        if (cache158 && !isNew158 && Object.prototype.hasOwnProperty.call(cache158, actKey158)) {
           cached158 = true;
           const cv158 = cache158[actKey158];
           cls = (cv158 === "pro" || cv158 === "anti") ? cv158 : null;
@@ -13114,11 +13123,8 @@ ${str}`);
           const dc153 = discCls153[a.g];
           if (dc153 === "pro" || dc153 === "anti") cls = dc153;
         }
-        const known158 = lt === "zhu" || lt === "zhong" || lt === "fan" || lt === "nei";
-        // 修161：目标未定时计算的 pro/none 只是本轮临时值，不立刻冻结进缓存；
-        // 等身份迭代收敛（最终轮）或目标已定性后再写缓存，避免把“打未定=忠”盖在已表忠目标上；
-        // 已入缓存的旧行为仍不随之后死亡翻牌回溯改判。
-        if (!cached158 && cache158 && (known158 || final151)) cache158[actKey158] = cls || "none";
+        // 修162：新行为本轮允许先写临时值，并在后续迭代覆盖成最终值；旧行为不覆盖。
+        if (!cached158 && cache158 && (isNew158 || !Object.prototype.hasOwnProperty.call(cache158, actKey158))) cache158[actKey158] = cls || "none";
         if (!cls) continue;
         const s = st[a.a] || (st[a.a] = { last: null, placed: "" });
         if (!s.last) { s.last = cls; s.placed = cls; }
@@ -13239,7 +13245,7 @@ ${str}`);
       // 修152f（用户口径）：只有状态机里真有记录的人才覆盖；没记录的人保留旧引擎累计证据
       //（技能送牌「好施/仁德」、弃牌定案等），不再被清零成 0.00。
       try {
-        const st151 = calcPlaced151(lab, iter55 >= 2);
+        const st151 = calcPlaced151(lab);
         placedFinal151 = st151;
         for (const k in ev) {
           if (role[k]) continue;
