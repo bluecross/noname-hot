@@ -1,19 +1,19 @@
 {
-  "ver": "3.0.91",
-  "note": "3.0.91 热更（修160：禁用张昭直谏自定义 filterTarget 护栏，交回 AI 自判）",
-  "built": "2026-12-17 06:30:19",
+  "ver": "3.0.92",
+  "note": "3.0.92 热更（修161：未定目标的行为方向等身份迭代收敛后再入缓存）",
+  "built": "2026-12-17 06:39:26",
   "files": {
     "noname/get/index.js": {
-      "sha256": "6e41433b68fce3481de1d61e07cc92988393b99cbc7dc12b7ed2a8d2948cd4d9",
-      "size": 885063
+      "sha256": "ed5617c255783798875c22b8e250a1c3125fd2d6cfc099d11ab1d986934d8509",
+      "size": 885678
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "0c877644a75b6811f9712f52695b57706ad6debe15aa7c083e061ffc2b87a2da",
-      "size": 18910
+      "sha256": "ed346730c59919365dfa70047b6c140ec47a18c4e0943aef334968c104d5f559",
+      "size": 19612
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",

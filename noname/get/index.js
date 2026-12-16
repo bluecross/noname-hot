@@ -13069,7 +13069,7 @@ ${str}`);
       acts151.sort((x152, y152) => (x152.ord || 0) - (y152.ord || 0));
     } catch (x151) {
     }
-    const calcPlaced151 = (labNow) => {
+    const calcPlaced151 = (labNow, final151) => {
       const st = {};
       // 修153：一次弃牌是一个整体动作——只有「弃掉能打的牌，其可及目标全在同一侧」时才表态；
       // 可及范围内敌我两边都有（如无距离限制的决斗）说明不了方向，整条不算证据。
@@ -13084,6 +13084,7 @@ ${str}`);
         if (discCls153[a153.g] === "pro" || discCls153[a153.g] === "anti") get.smartBump("discDirOneSide153");
         else get.smartBump("discDirMixed153");
       }
+      // 修161：未定目标的临时方向不再第一轮就写死，等身份迭代出结果后再落缓存；已定目标/旧缓存不回溯。
       // 修158b：每条公开行为的方向在它「第一次被引擎看见时」就按当时的标签定死并缓存，
       // 之后不再拿最终标签重算旧账（避免后期误判反过来把早期行为全部翻向）。
       // 同时按用户口径：伤害牌（杀/决斗/火攻等）没用在主身上、而打在身份未定的人身上 → 记忠向（pro）。
@@ -13113,7 +13114,11 @@ ${str}`);
           const dc153 = discCls153[a.g];
           if (dc153 === "pro" || dc153 === "anti") cls = dc153;
         }
-        if (!cached158 && cache158) cache158[actKey158] = cls || "none";
+        const known158 = lt === "zhu" || lt === "zhong" || lt === "fan" || lt === "nei";
+        // 修161：目标未定时计算的 pro/none 只是本轮临时值，不立刻冻结进缓存；
+        // 等身份迭代收敛（最终轮）或目标已定性后再写缓存，避免把“打未定=忠”盖在已表忠目标上；
+        // 已入缓存的旧行为仍不随之后死亡翻牌回溯改判。
+        if (!cached158 && cache158 && (known158 || final151)) cache158[actKey158] = cls || "none";
         if (!cls) continue;
         const s = st[a.a] || (st[a.a] = { last: null, placed: "" });
         if (!s.last) { s.last = cls; s.placed = cls; }
@@ -13234,7 +13239,7 @@ ${str}`);
       // 修152f（用户口径）：只有状态机里真有记录的人才覆盖；没记录的人保留旧引擎累计证据
       //（技能送牌「好施/仁德」、弃牌定案等），不再被清零成 0.00。
       try {
-        const st151 = calcPlaced151(lab);
+        const st151 = calcPlaced151(lab, iter55 >= 2);
         placedFinal151 = st151;
         for (const k in ev) {
           if (role[k]) continue;
