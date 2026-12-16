@@ -1,19 +1,19 @@
 {
-  "ver": "3.0.89",
-  "note": "3.0.89 热更（修158a 防具弃杀不记忠 + 修158b 151a 行为定性冻结/打未定记忠）",
-  "built": "2026-12-16 22:49:32",
+  "ver": "3.0.90",
+  "note": "3.0.90 热更（修159a 已打主弃牌不记忠 + 修159b 乐/兵打未定不记忠）",
+  "built": "2026-12-17 05:31:43",
   "files": {
     "noname/get/index.js": {
-      "sha256": "7141bebad7f84f1aa2dcc4f63a3d821be16294b2094552c56fbd9e052a4939cf",
-      "size": 883651
+      "sha256": "6e41433b68fce3481de1d61e07cc92988393b99cbc7dc12b7ed2a8d2948cd4d9",
+      "size": 885063
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "20276c819cb29e3b703ed0b55bb6908d7530d94c2447caae49daa72b38b6ff57",
-      "size": 17991
+      "sha256": "cff8ec4a90c5624183dcda3f4156ed2fc75e2905fbc6749dca9e13da73968175",
+      "size": 18545
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",
