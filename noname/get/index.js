@@ -12964,7 +12964,7 @@ ${str}`);
           const ord152 = Math.max(0, (rec152.h || 0) - 1) * 1000 + 950;
           for (const tk152 of rec152.reach) {
             if (!tk152 || tk152 === keyOf(p152)) continue;
-            acts151.push({ a: keyOf(p152), t: tk152, k: "harm", ord: ord152 });
+            acts151.push({ a: keyOf(p152), t: tk152, k: "disc", ord: ord152 });
           }
         }
       }
@@ -12980,7 +12980,7 @@ ${str}`);
         if (lt !== "zhu" && lt !== "zhong" && lt !== "fan") continue;
         let cls = null;
         if (a.k === "harm") cls = (lt === "zhu" || lt === "zhong") ? "anti" : "pro";
-        else if (a.k === "tao" || a.k === "help") cls = (lt === "zhu" || lt === "zhong") ? "pro" : "anti";
+        else if (a.k === "tao" || a.k === "help" || a.k === "disc") cls = (lt === "zhu" || lt === "zhong") ? "pro" : "anti";
         if (!cls) continue;
         const s = st[a.a] || (st[a.a] = { last: null, placed: "" });
         if (!s.last) { s.last = cls; s.placed = cls; }
