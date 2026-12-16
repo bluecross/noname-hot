@@ -1,7 +1,7 @@
 {
-  "ver": "3.0.90",
-  "note": "3.0.90 热更（修159a 已打主弃牌不记忠 + 修159b 乐/兵打未定不记忠）",
-  "built": "2026-12-17 05:31:43",
+  "ver": "3.0.91",
+  "note": "3.0.91 热更（修160：禁用张昭直谏自定义 filterTarget 护栏，交回 AI 自判）",
+  "built": "2026-12-17 06:30:19",
   "files": {
     "noname/get/index.js": {
       "sha256": "6e41433b68fce3481de1d61e07cc92988393b99cbc7dc12b7ed2a8d2948cd4d9",
@@ -12,8 +12,8 @@
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "cff8ec4a90c5624183dcda3f4156ed2fc75e2905fbc6749dca9e13da73968175",
-      "size": 18545
+      "sha256": "0c877644a75b6811f9712f52695b57706ad6debe15aa7c083e061ffc2b87a2da",
+      "size": 18910
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",
@@ -24,8 +24,8 @@
       "size": 689016
     },
     "character/shenhua.js": {
-      "sha256": "ee10cadc64ee647e8a6bf03385d16de1b81a43dd47fa7337a241d02c067c56eb",
-      "size": 361780
+      "sha256": "638e4282e043a65a70be925ae68459a72ff749b8cd81eac379b6e178e5b28e74",
+      "size": 367889
     },
     "character/tw.js": {
       "sha256": "b365d2d2e04e595a6963e4f0c7ebffe4618946f2785973dc463046ae6d319316",
