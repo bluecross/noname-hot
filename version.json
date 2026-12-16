@@ -1,19 +1,19 @@
 {
-  "ver": "3.0.88",
-  "note": "3.0.88 热更（修153 弃牌方向整条判定+修154 铁索连环入 151a 状态机/解锁反向记）",
-  "built": "2026-12-16 22:22:24",
+  "ver": "3.0.89",
+  "note": "3.0.89 热更（修158a 防具弃杀不记忠 + 修158b 151a 行为定性冻结/打未定记忠）",
+  "built": "2026-12-16 22:49:32",
   "files": {
     "noname/get/index.js": {
-      "sha256": "c37bbcf1767d8ef9532c3323bacaf643f1d7d23724a03c12b8b128b172956f4c",
-      "size": 881073
+      "sha256": "7141bebad7f84f1aa2dcc4f63a3d821be16294b2094552c56fbd9e052a4939cf",
+      "size": 883651
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "8be5832c50d225df3e89fab5cb7ac584fded6db9ea6a0bbf2167387658b0503b",
-      "size": 17435
+      "sha256": "20276c819cb29e3b703ed0b55bb6908d7530d94c2447caae49daa72b38b6ff57",
+      "size": 17991
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",
