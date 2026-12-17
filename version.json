@@ -1,19 +1,19 @@
 {
-  "ver": "3.1.11",
-  "note": "3.1.11 热更（修179 主忠方配额并入内奸一起计算）",
-  "built": "2026-12-17 22:35:56",
+  "ver": "3.1.12",
+  "note": "3.1.12 热更（修180 朱雀羽扇判定避开修175档位分 + 藤甲普杀估值对齐）",
+  "built": "2026-12-17 23:14:37",
   "files": {
     "noname/get/index.js": {
-      "sha256": "a39e9d32e0634534f1df97ad1100fbc84230ec973df24cbc9953bb264b10ca8a",
-      "size": 923990
+      "sha256": "833ff7881b67e5d76a8b4e28882fb47eb379c03e090ed1af10ef910b8ed1cf10",
+      "size": 928899
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "87557973855440d275d3bb204354658ad64e32fb264dd398e362d5f85c372a74",
-      "size": 30465
+      "sha256": "de8ddc50d1ed24c7bc88de4bd28d7f43d087653b2a3a37e3049010a646d3e520",
+      "size": 31471
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",

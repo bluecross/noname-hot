@@ -7045,6 +7045,10 @@ ${str}`);
    */
   smartLogFlow(args) {
     if (typeof _status === "undefined") return;
+    try {
+      get.smartInitZhuque180();
+    } catch (e180l) {
+    }
     const d = _status.smartDebug || (_status.smartDebug = { items: [], events: [] });
     if (!d.flow) d.flow = [];
     let text = "";
@@ -19072,6 +19076,10 @@ ${str}`);
    */
   effect_use(target, card, player, player2, linking) {
     const cache = CacheContext.requireCacheContext();
+    try {
+      get.smartInitZhuque180();
+    } catch (e180i) {
+    }
     const event = _status.event;
     let eventskill = null;
     if (player === void 0) {
@@ -19611,6 +19619,7 @@ ${str}`);
       }
     }
     if (lib.smartAI !== false && !linking && target && target !== player && typeof card === "object" && player && (!player2 || player2 === player)) {
+      if (get.smartZhuqueSkip180(target, card, player, player2)) return 0;
       try {
         const viewer175 = player2 || player;
         let att175 = 0;
@@ -19681,6 +19690,11 @@ ${str}`);
   // 各档区间严格不重叠（18±3 / 11±3 / 4±3 / -11±3 / -18±3），所以任何战术加成都不能把
   // 未定或同伙抬到敌人之上；档位内部仍按原 final 的 tanh 单调排序，保留原版收益判断。
   smartStanceScore175(viewer, target, card, final, result2, att) {
+    if (get._smartRawEffect180 === true) return final;
+    try {
+      get.smartInitZhuque180();
+    } catch (e180init) {
+    }
     if (lib.smartAI === false || !viewer || !target || target === viewer) return final;
     if (!game || !game.zhu) return final;
     if (typeof final !== "number" || !isFinite(final)) return final;
@@ -19720,8 +19734,114 @@ ${str}`);
     }
     return out175;
   }
+  // 修180：朱雀羽扇的 check 自己用两次 get.effect 比"火杀收益 - 普杀收益"。
+  // 修175 的档位分+tanh+两位小数会把这两次估值压成同分（尤其残血+藤甲饱和时 eff=0 不发动），
+  // 所以技能内部做方案比较时必须走原始 final；只在 skill.check 外层包一层开关，不改 extra.js。
+  smartInitZhuque180() {
+    try {
+      if (get._smartPatchZhuque180) return;
+      if (typeof lib === "undefined" || !lib || !lib.skill) return;
+      const zs180 = lib.skill.zhuque_skill;
+      if (!zs180 || typeof zs180.check !== "function") return;
+      if (zs180.check._smartRawCheck180) {
+        get._smartPatchZhuque180 = true;
+        return;
+      }
+      const orig180 = zs180.check;
+      const wrapped180 = function (event, player) {
+        const prevRaw180 = get._smartRawEffect180;
+        get._smartRawEffect180 = true;
+        try {
+          return orig180.call(this, event, player);
+        } finally {
+          get._smartRawEffect180 = prevRaw180;
+        }
+      };
+      wrapped180._smartRawCheck180 = true;
+      wrapped180._smartOrigCheck180 = orig180;
+      zs180.check = wrapped180;
+      get._smartPatchZhuque180 = true;
+    } catch (e180p) {
+    }
+  }
+  smartTargetHasTengjia180(target) {
+    try {
+      if (!target) return false;
+      if (typeof target.hasSkill === "function") {
+        if (target.hasSkill("tengjia3") || target.hasSkill("tengjia1") || target.hasSkill("tengjia2")) return true;
+      }
+      if (typeof target.getEquip === "function") {
+        if (target.getEquip("tengjia")) return true;
+      }
+    } catch (e180t) {
+    }
+    return false;
+  }
+  smartHasZhuque180(player) {
+    try {
+      if (!player) return false;
+      if (typeof player.hasSkill === "function" && (player.hasSkill("zhuque_skill") || player.hasSkill("zhuque_skill2"))) return true;
+      if (typeof player.getEquip === "function" && player.getEquip("zhuque")) return true;
+    } catch (e180z) {
+    }
+    return false;
+  }
+  // 普通杀打藤甲、攻击者又有朱雀羽扇：若原始收益比较里火杀并不比普杀赚，
+  // zhuque_skill.check 到 useCard1 时会拒绝改属性，这张普杀就会被藤甲取消。
+  // 那么在出牌估值阶段直接按 0 分处理，避免"出牌时按会变火杀给正分、触发时又放弃"的空砍。
+  smartZhuqueSkip180(target, card, player, player2) {
+    try {
+      if (get._smartZhuqueEval180 === true) return false;
+      if (lib.smartAI === false || !target || !player || target === player) return false;
+      if (!card || typeof card !== "object" || card.name !== "sha") return false;
+      if (game.hasNature(card)) return false;
+      if (!get.smartTargetHasTengjia180(target)) return false;
+      if (!get.smartHasZhuque180(player)) return false;
+      if (player2 && player2 !== player) return false;
+      const prevRaw180 = get._smartRawEffect180;
+      const prevGuard180 = get._smartZhuqueEval180;
+      const prevCtx180 = CacheContext.getCacheContext();
+      const oldNature180 = card.nature;
+      let normalRaw180 = null;
+      let fireRaw180 = null;
+      try {
+        get._smartRawEffect180 = true;
+        get._smartZhuqueEval180 = true;
+        CacheContext.setCacheContext(new CacheContext());
+        normalRaw180 = get.effect(target, card, player, player2);
+        card.nature = "fire";
+        fireRaw180 = get.effect(target, card, player, player2);
+      } catch (e180e) {
+        normalRaw180 = null;
+        fireRaw180 = null;
+      } finally {
+        try {
+          if (oldNature180 === void 0) delete card.nature;
+          else card.nature = oldNature180;
+        } catch (e180n) {
+        }
+        CacheContext.setCacheContext(prevCtx180);
+        get._smartRawEffect180 = prevRaw180;
+        get._smartZhuqueEval180 = prevGuard180;
+      }
+      if (typeof normalRaw180 !== "number" || typeof fireRaw180 !== "number" || !isFinite(normalRaw180) || !isFinite(fireRaw180)) return false;
+      if (fireRaw180 <= normalRaw180) {
+        try {
+          get.smartBump("zhuqueSkip180");
+        } catch (e180b) {
+        }
+        return true;
+      }
+    } catch (e180s) {
+    }
+    return false;
+  }
   effect(target, card, player, player2, linking) {
     const cache = CacheContext.requireCacheContext();
+    try {
+      get.smartInitZhuque180();
+    } catch (e180i) {
+    }
     const event = _status.event;
     let eventskill = null;
     if (player === void 0) {
@@ -20297,6 +20417,7 @@ ${str}`);
       }
     }
     if (lib.smartAI !== false && !linking && target && target !== player && typeof card === "object" && player && (!player2 || player2 === player)) {
+      if (get.smartZhuqueSkip180(target, card, player, player2)) return 0;
       try {
         const viewer175 = player2 || player;
         let att175 = 0;
@@ -20307,7 +20428,7 @@ ${str}`);
     }
     // 修55：把"这张牌打谁"的候选评估记下来，一局里只留最近 6 组、每组最多 12 个候选。
     // 目的：以后有人问「为什么打他」，日志里能直接看到当时每个候选的 态度 / 估值。
-    if (lib.smartAI !== false && !linking && target && target !== player && typeof card === "object" && player) {
+    if (lib.smartAI !== false && get._smartZhuqueEval180 !== true && !linking && target && target !== player && typeof card === "object" && player) {
       try {
         const trNames = get._smartTrNames || (get._smartTrNames = ["sha", "huosha", "leisha", "bingsha", "juedou", "huogong", "jiedao", "qizha", "jinglei", "tiaoxin"]);
         if (trNames.indexOf(card.name) >= 0) {
@@ -20778,6 +20899,10 @@ try {
   if (typeof document !== "undefined") {
     let tries = 0;
     const tick = () => {
+      try {
+        get.smartInitZhuque180();
+      } catch (e180tick) {
+      }
       if (typeof get !== "undefined" && get && get.smartHotTakeover && get.smartHotTakeover()) {
         return;
       }
