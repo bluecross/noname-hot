@@ -1,7 +1,9 @@
 window.noname_update = {
-	version: "3.0.98",
+	version: "3.0.99",
 	update: "AI",
 	changeLog: [
+		"※ 3.0.99-hot（修169 内奸嫌疑排行与态度锚点同步）※",
+		"修169：日志【内奸嫌疑排行】现在直接读取 attitude 层实际生效的 engine.neiSuspects 名单，同步显示每个被按 −3.20 锚定的人及其态度逆转次数；弃牌取证 smartToss 排行保留，二者不再出现“排行暂无但锚点已按内奸嫌疑处理”的自相矛盾。",
 		"※ 3.0.98-hot（修168 封死原版身份泄漏：角色概率不再读目标对主公的真实态度）※",
 		"修168a：smartRoleProbs 删除 get.attitude(target,zhu) 和 get.attitude(target,p) 两条底牌通道；未定目标的角色概率只读公开行为（打主公/帮主公/对已确认身份出攻击或控制牌），开局未行动者一律按剩余坑位先验，不再直接等于真实身份。",
 		"修168b：态度重算期间（_smartAttCalc）禁止把原版按底牌算出的 rawAttitude 透传出去，只保留自己看公开主公这一条合法信息；smartHistoryCache 的 sameMain、smartNeiPokeFire、主忠贴乐/兵跳过也改用公开身份/引擎推断，不再直读未知目标 identity。",

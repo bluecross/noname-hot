@@ -8362,16 +8362,43 @@ ${str}`);
         wipedWho = null;
       }
       lines.push("");
-      lines.push(`【内奸嫌疑排行】${rows.length ? "" : "暂无（局面未明朗或没人弃过关键牌）"}`);
+      // 修169：日志的“内奸嫌疑排行”必须与态度层实际生效的 engine.neiSuspects 同源，
+      // 不能只列弃牌取证 smartToss 而漏掉已被态度锚点按 −3.20 处理的双面/内奸嫌疑者。
+      let anchorRows = [];
+      try {
+        const engLog = (typeof get.smartIdEngine === "function" ? get.smartIdEngine() : null) || game._smartIdEng || null;
+        const susKeys = (engLog && engLog.neiSuspects) || [];
+        const seenAnchor = {};
+        const allLogP = (game.players || []).concat(game.dead || []);
+        for (const sKey of susKeys) {
+          if (!sKey || seenAnchor[sKey]) continue;
+          let sp = null;
+          try { sp = allLogP.find((q) => q && get.smartIdKey(q) === sKey) || null; } catch (eA) { sp = null; }
+          if (!sp) continue;
+          if (typeof sp.isAlive === "function" && !sp.isAlive()) continue;
+          seenAnchor[sKey] = 1;
+          const revA = (engLog && engLog.rev166 && engLog.rev166[sKey]) || (game._smartAttRev166 && game._smartAttRev166[sKey]) || 0;
+          anchorRows.push({ who: (get.translation(sp) || sp.name || "").replace(/<[^>]+>/g, ""), rev: revA, key: sKey });
+        }
+      } catch (eA) {
+        anchorRows = [];
+      }
+      const hasRank169 = rows.length || anchorRows.length;
+      lines.push(`【内奸嫌疑排行】${hasRank169 ? "" : "暂无（局面未明朗或没人弃过关键牌）"}`);
       if (wipedOn) {
         const wname = wipedWho ? (get.translation(wipedWho) || wipedWho.name || "").replace(/<[^>]+>/g, "") : "";
         lines.push("  反贼已清：" + (wname ? "直接认定 " + wname : "暂无人可定（并列或无嫌疑）"));
       }
       for (const r of rows.slice(0, 6)) lines.push(`  ${r.who}：${r.pts} 分（${r.reason}）`);
+      if (anchorRows.length) {
+        lines.push(`  态度锚点 −3.20（与引擎 neiSuspects 同源）：` + anchorRows.map((x) => x.who + (x.rev ? "（逆转" + x.rev + "次）" : "")).join("、"));
+      }
       if (rows.length) {
         const top = rows[0];
         const tie = rows.length > 1 && rows[1].pts === top.pts;
         lines.push(`  认定：${top.pts > 0 && !tie ? top.who + "（" + top.pts + " 分，分最高）" : "并列最高，暂不认定"}`);
+      } else if (anchorRows.length) {
+        lines.push("  认定：以上为引擎内奸嫌疑锚点（双面证据）；弃牌取证暂无人入榜");
       }
       // 修140 打点：把"点名"用的三个量摊开——s（打反攻击分）、倾向分、忠位/硬队友状态。
       // 只读，不改变任何判定。长跑里看这一行就能判断阈值要不要再调。
