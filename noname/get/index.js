@@ -7114,7 +7114,10 @@ ${str}`);
               }
               const actorKey177q = get.smartIdKey(tp165);
               const actorUnknown177q = !eng177q.role[actorKey177q];
-              const nearQuota177q = (plan177q.zhong > 1 && zc177q === plan177q.zhong - 1) ||
+              // 修179（用户口径）：忠臣一方要加上内奸（一开始内奸装成忠臣），
+              // 忠方名额 = 忠臣配额 + 内奸配额，已占 = 已判忠 + 已判内。
+              const loyalQuota177q = (plan177q.zhong || 0) + (plan177q.nei || 0);
+              const nearQuota177q = (loyalQuota177q > 1 && (zc177q + nc177q) === loyalQuota177q - 1) ||
                 (plan177q.fan > 1 && fc177q === plan177q.fan - 1);
               const skip177q = !!(actorUnknown177q && nearQuota177q);
               qmin177[hKey177] = {
@@ -13532,7 +13535,7 @@ ${str}`);
       game._smartActDir176 = 176;
       game._smartActDir151 = {};
     }
-    // 修177/178（用户口径）：行动者回合开始时身份未定，且忠/反有一方只差 1 人就满额时，
+    // 修177/178/179（用户口径）：行动者回合开始时身份未定，且主忠方（忠臣配额+内奸配额）或反贼方只差 1 人就满额时，
     // 本回合针对未知身份者的行为不记录，只记录对已知身份人员的行为。缓存版本升一次，旧缓存按新口径重算。
     if (game && game._smartActDir177 !== 177) {
       game._smartActDir177 = 177;
@@ -13540,6 +13543,10 @@ ${str}`);
     }
     if (game && game._smartActDir178 !== 178) {
       game._smartActDir178 = 178;
+      game._smartActDir151 = {};
+    }
+    if (game && game._smartActDir179 !== 179) {
+      game._smartActDir179 = 179;
       game._smartActDir151 = {};
     }
     const turnQuota177 = (game && game._smartTurnQuotaSnap) || {};

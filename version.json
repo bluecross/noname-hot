@@ -1,19 +1,19 @@
 {
-  "ver": "3.1.10",
-  "note": "3.1.10 热更（修178 配额豁免要求行动者本人身份未定）",
-  "built": "2026-12-17 22:33:42",
+  "ver": "3.1.11",
+  "note": "3.1.11 热更（修179 主忠方配额并入内奸一起计算）",
+  "built": "2026-12-17 22:35:56",
   "files": {
     "noname/get/index.js": {
-      "sha256": "0e23262ff790b77906b5053cf5f932e5ddf7a1e7b7c628870222e88d36b66428",
-      "size": 923525
+      "sha256": "a39e9d32e0634534f1df97ad1100fbc84230ec973df24cbc9953bb264b10ca8a",
+      "size": 923990
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "02c4dce1061e80e9cd621f5420ae1e42dd246904468389d812801d6ebd6f0509",
-      "size": 30016
+      "sha256": "87557973855440d275d3bb204354658ad64e32fb264dd398e362d5f85c372a74",
+      "size": 30465
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",
