@@ -9192,12 +9192,18 @@ ${str}`);
     const zhu = game.zhu;
     const scores = {};
     for (const r of roles) scores[r] = priors[r] > 0 ? Math.log(priors[r]) : -50;
+    // 修168：禁止用 get.attitude(target, zhu)——那是目标自己按真实底牌对主公的态度，
+    // 会把未公开身份直接喂给角色概率。这里只读公开行为：打过主公→偏反，帮过主公→偏忠。
     try {
-      const attZhu = get.attitude(target, zhu);
-      if (attZhu < -0.5) {
+      let hurtZ = 0, atkZ = 0, helpZ = 0;
+      try { const hz = get.smartHurtMain(target) || {}; hurtZ = (hz.dmg || 0) + (hz.ctrl || 0); } catch (e1) { }
+      try { if (typeof get.smartAtkMain === "function") atkZ = get.smartAtkMain(target) || 0; } catch (e2) { }
+      try { if (typeof get.smartHelpMain === "function") helpZ = get.smartHelpMain(target) || 0; } catch (e3) { }
+      try { if (typeof get.smartLoyalFight === "function") helpZ += get.smartLoyalFight(target) || 0; } catch (e4) { }
+      if (hurtZ > 0 || atkZ > 0) {
         scores.fan += 1.25;
         scores.nei += 0.85;
-      } else if (attZhu > 0.5) {
+      } else if (helpZ > 0) {
         scores.zhong += 1.05;
       }
     } catch (e) {
@@ -9223,18 +9229,20 @@ ${str}`);
       if (p === target) continue;
       const id = get.smartKnowId(viewer, p);
       if (!id) continue;
-      const att = get.attitude(target, p);
+      // 修168：这里也不能问“target 自己怎么看待 p”（会按 target 真实身份算 rawAttitude）。
+      // 只看 target 对公开已知身份的人有没有出过攻击/控制牌。
+      let hitP = false;
+      try {
+        hitP = !!(get.smartHitMe(p, target) || (typeof get.smartDirHit === "function" && get.smartDirHit(p, target)));
+      } catch (e) {
+        hitP = false;
+      }
+      if (!hitP) continue;
       if (id === "fan") {
-        if (att < -0.5) scores.zhong += 1.0;
-        else if (att > 0.5) {
-          scores.fan += 0.55;
-          scores.nei += 0.35;
-        }
+        scores.zhong += 1.0;
       } else if (id === "zhu" || id === "zhong") {
-        if (att < -0.5) {
-          scores.fan += 1.0;
-          scores.nei += 0.7;
-        }
+        scores.fan += 1.0;
+        scores.nei += 0.7;
       }
     }
     let neiEvidence = 0;
@@ -12074,7 +12082,7 @@ ${str}`);
             }
             // 修66b：主忠把乐/兵贴到自己人身上是 AI 失误，不能算进“打主忠”
             if (side === "M" && isCtrl && (name === "lebu" || name === "bingliang") &&
-              (player.identity === "zhu" || player.identity === "zhong" || player.identity === "mingzhong")) continue;
+              get.smartEvidenceSide(player) === "M") continue;
             add(t, side, isCtrl ? "ctrl" : "atk", ri, 0);
           }
         }
@@ -13860,7 +13868,15 @@ ${str}`);
     };
     // 修36：主忠互殴的“配合识别”只在双方都确实是主忠时启用，反贼/内奸打主忠照旧记账。
     const mainId = (x) => x === "zhu" || x === "zhong" || x === "mingzhong";
-    const sameMain = (a, b) => !!(a && b && mainId(a.identity) && mainId(b.identity));
+    // 修168：只认公开主忠（主公本人 / 已亮明或阵亡翻牌的忠臣），绝不读未知目标的真实 identity。
+    const pubMain = (p) => {
+      if (!p) return false;
+      if (p === game.zhu) return true;
+      let shown = false;
+      try { shown = !!(p.identityShown || (typeof p.isAlive === "function" && !p.isAlive())); } catch (e) { shown = false; }
+      return shown && (p.identity === "zhong" || p.identity === "mingzhong");
+    };
+    const sameMain = (a, b) => !!(pubMain(a) && pubMain(b));
     // 卖血/受击触发类技能：被人砍一下反而是收益（奸雄、反馈、刚烈、遗计、放逐、节命、悲歌、英魂、悲歌…）
     // 修41：张角【雷击】是“出闪即反击”，砍他一下等于送一张闪给他打敌人，同属这一类。
     // 修68：3.0 里同一个技能常有 xin/old/re/sp 前缀版本，白名单只写裸 id 会整体失效
@@ -14417,8 +14433,10 @@ ${str}`);
   smartNeiPokeFire(nei, target) {
     try {
       if (!nei || !target || nei === target) return false;
-      if (nei.identity !== "nei") return false;
-      const tid = target.identity;
+      if (get.smartSideOf(nei) !== "N") return false;
+      // 修168：目标只能按公开/已推断身份判断，不能直读 target.identity。
+      let tid = null;
+      try { tid = get.smartKnowId(nei, target); } catch (e) { tid = null; }
       if (!(tid === "zhu" || tid === "zhong" || tid === "mingzhong")) return false;
       // 不补最后一刀：目标只剩 1 血时不拿火攻收人（那是明牌跳反，内奸不干）
       if (typeof target.hp !== "number" || target.hp <= 1) return false;
@@ -15556,7 +15574,21 @@ ${str}`);
     return v;
   }
   smartAttitudeAdjust(from, to, att) {
-    if (_status._smartAttCalc) return att;
+    if (_status._smartAttCalc) {
+      if (!from || !to || from === to) return att;
+      // 修168：态度重算期间禁止把原版按真实底牌算出的 rawAttitude 透传出去；
+      // 只保留“自己怎么看公开主公”这个合法信息，其余一律 0。
+      try {
+        if (game && game.zhu && to === game.zhu) {
+          const id = from.identity;
+          if (id === "fan") return -8;
+          if (id === "nei") return 3;
+          if (id === "zhu" || id === "zhong" || id === "mingzhong") return 6;
+        }
+      } catch (e) {
+      }
+      return 0;
+    }
     if (!from || !to || from === to || lib.smartAI === false) return att;
     // 方案1.5：基底清零，但两个"公开事实"必须留下 —— 真人也知道这两件事：
     //   ① 主公身份在 identity 模式全场公开（ai.shown(主公)=1），"我怎么看主公"由我自己的身份唯一决定；

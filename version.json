@@ -1,19 +1,19 @@
 {
-  "ver": "3.0.97",
-  "note": "3.0.97 热更（修167 默认更新源把 jsDelivr CDN 放首位，GitHub raw 降到第二）",
-  "built": "2026-12-17 11:39:09",
+  "ver": "3.0.98",
+  "note": "3.0.98 热更（修168 封死 identity 泄漏：角色概率只读公开行为）",
+  "built": "2026-12-17 12:23:23",
   "files": {
     "noname/get/index.js": {
-      "sha256": "00ad7a213ee9b74de33b17287f660f9c70a46cab7b0d3b477855cb768140215e",
-      "size": 899285
+      "sha256": "ebff37081bedf4f072fbd20e9351e509cc255d3066d00d116a404178526e8245",
+      "size": 901351
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "b48aa7e999567206e08dbff784141a12aba02d7215a3f6c03e1945b6d022b4af",
-      "size": 22239
+      "sha256": "36faddec857a653228fbd0c2dabb0fb798c8c13076ba1c1775aeb677f7876752",
+      "size": 22976
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",
