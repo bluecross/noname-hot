@@ -7333,12 +7333,13 @@ ${str}`);
   }
   /** 热更自带版本号：APK 里的 game/update.js 换不掉，界面版本与更新说明由这里接管 */
   smartHotBannerVer() {
-    // 修170：版本号/更新说明不再写死 3.0.83，直接跟随当前热更版本与 update.js 的 changeLog。
+    // 修170：版本号/更新说明不再写死 3.0.83；优先跟随实际加载到的 update.js，
+    // 避免 localStorage 里的热更版本号与文件版本不同步时显示旧版本。
     try {
-      const hot = get.smartHotVersion();
-      if (hot) return String(hot);
       const u = window.noname_update;
       if (u && u.version) return String(u.version);
+      const hot = get.smartHotVersion();
+      if (hot) return String(hot);
     } catch (e) {
     }
     return "3.0.83";
