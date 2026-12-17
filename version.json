@@ -1,19 +1,19 @@
 {
-  "ver": "3.0.94",
-  "note": "3.0.94 热更（修163 身份持续演算刷新缓存 + 修164 未定目标概率期望收益）",
-  "built": "2026-12-17 06:59:16",
+  "ver": "3.0.95",
+  "note": "3.0.95 热更（修165 末次行为不再双重计入 + 流离/非回合伤害不计身份行为 + 打未定需看当时可打目标）",
+  "built": "2026-12-17 10:34:15",
   "files": {
     "noname/get/index.js": {
-      "sha256": "88fe1d928b7ffe6e7efd434ae7544e45f7570bd57697a3c628399adf1d516a53",
-      "size": 888430
+      "sha256": "104e6ac7ff0fd6322550abe23ad23731a31adf4a9b815c536d3bf0b9fb2d1be1",
+      "size": 896406
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "3a503c47a5747cd0388182e2fe77c280e79fe38a074f479e7d398ad5c6dbdc2b",
-      "size": 20744
+      "sha256": "04246d534dfedde16f93c2c68677db1d83bce190fae531f5824826ce2da1a114",
+      "size": 21505
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",

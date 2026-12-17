@@ -7054,6 +7054,64 @@ ${str}`);
     if (!text) return;
     const round = game && game.roundNumber || 0;
     d.flow.push({ round, text });
+    // 修165：记录每阶段的实际行动者（回合归属）、伤害牌施放时的合法目标快照、以及流离转移。
+    try {
+      if (game && /的回合开始$/.test(text)) {
+        const tn165 = text.replace(/^\[[^\]]*\]\s*/, "").replace(/的回合开始$/, "");
+        let tp165 = null;
+        for (const q165 of (game.players || []).concat(game.dead || [])) {
+          if (!q165) continue;
+          let nm165 = "";
+          try { nm165 = get.translation(q165) || q165.name || ""; } catch (x165) { nm165 = ""; }
+          if (nm165 === tn165 || q165.name === tn165) { tp165 = q165; break; }
+        }
+        if (tp165) {
+          const tl165 = game._smartTurnLog || (game._smartTurnLog = {});
+          tl165[(_status.globalHistory || []).length] = get.smartIdKey(tp165);
+          game._smartTurnCur = get.smartIdKey(tp165);
+        }
+      }
+      if (actor && cardName && game && text.indexOf("使用了") >= 0) {
+        const us165 = game._smartUseSnap || (game._smartUseSnap = []);
+        const reach165 = [];
+        for (const q165 of game.players || []) {
+          if (!q165 || q165 === actor) continue;
+          if (typeof q165.isAlive === "function" && !q165.isAlive()) continue;
+          let ok165 = false;
+          try { ok165 = typeof actor.canUse === "function" && actor.canUse(cardName, q165); } catch (x165) { ok165 = false; }
+          if (ok165) reach165.push(get.smartIdKey(q165));
+        }
+        us165.push({ h: (_status.globalHistory || []).length, r: round, a: get.smartIdKey(actor), card: cardName, reach: reach165, own: game._smartTurnCur || "" });
+        if (us165.length > 1200) us165.shift();
+      }
+      if (game && text.indexOf("发动了【流离】") >= 0) {
+        const lm165 = text.match(/^(.+?)对(.+?)发动了【流离】/);
+        const li165 = game._smartLiuliLog || (game._smartLiuliLog = []);
+        if (lm165) {
+          const owner165 = lm165[1];
+          for (let bi165 = d.flow.length - 2; bi165 >= Math.max(0, d.flow.length - 8); bi165--) {
+            const bt165 = String(d.flow[bi165] && d.flow[bi165].text || "");
+            const bm165 = bt165.match(/^(.+?)对(.+?)使用了(杀|火杀|雷杀|冰杀|决斗)【/);
+            if (bm165 && bm165[2] === owner165) {
+              let ap165 = null;
+              for (const q165 of (game.players || []).concat(game.dead || [])) {
+                if (!q165) continue;
+                let nm165 = "";
+                try { nm165 = get.translation(q165) || q165.name || ""; } catch (x165) { nm165 = ""; }
+                if (nm165 === bm165[1] || q165.name === bm165[1]) { ap165 = q165; break; }
+              }
+              if (ap165) {
+                const cmap165 = { "杀": "sha", "火杀": "huosha", "雷杀": "leisha", "冰杀": "bingsha", "决斗": "juedou" };
+                li165.push({ h: (_status.globalHistory || []).length, r: round, a: get.smartIdKey(ap165), card: cmap165[bm165[3]] || "sha" });
+                if (li165.length > 600) li165.shift();
+              }
+              break;
+            }
+          }
+        }
+      }
+    } catch (e165) {
+    }
     // 修154：实时记录「被连环 / 解除连环」事件（game.log(player, "被连环" | "解除连环")），
     // 给身份引擎还原每次铁索连环到底是连上还是解锁。
     try {
@@ -12426,6 +12484,15 @@ ${str}`);
    */
   smartRecordSkillHit(src, tgt, name, weight) {
     if (!src || !tgt || src === tgt || !game) return;
+    // 修165（用户口径）：非自己回合对别人造成的伤害不记录为身份行为。
+    try {
+      const own165s = game && game._smartTurnCur;
+      if (own165s && own165s !== get.smartIdKey(src)) {
+        get.smartBump("nonTurnDmg165");
+        return;
+      }
+    } catch (e165s) {
+    }
     try {
       const mid67 = (x) => x === "zhu" || x === "zhong" || x === "mingzhong";
       if (mid67(src.identity) && mid67(tgt.identity)) return; // 主忠互打交给"配合/卖血"判定
@@ -12672,6 +12739,40 @@ ${str}`);
       if (!m[a]) m[a] = {};
       m[a][b] = (m[a][b] || 0) + v;
     };
+    // 修165：把回合行动者、流离事件、施放时可达目标预处理到本轮扫描的临时表。
+    const turnLog165 = (game && game._smartTurnLog) || {};
+    const liuliEvt165 = new Set();
+    const snapByEvt165 = new Map();
+    try {
+      const roundsPre165 = _status.globalHistory || [];
+      const liLog165 = (game && game._smartLiuliLog) || [];
+      for (const L165 of liLog165) {
+        const ri165 = (L165.h || 0) - 1;
+        const rr165 = roundsPre165[ri165];
+        if (!rr165) continue;
+        for (const ee165 of rr165.useCard || []) {
+          if (!ee165 || !ee165.player || !ee165.card) continue;
+          if (liuliEvt165.has(ee165)) continue;
+          if (keyOf(ee165.player) === L165.a && ee165.card.name === L165.card) { liuliEvt165.add(ee165); break; }
+        }
+      }
+      const snapQue165 = {};
+      for (const ss165 of (game && game._smartUseSnap) || []) {
+        const qk165 = (ss165.h || 0) + "|" + ss165.a + "|" + ss165.card;
+        (snapQue165[qk165] = snapQue165[qk165] || []).push(ss165);
+      }
+      for (let ri165 = 0; ri165 < roundsPre165.length; ri165++) {
+        const rr165 = roundsPre165[ri165];
+        if (!rr165) continue;
+        for (const ee165 of rr165.useCard || []) {
+          if (!ee165 || !ee165.player || !ee165.card) continue;
+          const qk165 = (ri165 + 1) + "|" + keyOf(ee165.player) + "|" + ee165.card.name;
+          const arr165 = snapQue165[qk165];
+          if (arr165 && arr165.length) snapByEvt165.set(ee165, arr165.shift());
+        }
+      }
+    } catch (e165pre) {
+    }
     try {
       // 修146：修133 的「主本轮对第三方造成伤害」一直算不出来——它读 r.damage，而回合记录里没有这个键。
       // 用户实测（郭嘉火杀张角换雷击，被标乐进当反骁果）：自检明明标了「配合」，送技能豁免却恒 0，
@@ -12735,6 +12836,18 @@ ${str}`);
           const nm55 = e.card && e.card.name;
           if (!nm55) continue;
           fi55++;
+          if (liuliEvt165.has(e)) {
+            try { get.smartBump("liuliSkip165"); } catch (x165a) { }
+            continue;
+          }
+          if (ATTK55.indexOf(nm55) >= 0) {
+            const sn165b = snapByEvt165.get(e);
+            const own55 = (sn165b && sn165b.own) || "";
+            if (own55 && own55 !== s55 && nm55 !== "jiedao") {
+              try { get.smartBump("nonTurnDmg165"); } catch (x165b) { }
+              continue;
+            }
+          }
           if (nm55 === "tao") {
             for (const t of e.targets || []) put55(T55, s55, keyOf(t), 1);
             continue;
@@ -13008,10 +13121,30 @@ ${str}`);
           if (!nm151) continue;
           if (AOE55.indexOf(nm151) >= 0) continue;
           if (nm151 === "jiedao") continue;
+          if (liuliEvt165.has(e)) {
+            fi151++;
+            try { get.smartBump("liuliSkip165"); } catch (x165c) { }
+            continue;
+          }
+          const sn151 = snapByEvt165.get(e);
+          const own151 = (sn151 && sn151.own) || "";
+          if (own151 && own151 !== keyOf(e.player) && ATTK55.indexOf(nm151) >= 0) {
+            fi151++;
+            try { get.smartBump("nonTurnDmg165"); } catch (x165d) { }
+            continue;
+          }
           let forced151 = false;
           try { forced151 = !!get.smartForceSrc(e); } catch (x151) { forced151 = false; }
           if (forced151) continue;
           fi151++;
+          let alt151 = null;
+          try {
+            if (sn151 && sn151.reach) {
+              const sel151 = {};
+              for (const st151 of e.targets || []) if (st151 && st151 !== e.player) sel151[keyOf(st151)] = 1;
+              alt151 = sn151.reach.filter((kk151) => kk151 !== keyOf(e.player) && !sel151[kk151]);
+            }
+          } catch (x165e) { alt151 = null; }
           for (const t151 of e.targets || []) {
             if (!t151 || t151 === e.player) continue;
             if (nm151 === "tao") acts151.push({ a: keyOf(e.player), t: keyOf(t151), k: "tao", ord: ri151 * 1000 + fi151 });
@@ -13030,13 +13163,18 @@ ${str}`);
               try { jh151 = !!get.smartJudgeHelp(e.player, t151, r); } catch (x151) { jh151 = false; }
               acts151.push({ a: keyOf(e.player), t: keyOf(t151), k: jh151 ? "help" : "harmCtrl", ord: ri151 * 1000 + fi151 });
             }
-            else if (ATTK55.indexOf(nm151) >= 0) acts151.push({ a: keyOf(e.player), t: keyOf(t151), k: "harm", ord: ri151 * 1000 + fi151 });
+            else if (ATTK55.indexOf(nm151) >= 0) acts151.push({ a: keyOf(e.player), t: keyOf(t151), k: "harm", ord: ri151 * 1000 + fi151, alt: alt151 });
             else if (CTRL55.indexOf(nm151) >= 0) acts151.push({ a: keyOf(e.player), t: keyOf(t151), k: "harmCtrl", ord: ri151 * 1000 + fi151 });
           }
         }
         for (const e of r.damage || []) {
           if (!e || !e.source || !e.player || e.source === e.player) continue;
           if ((e.num || 1) <= 0) continue;
+          const own151b = turnLog165[ri151 + 1] || "";
+          if (own151b && own151b !== keyOf(e.source)) {
+            try { get.smartBump("nonTurnDmg165"); } catch (x165f) { }
+            continue;
+          }
           let forced151b = false;
           try { forced151b = !!get.smartForceSrc(e); } catch (x151) { forced151b = false; }
           if (forced151b) continue;
@@ -13068,6 +13206,11 @@ ${str}`);
       }
       acts151.sort((x152, y152) => (x152.ord || 0) - (y152.ord || 0));
     } catch (x151) {
+    }
+    // 修165：缓存规则升级（打未定前提/流离/非回合伤害），旧局缓存整体作废一次后按新口径重算。
+    if (game && game._smartActDir165 !== 165) {
+      game._smartActDir165 = 165;
+      game._smartActDir151 = {};
     }
     // 修162（用户口径）：允许新行为先写缓存，但每次出现新行为时重新迭代身份并把新行为的缓存更新到最终方向；
     // 旧行为（已在缓存里的 key）只读缓存，不因后来有人死亡翻牌回溯改判。
@@ -13115,8 +13258,29 @@ ${str}`);
           if (lt === "zhu" || lt === "zhong") cls = "anti";
           else if (lt === "fan") cls = "pro";
           else if (lt === "" && a.k === "harm") {
-            cls = "pro";
-            try { get.smartBump("hitUnknownPro158"); } catch (x158p) { }
+            // 修165（用户口径）：打未定记忠必须有前提——当时能打忠/主却改打未定才记忠；
+            // 能打反却改打未定记反；两边都打不到（或两边都能打但选未定）不记行为。
+            if (!a.alt) {
+              cls = "pro";
+              try { get.smartBump("hitUnknownPro158"); } catch (x158p) { }
+            } else {
+              let canM165 = false, canF165 = false;
+              for (const ak165 of a.alt) {
+                const lk165 = ak165 === zk151 ? "zhu" : (labNow[ak165] || "");
+                if (lk165 === "zhu" || lk165 === "zhong") canM165 = true;
+                else if (lk165 === "fan") canF165 = true;
+              }
+              if (canM165 && !canF165) {
+                cls = "pro";
+                try { get.smartBump("hitUnknownPro158"); } catch (x158p) { }
+              } else if (canF165 && !canM165) {
+                cls = "anti";
+                try { get.smartBump("hitUnknownAnti165"); } catch (x165g) { }
+              } else {
+                cls = null;
+                try { get.smartBump("hitUnknownSkip165"); } catch (x165h) { }
+              }
+            }
           }
         } else if (a.k === "tao" || a.k === "help" || a.k === "tieUnlock") {
           if (lt === "zhu" || lt === "zhong") cls = "pro";
@@ -13258,7 +13422,7 @@ ${str}`);
           if (!e151) continue;
           if (pl151 === "pro") { e151.bad = 0; e151.good = Math.max(1, e151.good || 0); }
           else if (pl151 === "anti") { e151.good = 0; e151.bad = Math.max(2, e151.bad || 0); }
-          else if (pl151 === "dual") { e151.good = 1; e151.bad = 2; }
+          else if (pl151 === "dual") { e151.good = 1; e151.bad = 1; }
         }
       } catch (x151c) {
       }
@@ -13449,14 +13613,13 @@ ${str}`);
     // 定成中立 0，让「有敌人不打路人」那条闸门替他挡刀；反清完后没有敌人，0 分目标才会被小打。
     // 例外：他正在实打实地打我方，那就按敌人还手（「当前内是打己方的就可以打内」）。
     if (role === "nei") {
-      // 修151c（用户口径）：主忠反看内奸最近一条行动——最近帮反，主忠按收益可打（−3，过缓手线）；
-      // 最近帮主忠，主忠护着（+2.5）、反贼按敌对待（−3）。内奸嫌疑是否成立仍看历史积累。
-      try {
-        const engL151 = get.smartIdEngine();
-        const la151 = engL151 && engL151.last151 && engL151.last151[get.smartIdKey(to)];
-        if (la151 === "anti") return side === "M" ? -3.0 : 2.5;
-        if (la151 === "pro") return side === "M" ? 2.5 : -3.0;
-      } catch (x151l) {
+      // 修165（用户口径）：最后一次行为只用于把同侧翻成双面/进内奸嫌疑，不再二次拿来定主忠/反贼的态度方向。
+      // 内奸嫌疑统一按“中立偏威胁”处理：主忠 −3.2 防一手，反贼 0.0 不当作同伙也不主动敌视。
+      if (side === "F") return 0;
+      if (side === "M") {
+        let fans165 = 99;
+        try { fans165 = get.smartFansLeft(from); } catch (e165f) { fans165 = 99; }
+        if (fans165 > 0) return -3.2;
       }
       // 修130：反一清完，"排行认定的内"就是当前唯一目标，直接放开杀（−5）。
       // 原来看他有没实打实打我方，没打就给 0，于是反清完后主公顶着 5/5 满血也不收内。
