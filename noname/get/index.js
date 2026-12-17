@@ -10310,23 +10310,24 @@ ${str}`);
           s = 0;
         }
         const toss = (p.storage && p.storage.smartToss && p.storage.smartToss.pts) || 0;
-        return [Math.round(s * 100) / 100, Math.min(6, toss)];
+        // 修166（用户口径）：兜底点名也按态度逆转次数排第一序。
+        return [get.smartAttRev166(p) || 0, Math.round(s * 100) / 100, Math.min(6, toss)];
       };
       let best = null, bestKey = null, tie = false;
       for (const p of alive) {
-        const [s, t] = rank(p);
+        const [rv, s, t] = rank(p);
         if (!best) {
-          best = p; bestKey = [s, t]; tie = false;
+          best = p; bestKey = [rv, s, t]; tie = false;
           continue;
         }
-        if (s > bestKey[0] || (s === bestKey[0] && t > bestKey[1])) {
-          best = p; bestKey = [s, t]; tie = false;
-        } else if (s === bestKey[0] && t === bestKey[1]) {
+        if (rv > bestKey[0] || (rv === bestKey[0] && (s > bestKey[1] || (s === bestKey[1] && t > bestKey[2])))) {
+          best = p; bestKey = [rv, s, t]; tie = false;
+        } else if (rv === bestKey[0] && s === bestKey[1] && t === bestKey[2]) {
           tie = true;
         }
       }
       if (!best) return null;
-      if (bestKey[0] <= 0 && bestKey[1] <= 0) return null;
+      if (bestKey[0] <= 0 && bestKey[1] <= 0 && bestKey[2] <= 0) return null;
       if (tie) return null;
       // 认定结果写进日志：反贼清完这一刻，谁被直接定成内奸、为什么
       try {
@@ -10334,7 +10335,7 @@ ${str}`);
         game._smartNeiWiped = game._smartNeiWiped || {};
         if (!game._smartNeiWiped[key]) {
           game._smartNeiWiped[key] = 1;
-          get.smartLogEvent("内奸认定", viewer, "反贼已清，直接认定 " + (get.translation(best) || best.name) + "（嫌疑 " + bestKey[0] + " / 弃牌 " + bestKey[1] + "）");
+          get.smartLogEvent("内奸认定", viewer, "反贼已清，直接认定 " + (get.translation(best) || best.name) + "（逆转 " + bestKey[0] + " / 嫌疑 " + bestKey[1] + " / 弃牌 " + bestKey[2] + "）");
         }
       } catch (e) {
       }
@@ -11621,6 +11622,16 @@ ${str}`);
    * 缓存里按"受害者"分开记分量，smartTraitorScoreExcluding 可以把"打观察者自己"的那部分剔掉
    * （那部分已经由 smartHitMe 的 -5 计过，不能重复扣）。
    */
+  // 修166（用户口径）：读取全局记忆里的「态度逆转次数」（pro↔anti 切换累计）。
+  smartAttRev166(player) {
+    if (!player || !game) return 0;
+    const k = player.playerid || player.name || "";
+    try {
+      const m = game._smartAttRev166;
+      if (m && typeof m[k] === "number") return m[k];
+    } catch (e166) { }
+    return 0;
+  }
   smartTraitorScore(player, exclude) {
     try { if (get.smartNeiDeadPublic151 && get.smartNeiDeadPublic151()) return 0; } catch (e151) {
     }
@@ -13292,10 +13303,17 @@ ${str}`);
         // 修162：新行为本轮允许先写临时值，并在后续迭代覆盖成最终值；旧行为不覆盖。
         if (!cached158 && cache158 && (hasNewAct163 || !Object.prototype.hasOwnProperty.call(cache158, actKey158))) cache158[actKey158] = cls || "none";
         if (!cls) continue;
-        const s = st[a.a] || (st[a.a] = { last: null, placed: "" });
+        const s = st[a.a] || (st[a.a] = { last: null, placed: "", rev: 0 });
         if (!s.last) { s.last = cls; s.placed = cls; }
         else if (cls === s.last) { s.selected = 1; s.placed = cls; s.last = cls; }
-        else { s.placed = "dual"; s.last = cls; }
+        else {
+          // 修166（用户口径）：态度逆转次数（pro↔anti 每次切换 +1）写入全局记忆，
+          // 排位作为内奸嫌疑排位（序：pro→anti＝1，再回 pro＝2，同性质重复不增加）。
+          s.rev = (s.rev || 0) + 1;
+          s.placed = "dual";
+          s.last = cls;
+          try { get.smartBump("attRev166"); } catch (x166) { }
+        }
       }
       return st;
     };
@@ -13413,6 +13431,13 @@ ${str}`);
       try {
         const st151 = calcPlaced151(lab);
         placedFinal151 = st151;
+        const rev166m = {};
+        for (const p166 of all) if (p166) rev166m[keyOf(p166)] = 0;
+        for (const kk166 in st151) {
+          if (st151[kk166]) rev166m[kk166] = st151[kk166].rev || 0;
+        }
+        // 修166（用户口径）：全局记忆每个人的态度逆转次数，供内奸嫌疑排位读取。
+        game._smartAttRev166 = rev166m;
         for (const k in ev) {
           if (role[k]) continue;
           const s151 = st151[k];
@@ -13447,10 +13472,15 @@ ${str}`);
       else set.unknown.push(p);
     }
     // 规则4：既有忠的行动又有反的行动＝内奸嫌疑，取反复次数最多的那个
+    // 修166（用户口径）：内奸嫌疑排位按「态度逆转次数」优先；次数相同再看双面证据总量。
+    const revOf166 = (p) => {
+      const k166 = p && (p.playerid || p.name) || "";
+      return (game && game._smartAttRev166 && game._smartAttRev166[k166]) || 0;
+    };
     set.dual.sort((a, b) => {
       const ea = ev[keyOf(a)] || { good: 0, bad: 0 };
       const eb = ev[keyOf(b)] || { good: 0, bad: 0 };
-      return (eb.bad + eb.good) - (ea.bad + ea.good) || (eb.bad - ea.bad);
+      return (revOf166(b) - revOf166(a)) || ((eb.bad + eb.good) - (ea.bad + ea.good)) || (eb.bad - ea.bad);
     });
     let nei = null;
     if (plan.nei > preNei) {
@@ -13542,14 +13572,24 @@ ${str}`);
       }
     }
     // 修151a：把「内奸嫌疑（双面）」名单和每人最新一条行为的性质留给态度层用。
+    // 修166：名单本身也按态度逆转次数降序排列（与内奸嫌疑排位一致）。
     const neiSuspects151 = [];
     for (const p151 of set.dual) if (p151 && p151 !== nei) neiSuspects151.push(keyOf(p151));
     if (nei) neiSuspects151.push(keyOf(nei));
+    neiSuspects151.sort((x166, y166) => {
+      const rx = (game._smartAttRev166 && game._smartAttRev166[x166]) || 0;
+      const ry = (game._smartAttRev166 && game._smartAttRev166[y166]) || 0;
+      return (ry - rx) || String(x166).localeCompare(String(y166));
+    });
     const last151 = {};
     for (const kk151 in placedFinal151) {
       if (placedFinal151[kk151] && placedFinal151[kk151].last) last151[kk151] = placedFinal151[kk151].last;
     }
-    const out = { ver, role, ev, nei, plan, neiSuspects: neiSuspects151, last151 };
+    const rev166 = {};
+    for (const kk166 in placedFinal151) {
+      if (placedFinal151[kk166]) rev166[kk166] = placedFinal151[kk166].rev || 0;
+    }
+    const out = { ver, role, ev, nei, plan, neiSuspects: neiSuspects151, last151, rev166 };
 
     game._smartIdEng = out;
     return out;
@@ -14552,7 +14592,7 @@ ${str}`);
       for (const p of all) {
         if (!p) continue;
         const pp = get.smartTraitorParts(p);
-        bits.push((p.playerid || p.name) + ":" + (pp && pp.version || ""));
+        bits.push((p.playerid || p.name) + ":" + (pp && pp.version || "") + ":r" + get.smartAttRev166(p));
       }
       ver = side + "|" + (_status.globalHistory || []).length + "|" + bits.join("~");
     } catch (e) {
@@ -14756,9 +14796,14 @@ ${str}`);
       if (hm140 >= 3 && ln140 < 3) continue;
       // 实打反的人不像内。
       if ((x.s || 0) >= 2) continue;
-      neiCands140.push({ p: q, s: x.s || 0, lean: ln140 });
+      neiCands140.push({ p: q, s: x.s || 0, lean: ln140, rev: get.smartAttRev166(q) || 0 });
     }
-    neiCands140.sort((a, b) => (b.lean !== a.lean ? b.lean - a.lean : a.s - b.s));
+    // 修166（用户口径）：内奸嫌疑排位第一排序键＝态度逆转次数。
+    neiCands140.sort((a, b) => {
+      const rv166 = (b.rev || 0) - (a.rev || 0);
+      if (rv166) return rv166;
+      return (b.lean !== a.lean ? b.lean - a.lean : a.s - b.s);
+    });
     const lean0_140 = neiCands140.length ? neiCands140[0].lean : 0;
     const lean1_140 = neiCands140.length > 1 ? neiCands140[1].lean : 0;
     let neiClear130 = false;
@@ -14787,10 +14832,11 @@ ${str}`);
         } catch (e142) {
           hit142 = 0;
         }
-        pick142.push({ p: x142.p, s: x142.s || 0, lean: ln142, hit: hit142,
+        pick142.push({ p: x142.p, s: x142.s || 0, lean: ln142, hit: hit142, rev: get.smartAttRev166(x142.p) || 0,
           score: Math.round((ln142 * 3 + hit142 * 1.5) * 100) / 100 });
       }
-      pick142.sort((a, b) => (b.score !== a.score ? b.score - a.score
+      // 修166（用户口径）：排位第一排序键＝态度逆转次数。
+      pick142.sort((a, b) => (b.rev - a.rev) || (b.score !== a.score ? b.score - a.score
         : (b.lean !== a.lean ? b.lean - a.lean : a.s - b.s)));
       const best142 = pick142[0];
       if (best142 && best142.p) {
@@ -14952,8 +14998,10 @@ ${str}`);
     // 修142：打反的抵扣不能把「打主忠」的嫌疑一起抹掉。
     // 原来 s=5.6 一刀扣 2.8，把有打我方证据的人压回 0，排除法只能按 s 顺序选人，正好选错。
     // 现在抵扣先被嫌疑分抵消：susp 越高，抵扣越少，打主忠的证据不会被"打了很多反"洗掉。
-    const sCut = Math.min(3, Math.max(0, (s || 0) * 0.5 - Math.max(0, susp) * 0.8));
-    const v = Math.min(6, susp) + Math.min(3, gift * 1.5) - sCut;
+    let rev166 = 0;
+    try { rev166 = get.smartAttRev166(p) || 0; } catch (e166) { rev166 = 0; }
+    const sCut = Math.min(3, Math.max(0, (s || 0) * 0.5 - Math.max(0, susp + rev166) * 0.8));
+    const v = Math.min(6, susp) + Math.min(3, gift * 1.5) - sCut + rev166;
     return Math.round(Math.max(0, v) * 100) / 100;
   }
   // 修96：本视角排行认定的明确内奸（没有明确目标时返回 null）

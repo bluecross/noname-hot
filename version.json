@@ -1,19 +1,19 @@
 {
-  "ver": "3.0.95",
-  "note": "3.0.95 热更（修165 末次行为不再双重计入 + 流离/非回合伤害不计身份行为 + 打未定需看当时可打目标）",
-  "built": "2026-12-17 10:34:15",
+  "ver": "3.0.96",
+  "note": "3.0.96 热更（修166 全局记忆每人态度逆转次数，逆转次数排位作为内奸嫌疑排位）",
+  "built": "2026-12-17 10:53:05",
   "files": {
     "noname/get/index.js": {
-      "sha256": "104e6ac7ff0fd6322550abe23ad23731a31adf4a9b815c536d3bf0b9fb2d1be1",
-      "size": 896406
+      "sha256": "2a4bdbdf5eb133e73a777e8a4aef8984311efc5195415782155cc4bcf4847422",
+      "size": 899172
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "04246d534dfedde16f93c2c68677db1d83bce190fae531f5824826ce2da1a114",
-      "size": 21505
+      "sha256": "4e7d0af1054896877fe5ee9548a72fe5e0ad4efcb1a4e8a1bf835da483728240",
+      "size": 21960
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",
