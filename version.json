@@ -1,19 +1,19 @@
 {
-  "ver": "3.1.8",
-  "note": "3.1.8 热更（修176 行为判定不回溯：旧行为只读首次缓存）",
-  "built": "2026-12-17 22:01:03",
+  "ver": "3.1.9",
+  "note": "3.1.9 热更（修177 回合开始某方差1人满额时跳过对未知身份者的行为记录）",
+  "built": "2026-12-17 22:30:35",
   "files": {
     "noname/get/index.js": {
-      "sha256": "ca07c5fa46e26fca59e3adb85cb36cf56e838471900c5d803aff0eea625a00bf",
-      "size": 920217
+      "sha256": "e69d0160fb5ca99e9fdbf2678ef879a3f9bf7d8829749a232def8ec9909de6f2",
+      "size": 923119
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "4de2259681114ddc60ab31cd031ed082ee3945819318e86d98b049b474b78dc3",
-      "size": 28850
+      "sha256": "6bfcdda0dc141a29120ccf9f8296c697734a9ac1d5f188e13a39a17d6878b7ba",
+      "size": 29639
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",

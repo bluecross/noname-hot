@@ -7090,10 +7090,37 @@ ${str}`);
           if (nm165 === tn165 || q165.name === tn165) { tp165 = q165; break; }
         }
         if (tp165) {
+          const hKey177 = (_status.globalHistory || []).length;
           const tl165 = game._smartTurnLog || (game._smartTurnLog = {});
-          tl165[(_status.globalHistory || []).length] = get.smartIdKey(tp165);
+          tl165[hKey177] = get.smartIdKey(tp165);
           game._smartTurnCur = get.smartIdKey(tp165);
           game._smartTurnUseSeen = "";
+          // 修177（用户口径）：记下回合开始这一刻的已知身份快照。
+          // 若忠/反某一方只差 1 人就满额，本回合行动者若恰好是该势力末位，
+          // 他自己就能推出其余未知者全是敌人，本回合针对未知身份者的行为不记。
+          try {
+            const qmin177 = game._smartTurnQuotaSnap || (game._smartTurnQuotaSnap = {});
+            const eng177q = get.smartIdEngine && get.smartIdEngine();
+            const plan177q = get.smartIdPlan ? get.smartIdPlan() : null;
+            if (eng177q && eng177q.role && plan177q) {
+              const known177q = {};
+              let zc177q = 0, fc177q = 0, nc177q = 0;
+              for (const k177q in eng177q.role) {
+                const r177q = eng177q.role[k177q];
+                if (r177q === "zhu" || r177q === "zhong" || r177q === "fan" || r177q === "nei") known177q[k177q] = r177q;
+                if (r177q === "zhong") zc177q++;
+                else if (r177q === "fan") fc177q++;
+                else if (r177q === "nei") nc177q++;
+              }
+              const skip177q = !!((plan177q.zhong > 1 && zc177q === plan177q.zhong - 1) ||
+                (plan177q.fan > 1 && fc177q === plan177q.fan - 1));
+              qmin177[hKey177] = {
+                known: known177q, zc: zc177q, fc: fc177q, nc: nc177q,
+                pz: plan177q.zhong || 0, pf: plan177q.fan || 0, pn: plan177q.nei || 0,
+                skipUnknown: skip177q
+              };
+            }
+          } catch (x177q) { }
         }
       }
       if (game && text.indexOf("进入了出牌阶段") >= 0) {
@@ -13502,6 +13529,22 @@ ${str}`);
       game._smartActDir176 = 176;
       game._smartActDir151 = {};
     }
+    // 修177（用户口径）：回合开始时忠/反有一方只差 1 人就满额时，本回合针对未知身份者的行为不记录，
+    // 只记录对已知身份人员的行为。缓存版本升一次，旧缓存按新口径重算。
+    if (game && game._smartActDir177 !== 177) {
+      game._smartActDir177 = 177;
+      game._smartActDir151 = {};
+    }
+    const turnQuota177 = (game && game._smartTurnQuotaSnap) || {};
+    const quotaSnapOfOrd177 = (ord) => {
+      try { return turnQuota177[Math.floor((ord || 0) / 1000) + 1] || null; } catch (x177a) { return null; }
+    };
+    const skipUnknown177 = (a) => {
+      if (!a || a.t === zk151) return false;
+      const sq177 = quotaSnapOfOrd177(a.ord);
+      if (!sq177 || !sq177.skipUnknown) return false;
+      return !(sq177.known && Object.prototype.hasOwnProperty.call(sq177.known, a.t));
+    };
     // 修162（用户口径）：允许新行为先写缓存，但每次出现新行为时重新迭代身份并把新行为的缓存更新到最终方向；
     // 旧行为（已在缓存里的 key）只读缓存，不因后来有人死亡翻牌回溯改判。
     const cachePre162 = game && (game._smartActDir151 || (game._smartActDir151 = {}));
@@ -13519,9 +13562,12 @@ ${str}`);
       const discCls153 = {};
       const discOwner153 = {};
       const discKnown153 = {};
+      const discEligible177 = {};
       for (const a153 of acts151) {
         if (!a153 || a153.k !== "disc" || !a153.g) continue;
+        if (skipUnknown177(a153)) continue;
         if (!Object.prototype.hasOwnProperty.call(discOwner153, a153.g)) discOwner153[a153.g] = a153.a;
+        discEligible177[a153.g] = 1;
         const lt153 = a153.t === zk151 ? "zhu" : (labNow[a153.t] || "");
         if (lt153 !== "zhu" && lt153 !== "zhong" && lt153 !== "fan") continue;
         discKnown153[a153.g] = 1;
@@ -13530,6 +13576,7 @@ ${str}`);
         discCls153[a153.g] = !cur153 ? c153 : (cur153 === c153 ? c153 : "mixed");
       }
       for (const g153 in discOwner153) {
+        if (!discEligible177[g153]) continue;
         const owner153 = discOwner153[g153];
         const dc153 = discCls153[g153];
         if (dc153 === "mixed") {
@@ -13555,6 +13602,11 @@ ${str}`);
         if (!a || !a.a || !a.t) continue;
         if (a.a === zk151) continue;
         const actKey158 = (a.k || "") + "|" + a.a + "|" + a.t + "|" + (a.ord || 0);
+        // 修177：回合开始已有某方差 1 人满额 → 对未知身份者的行为整条不记（缓存 none）。
+        if (skipUnknown177(a)) {
+          if (cache158) cache158[actKey158] = "none";
+          continue;
+        }
         const lt = a.t === zk151 ? "zhu" : (labNow[a.t] || "");
         let cls = null;
         let cached158 = false;
