@@ -10583,6 +10583,44 @@ ${str}`);
   }
   smartNoteDiscard(player, cards) {
     if (lib.smartAI === false || !player || !player.storage || !game || !game.zhu) return;
+    // 修171d（用户口径）：两类弃牌不再作为弃牌方向/摆烂证据：
+    // ① 手牌溢出被迫弃 ≥2 张（不是主动选择留哪张打哪张）；
+    // ② 本回合已经打过反（剩下的攻击牌是溢出，不是不敢打反）。
+    let skip171 = false, overflow171 = false, hitFanTurn171 = false;
+    try {
+      const n171 = (cards || []).length;
+      let after171 = 0;
+      try { after171 = typeof player.countCards === "function" ? player.countCards("h") : 0; } catch (x171) { after171 = 0; }
+      const before171 = after171 + n171;
+      const cap171 = Math.max(0, player.hp || 0);
+      if (n171 >= 2 && before171 > cap171) {
+        skip171 = true;
+        overflow171 = true;
+      }
+      if (!skip171 && game._smartTurnCur === get.smartIdKey(player)) {
+        const hist171 = (typeof _status !== "undefined" && _status.globalHistory) || [];
+        const cur171 = hist171[hist171.length - 1] || {};
+        for (const e171 of (cur171.useCard || [])) {
+          if (!e171 || e171.player !== player) continue;
+          for (const tg171 of (e171.targets || [])) {
+            let sf171 = false;
+            try { sf171 = get.smartEvidenceSide(tg171) === "F" || get.smartIdRoleOf(tg171) === "fan"; } catch (xf171) { sf171 = false; }
+            if (sf171) { skip171 = true; hitFanTurn171 = true; break; }
+          }
+          if (skip171) break;
+        }
+      }
+    } catch (e171) {
+    }
+    if (skip171) {
+      try { get.smartBump(overflow171 ? "discOverflowSkip171" : "discHitFanSkip171"); } catch (e171b) {
+      }
+      try {
+        if (get.smartLogEvent) get.smartLogEvent("弃牌方向豁免", player, overflow171 ? "手牌溢出被迫弃牌，不计方向" : "本回合已打过反，不计方向");
+      } catch (e171c) {
+      }
+      return;
+    }
     get.smartNoteToss(player, cards);
     // 修158a：主公身上有八卦阵/仁王盾/藤甲时，杀本来就不划算（反贼也会弃杀），
     // 这种弃杀不能当成「不想打主公」的忠向证据；只弃杀时整条弃牌取证跳过。
@@ -13629,10 +13667,11 @@ ${str}`);
       const e = ev[keyOf(p)] || { good: 0, bad: 0 };
       const mixDual171 = !!(placedFinal151[keyOf(p)] && placedFinal151[keyOf(p)].mixedDual);
       // 单条软证据（一次铁索 / 一次弃牌 0.5 分）不足以定性，至少凑够 1 分才进忠/反
+      // 修171e：mixed 只是“无单向证据时的候选”，不能覆盖已有的忠/反单向证据。
       if (e.good >= 1 && e.bad >= 1) set.dual.push(p);
-      else if (mixDual171) set.dual.push(p);
-      else if (e.bad >= 1) set.fan.push(p);
       else if (e.good >= 1) set.zhong.push(p);
+      else if (e.bad >= 1) set.fan.push(p);
+      else if (mixDual171) set.dual.push(p);
       else set.unknown.push(p);
     }
     // 规则4：既有忠的行动又有反的行动＝内奸嫌疑，取反复次数最多的那个
@@ -13818,12 +13857,21 @@ ${str}`);
     // 例外：他正在实打实地打我方，那就按敌人还手（「当前内是打己方的就可以打内」）。
     if (role === "nei") {
       // 修165（用户口径）：最后一次行为只用于把同侧翻成双面/进内奸嫌疑，不再二次拿来定主忠/反贼的态度方向。
-      // 内奸嫌疑统一按“中立偏威胁”处理：主忠 −3.2 防一手，反贼 0.0 不当作同伙也不主动敌视。
+      // 修171f（用户口径）：主忠对内奸/内奸嫌疑的态度加入局势因素——反占优时内是暂时盟友（拉正），
+      // 均势轻度提防，主忠明显占优才按威胁压制（−3.2）。反贼视角仍为 0。
       if (side === "F") return 0;
       if (side === "M") {
         let fans165 = 99;
         try { fans165 = get.smartFansLeft(from); } catch (e165f) { fans165 = 99; }
-        if (fans165 > 0) return -3.2;
+        if (fans165 > 0) {
+          let sit171 = 0;
+          try { sit171 = get.smartSituation(from) || 0; } catch (e171s) { sit171 = 0; }
+          let att171 = -1.2 - sit171 * 2.0;
+          att171 = Math.max(-3.2, Math.min(1.2, att171));
+          try { get.smartBump("neiSitu171"); } catch (e171b) {
+          }
+          return Math.round(att171 * 100) / 100;
+        }
       }
       // 修130：反一清完，"排行认定的内"就是当前唯一目标，直接放开杀（−5）。
       // 原来看他有没实打实打我方，没打就给 0，于是反清完后主公顶着 5/5 满血也不收内。
