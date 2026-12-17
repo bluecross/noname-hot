@@ -13496,6 +13496,12 @@ ${str}`);
       game._smartActDir165 = 165;
       game._smartActDir151 = {};
     }
+    // 修176（用户口径）：任何行为一律不回溯。旧缓存清一次后，新局每条行为在首次出现时按当时身份定格，此后永不改判；
+    // 逆转/内奸候选只比较同一个发起人自己的行为序列。
+    if (game && game._smartActDir176 !== 176) {
+      game._smartActDir176 = 176;
+      game._smartActDir151 = {};
+    }
     // 修162（用户口径）：允许新行为先写缓存，但每次出现新行为时重新迭代身份并把新行为的缓存更新到最终方向；
     // 旧行为（已在缓存里的 key）只读缓存，不因后来有人死亡翻牌回溯改判。
     const cachePre162 = game && (game._smartActDir151 || (game._smartActDir151 = {}));
@@ -13542,6 +13548,7 @@ ${str}`);
       }
       // 修162：新行为（newActs162）每轮迭代都重算并覆盖缓存，最终轮的值即收敛后的方向；
       // 旧行为（非 newActs162）只读缓存，不回溯重算。
+      // 修176（用户口径）：去掉修163「有新行为就全部重算」——旧行为不管场上出现多少新动作都只读首次写下的缓存。
       // 同时按用户口径：伤害牌（杀/决斗/火攻等）没用在主身上、而打在身份未定的人身上 → 记忠向（pro）。
       const cache158 = game && (game._smartActDir151 || (game._smartActDir151 = {}));
       for (const a of acts151) {
@@ -13551,9 +13558,9 @@ ${str}`);
         const lt = a.t === zk151 ? "zhu" : (labNow[a.t] || "");
         let cls = null;
         let cached158 = false;
-        // 修163（用户口径）：只要出现新行为，就对全部行为按最新身份重算并覆盖缓存；
-        // 只有死亡翻牌/体力变化等没有新行为时，才沿用缓存不回溯。
-        if (cache158 && !hasNewAct163 && Object.prototype.hasOwnProperty.call(cache158, actKey158)) {
+        const isNew158 = !!(newActs162[actKey158]);
+        // 修176：已缓存的旧行为永远只读缓存；只有本次新出现的行为在迭代内反复求值，直到写入最终方向。
+        if (cache158 && !isNew158 && Object.prototype.hasOwnProperty.call(cache158, actKey158)) {
           cached158 = true;
           const cv158 = cache158[actKey158];
           cls = (cv158 === "pro" || cv158 === "anti") ? cv158 : null;
@@ -13593,7 +13600,8 @@ ${str}`);
           if (dc153 === "pro" || dc153 === "anti") cls = dc153;
         }
         // 修162：新行为本轮允许先写临时值，并在后续迭代覆盖成最终值；旧行为不覆盖。
-        if (!cached158 && cache158 && (hasNewAct163 || !Object.prototype.hasOwnProperty.call(cache158, actKey158))) cache158[actKey158] = cls || "none";
+        // 修176：只有本次新出现的行为写入缓存；已存在的旧行为永不改写。
+        if (!cached158 && cache158 && (isNew158 || !Object.prototype.hasOwnProperty.call(cache158, actKey158))) cache158[actKey158] = cls || "none";
         if (!cls) continue;
         const s = st[a.a] || (st[a.a] = { last: null, placed: "", rev: 0 });
         if (!s.last) { s.last = cls; s.placed = cls; }
