@@ -7333,9 +7333,24 @@ ${str}`);
   }
   /** 热更自带版本号：APK 里的 game/update.js 换不掉，界面版本与更新说明由这里接管 */
   smartHotBannerVer() {
+    // 修170：版本号/更新说明不再写死 3.0.83，直接跟随当前热更版本与 update.js 的 changeLog。
+    try {
+      const hot = get.smartHotVersion();
+      if (hot) return String(hot);
+      const u = window.noname_update;
+      if (u && u.version) return String(u.version);
+    } catch (e) {
+    }
     return "3.0.83";
   }
   smartHotBannerLog() {
+    try {
+      const u = window.noname_update;
+      if (u && Array.isArray(u.changeLog) && u.changeLog.length) {
+        return u.changeLog.slice();
+      }
+    } catch (e) {
+    }
     return [
 	"※ 3.0.83-hot（修150a/b/c：死反登记不再粘旧推断；内亡闸门前置；主内单挑必开打）※",
 	"修150a【标潘凤是内却算成反清完】：smartFanDeadTally 的 rec.fan 原来一记上就永不清除——标潘凤(内)活着时被身份引擎定成 fan 记 fan:true，死后公开身份是 nei 仍被算作死反，死反 3+他=4 达配额 → smartFansWiped 误判「反贼已清」。现在阵亡/亮明的人一律以公开身份覆盖 rec.fan。",
@@ -7620,7 +7635,13 @@ ${str}`);
     try {
       const s = localStorage.getItem("noname_hot_source");
       if (s) {
-        return [String(s).replace(/\/+$/, "")];
+        const c = String(s).replace(/\/+$/, "");
+        const defs = get.smartHotDefaultSources();
+        // 修170：用户存的源如果是默认三源之一，仍保留其余源做兜底（CDN 会缓存旧版本）
+        if (defs.indexOf(c) >= 0) {
+          return [c].concat(defs.filter((x) => x !== c));
+        }
+        return [c];
       }
     } catch (e) {
     }
@@ -7711,7 +7732,39 @@ ${str}`);
     if (!entries.length) throw new Error("没找到可用的文件（需要 " + get.smartHotFiles().join(" / ") + "）");
     return await get.smartHotWrite(entries, ver, note);
   }
-  /** 从更新源（静态文件站：GitHub/Gitee raw、OSS 都行）拉 version.json + 3 个 js */
+  smartHotCmpVer(a, b) {
+    const pa = String(a || "").split(".").map((x) => parseInt(x, 10) || 0);
+    const pb = String(b || "").split(".").map((x) => parseInt(x, 10) || 0);
+    for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+      const x = pa[i] || 0, y = pb[i] || 0;
+      if (x !== y) return x > y ? 1 : -1;
+    }
+    return 0;
+  }
+  async smartHotBestSource() {
+    const bases = get.smartHotSources();
+    const stamp = "?t=" + Date.now();
+    const all = [];
+    for (const base of bases) {
+      try {
+        const txt = await get.smartHotReadText(base + "/version.json" + stamp);
+        const man = JSON.parse(txt);
+        all.push({ base: base, man: man, ver: String(man && man.ver || ""), note: String(man && man.note || "") });
+      } catch (e) {
+        all.push({ base: base, err: String(e && e.message || e), ver: "" });
+      }
+    }
+    let best = null;
+    for (const x of all) {
+      if (!x.ver) continue;
+      if (!best || get.smartHotCmpVer(x.ver, best.ver) > 0) best = x;
+    }
+    if (!best) {
+      throw new Error("所有更新源都读不到 version.json：" + all.map((x) => x.base + " " + (x.err || "无版本号")).join("；"));
+    }
+    return { best: best, all: all };
+  }
+  /** 从更新源（静态文件站：GitHub/Gitee raw、OSS 都行）拉 version.json + 文件 */
   async smartHotFromURL(base) {
     base = String(base || get.smartHotSource()).replace(/\/+$/, "");
     const stamp = "?t=" + Date.now();
@@ -8120,22 +8173,19 @@ ${str}`);
       return b;
     };
     btn("从网络更新", async () => {
-      const bases = get.smartHotSources();
-      let lastErr = null;
-      for (const base of bases) {
-        get.smartHotSay("更新源：" + base);
-        try {
-          const man = await get.smartHotFromURL(base);
-          get.smartHotSay("已写入 " + man.files.length + " 个文件" + (man.ver ? "，版本 " + man.ver : ""));
-          get.smartHotSay("正在重启游戏…");
-          setTimeout(() => location.reload(), 900);
-          return;
-        } catch (e) {
-          lastErr = e;
-          get.smartHotSay("这个源不行：" + (e && e.message || e));
-        }
+      try {
+        get.smartHotSay("正在检查全部更新源…");
+        const pick = await get.smartHotBestSource();
+        get.smartHotSay("各源版本：" + pick.all.map((x) => x.base.split("/").slice(-2).join("/") + "=" + (x.ver || "失败")).join("　"));
+        const base = pick.best.base;
+        get.smartHotSay("选用更新源：" + base + "（版本 " + pick.best.ver + "）");
+        const man = await get.smartHotFromURL(base);
+        get.smartHotSay("已写入 " + man.files.length + " 个文件" + (man.ver ? "，版本 " + man.ver : ""));
+        get.smartHotSay("正在重启游戏…");
+        setTimeout(() => location.reload(), 900);
+      } catch (e) {
+        get.smartHotSay("更新失败：" + (e && e.message || e));
       }
-      get.smartHotSay("全部源都失败：" + (lastErr && lastErr.message || lastErr || "未知"));
     }, true);
     btn("本地 zip 导入", () => {
       const input = document.createElement("input");

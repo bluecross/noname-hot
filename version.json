@@ -1,19 +1,19 @@
 {
-  "ver": "3.0.99",
-  "note": "3.0.99 热更（修169 内奸嫌疑排行与态度锚点 engine.neiSuspects 同步）",
-  "built": "2026-12-17 12:33:12",
+  "ver": "3.1.0",
+  "note": "3.1.0 热更（修170 更新源按最高版本选择 + 更新说明动态读取）",
+  "built": "2026-12-17 12:43:12",
   "files": {
     "noname/get/index.js": {
-      "sha256": "867b1b2fda595ebd2af65fd1ec08110946e25b20a7f7c22d160187dd7c522557",
-      "size": 903041
+      "sha256": "9a521b22f9e89a1b280554feacec8f9ff32d7f28efb6f3b5dc2f4656d7caeb27",
+      "size": 905181
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "51f254af5eef590902f7280f784a6b6099e9ed6a705d756da6c381d40572c4f9",
-      "size": 23370
+      "sha256": "510cd17627f57fd37f40ea360a42853d704d3bff4be89446c3135792357fc898",
+      "size": 23942
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",

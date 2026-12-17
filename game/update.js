@@ -1,7 +1,10 @@
 window.noname_update = {
-	version: "3.0.99",
+	version: "3.1.0",
 	update: "AI",
 	changeLog: [
+		"※ 3.1.0-hot（修170 更新源不再被 CDN 旧版本卡死 + 更新说明动态读取）※",
+		"修170a：网络更新不再“第一个源成功就停”，而是同时检查所有更新源（jsDelivr / GitHub raw / ghproxy），按版本号选最高的那个再下载；用户保存的默认源只作为优先顺序，仍保留其余源兜底。",
+		"修170b：smartHotBannerVer/smartHotBannerLog 不再写死 3.0.83 与旧说明，改为动态读取当前热更版本和 update.js 的 changeLog；日志面板会显示各源实际版本与最终选用源。",
 		"※ 3.0.99-hot（修169 内奸嫌疑排行与态度锚点同步）※",
 		"修169：日志【内奸嫌疑排行】现在直接读取 attitude 层实际生效的 engine.neiSuspects 名单，同步显示每个被按 −3.20 锚定的人及其态度逆转次数；弃牌取证 smartToss 排行保留，二者不再出现“排行暂无但锚点已按内奸嫌疑处理”的自相矛盾。",
 		"※ 3.0.98-hot（修168 封死原版身份泄漏：角色概率不再读目标对主公的真实态度）※",
