@@ -1,19 +1,19 @@
 {
-  "ver": "3.1.6",
-  "note": "3.1.6 热更（修174 去掉身份第七条，人数超出不再改判）",
-  "built": "2026-12-17 20:48:28",
+  "ver": "3.1.7",
+  "note": "3.1.7 热更（修175 立场档位进入收益：敌人 > 未定 > 同伙）",
+  "built": "2026-12-17 21:19:01",
   "files": {
     "noname/get/index.js": {
-      "sha256": "02ed4e4addb0fe92b615b6a587310ff889a8ef126faeebcecba67bd21b06d5b6",
-      "size": 915917
+      "sha256": "f8e70e94a90751ac882dbc0463842e4fa6835e78e9fd9961f2be6c8d7b1fc11b",
+      "size": 919598
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "2e1898441df8a25d247287714416ef4bbe463402e5ad7a1bbb3d38a895340453",
-      "size": 27387
+      "sha256": "83e932fc1aef4bc9efa2a3995f0f800a994ab79528b19495362ffc2526af15ed",
+      "size": 28025
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",

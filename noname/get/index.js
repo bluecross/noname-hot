@@ -19536,6 +19536,15 @@ ${str}`);
         return -30;
       }
     }
+    if (lib.smartAI !== false && !linking && target && target !== player && typeof card === "object" && player && (!player2 || player2 === player)) {
+      try {
+        const viewer175 = player2 || player;
+        let att175 = 0;
+        try { att175 = cache.get.attitude(viewer175, target); } catch (e175a) { att175 = 0; }
+        final = get.smartStanceScore175(viewer175, target, card, final, result2, att175);
+      } catch (e175c) {
+      }
+    }
     return final;
   }
   cacheEffect(target, card, player, player2, isLink) {
@@ -19591,6 +19600,51 @@ ${str}`);
     try { get.smartBump("expAtt163"); } catch (e) {
     }
     return raw * conf;
+  }
+  // 修175（用户口径）：立场档位进最终收益——杀敌人 > 杀未定 > 杀同伙。
+  // 不重写原版 result/result2 与技能、血量、手牌、距离、连锁、集火等算法；只在所有收益都算完后，
+  // 对定向害牌（杀/决斗/火攻/挑衅/顺拆乐兵等）做档位隔离：档位分 + 封顶 ±3 的战术分。
+  // 各档区间严格不重叠（18±3 / 11±3 / 4±3 / -11±3 / -18±3），所以任何战术加成都不能把
+  // 未定或同伙抬到敌人之上；档位内部仍按原 final 的 tanh 单调排序，保留原版收益判断。
+  smartStanceScore175(viewer, target, card, final, result2, att) {
+    if (lib.smartAI === false || !viewer || !target || target === viewer) return final;
+    if (!game || !game.zhu) return final;
+    if (typeof final !== "number" || !isFinite(final)) return final;
+    let nm = "";
+    if (typeof card === "string") nm = card;
+    else if (card && typeof card === "object") nm = card.name || "";
+    const list175 = ["sha", "huosha", "leisha", "bingsha", "juedou", "huogong", "qizha", "jinglei", "tiaoxin", "guohe", "shunshou", "lebu", "bingliang"];
+    if (list175.indexOf(nm) < 0) return final;
+    // 原版判定这张牌对目标本来没有效果（免疫/无效等）就保持原值，不硬抬成正分。
+    if (typeof result2 !== "number" || Math.abs(result2) < 1e-9) return final;
+    // 拆/顺判定区（乐/兵/闪电）或顺白银狮子是帮忙解控，保留原版与 152e 的结果，不按害牌压。
+    if (nm === "guohe" || nm === "shunshou") {
+      let help175 = false;
+      try {
+        if (typeof target.getCards === "function") {
+          const jn175 = (target.getCards("j") || []).map((c) => c && c.name);
+          help175 = jn175.indexOf("lebu") >= 0 || jn175.indexOf("bingliang") >= 0 || jn175.indexOf("shandian") >= 0;
+        }
+        if (!help175 && nm === "shunshou" && typeof get.smartLionGift === "function") {
+          help175 = get.smartLionGift(viewer, target) > 0;
+        }
+      } catch (e175h) {
+        help175 = false;
+      }
+      if (help175) return final;
+    }
+    const a175 = typeof att === "number" && isFinite(att) ? att : 0;
+    let base175 = 4; // 未定：中等正收益（没有明确敌人时可试探/出手）
+    if (a175 <= -5) base175 = 18; // 硬敌
+    else if (a175 <= -0.5) base175 = 11; // 软敌
+    else if (a175 < 0.5) base175 = 4; // 未定
+    else if (a175 < 2.5) base175 = -11; // 软同伙
+    else base175 = -18; // 硬同伙
+    const tac175 = 3 * Math.tanh(final / 12);
+    const out175 = Math.round((base175 + tac175) * 100) / 100;
+    try { get.smartBump("stanceRank175"); } catch (e175b) {
+    }
+    return out175;
   }
   effect(target, card, player, player2, linking) {
     const cache = CacheContext.requireCacheContext();
@@ -20166,6 +20220,15 @@ ${str}`);
             }
           }
         }
+      }
+    }
+    if (lib.smartAI !== false && !linking && target && target !== player && typeof card === "object" && player && (!player2 || player2 === player)) {
+      try {
+        const viewer175 = player2 || player;
+        let att175 = 0;
+        try { att175 = cache.get.attitude(viewer175, target); } catch (e175a) { att175 = 0; }
+        final = get.smartStanceScore175(viewer175, target, card, final, result2, att175);
+      } catch (e175c) {
       }
     }
     // 修55：把"这张牌打谁"的候选评估记下来，一局里只留最近 6 组、每组最多 12 个候选。
