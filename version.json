@@ -1,19 +1,19 @@
 {
-  "ver": "3.1.3",
-  "note": "3.1.3 热更（修171d-f 弃牌方向豁免 + 主忠对内按局势表态 + mixed 不覆盖单向证据）",
-  "built": "2026-12-17 16:25:59",
+  "ver": "3.1.4",
+  "note": "3.1.4 热更（修172 弃牌行为按本回合是否已表态判定）",
+  "built": "2026-12-17 16:45:41",
   "files": {
     "noname/get/index.js": {
-      "sha256": "5c8fe401b6f1835068757031c35e9abf9c9d7a235f1de48267f4aea51dae4348",
-      "size": 912047
+      "sha256": "848db3fe8e38f445cd6f5ca80b45ca3e57f2381b0fbb9de14d20ac28fcf8bb5b",
+      "size": 914112
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "239f4b7474393fed45ca79fce32fd5a8c7efefbd308d5498b0aa16e147ca1058",
-      "size": 25759
+      "sha256": "7299ab7cc6ad5f4660bcc7be8a6d29023b04b3f92134d47c268adf68b5b30565",
+      "size": 26289
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",

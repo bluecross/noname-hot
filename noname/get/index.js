@@ -10581,43 +10581,90 @@ ${str}`);
     } catch (e) {
     }
   }
-  smartNoteDiscard(player, cards) {
-    if (lib.smartAI === false || !player || !player.storage || !game || !game.zhu) return;
-    // 修171d（用户口径）：两类弃牌不再作为弃牌方向/摆烂证据：
-    // ① 手牌溢出被迫弃 ≥2 张（不是主动选择留哪张打哪张）；
-    // ② 本回合已经打过反（剩下的攻击牌是溢出，不是不敢打反）。
-    let skip171 = false, overflow171 = false, hitFanTurn171 = false;
+  /**
+   * 修172（用户口径）：本回合是否已经做过「明显倾向行为」。
+   * 只认当前回合里公开、带明确目标的站边动作：打/控忠主或反、桃救忠主/反、铁索连/解已定性目标等；
+   * 无中生有、摸牌、装备、无明确目标或目标身份未定的动作不算表态。
+   * 只看公开推断身份（主公公开；其余读引擎/公开行为立场），不读真实底牌。
+   */
+  smartTurnHasStance172(player) {
+    if (!player || !game) return false;
     try {
-      const n171 = (cards || []).length;
-      let after171 = 0;
-      try { after171 = typeof player.countCards === "function" ? player.countCards("h") : 0; } catch (x171) { after171 = 0; }
-      const before171 = after171 + n171;
-      const cap171 = Math.max(0, player.hp || 0);
-      if (n171 >= 2 && before171 > cap171) {
-        skip171 = true;
-        overflow171 = true;
-      }
-      if (!skip171 && game._smartTurnCur === get.smartIdKey(player)) {
-        const hist171 = (typeof _status !== "undefined" && _status.globalHistory) || [];
-        const cur171 = hist171[hist171.length - 1] || {};
-        for (const e171 of (cur171.useCard || [])) {
-          if (!e171 || e171.player !== player) continue;
-          for (const tg171 of (e171.targets || [])) {
-            let sf171 = false;
-            try { sf171 = get.smartEvidenceSide(tg171) === "F" || get.smartIdRoleOf(tg171) === "fan"; } catch (xf171) { sf171 = false; }
-            if (sf171) { skip171 = true; hitFanTurn171 = true; break; }
+      const pk172 = get.smartIdKey(player);
+      if (game._smartTurnCur && game._smartTurnCur !== pk172) return false;
+      const hist172 = (typeof _status !== "undefined" && _status.globalHistory) || [];
+      const cur172 = hist172[hist172.length - 1] || {};
+      let eng172 = null;
+      try { eng172 = get.smartIdEngine ? get.smartIdEngine() : null; } catch (x172e) { eng172 = null; }
+      const sideOf172 = (tg172) => {
+        if (!tg172 || tg172 === player) return "";
+        if (tg172 === game.zhu) return "M";
+        try {
+          const rr172 = eng172 && eng172.role && eng172.role[get.smartIdKey(tg172)];
+          if (rr172 === "fan") return "F";
+          if (rr172 === "zhong" || rr172 === "mingzhong" || rr172 === "zhu") return "M";
+        } catch (x172r) {
+        }
+        try {
+          const es172 = get.smartEvidenceSide ? get.smartEvidenceSide(tg172) : "?";
+          if (es172 === "M" || es172 === "F") return es172;
+        } catch (x172s) {
+        }
+        return "";
+      };
+      const dir172 = {
+        sha: 1, huosha: 1, leisha: 1, bingsha: 1, juedou: 1, huogong: 1, jiedao: 1, qizha: 1, jinglei: 1, tiaoxin: 1,
+        guohe: 1, shunshou: 1, lebu: 1, bingliang: 1, tao: 1, tiesuo: 1
+      };
+      for (const e172 of (cur172.useCard || [])) {
+        if (!e172 || e172.player !== player || !e172.card) continue;
+        const nm172 = e172.card.name;
+        if (!nm172 || !dir172[nm172]) continue;
+        for (const tg172 of (e172.targets || [])) {
+          if (sideOf172(tg172)) {
+            try { get.smartBump("turnStanceHit172"); } catch (x172b) {
+            }
+            return true;
           }
-          if (skip171) break;
         }
       }
-    } catch (e171) {
+      for (const e172 of (cur172.damage || [])) {
+        if (!e172 || e172.source !== player) continue;
+        if (sideOf172(e172.player)) {
+          try { get.smartBump("turnStanceHit172"); } catch (x172d) {
+          }
+          return true;
+        }
+      }
+      // 技能打人（非牌）：只查本轮的公开技能伤害记录。
+      try {
+        const sh172 = (game && game._smartSkillHits) || [];
+        const byKey172 = {};
+        for (const p172 of (game.players || []).concat(game.dead || [])) if (p172) byKey172[get.smartIdKey(p172)] = p172;
+        for (const h172 of sh172) {
+          if (!h172 || h172.s !== pk172) continue;
+          if (h172.r != null && game.roundNumber != null && h172.r !== game.roundNumber) continue;
+          const tg172 = byKey172[h172.t];
+          if (tg172 && sideOf172(tg172)) return true;
+        }
+      } catch (x172k) {
+      }
+    } catch (x172) {
     }
-    if (skip171) {
-      try { get.smartBump(overflow171 ? "discOverflowSkip171" : "discHitFanSkip171"); } catch (e171b) {
+    return false;
+  }
+  smartNoteDiscard(player, cards) {
+    if (lib.smartAI === false || !player || !player.storage || !game || !game.zhu) return;
+    // 修172（用户口径）：本回合已经做过明显倾向行为（打忠主/打反/桃救/铁索等明确站边），
+    // 回合结束弃多少牌都不记弃牌触发的行为；反之本回合没表过态，仍按原弃牌方向规则取证（不限弃牌张数）。
+    let stance172 = false;
+    try { stance172 = get.smartTurnHasStance172(player); } catch (e172) { stance172 = false; }
+    if (stance172) {
+      try { get.smartBump("discAfterStanceSkip172"); } catch (e172b) {
       }
       try {
-        if (get.smartLogEvent) get.smartLogEvent("弃牌方向豁免", player, overflow171 ? "手牌溢出被迫弃牌，不计方向" : "本回合已打过反，不计方向");
-      } catch (e171c) {
+        if (get.smartLogEvent) get.smartLogEvent("弃牌方向豁免", player, "本回合已表态，不计弃牌行为");
+      } catch (e172c) {
       }
       return;
     }
