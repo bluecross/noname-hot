@@ -1,19 +1,19 @@
 {
-  "ver": "3.1.1",
-  "note": "3.1.1 热更（修170 更新源按最高版本选择 + 更新说明动态读取）",
-  "built": "2026-12-17 12:44:09",
+  "ver": "3.1.2",
+  "note": "3.1.2 热更（修171 弃牌行为补齐 + 有杀不出仅明牌杀 + 内奸局势影响加大）",
+  "built": "2026-12-17 15:51:05",
   "files": {
     "noname/get/index.js": {
-      "sha256": "71c4bc33907113338b6a43a827c1986cb8ca3fa1235c44dd9cc61e3c70e69427",
-      "size": 905259
+      "sha256": "0479fe4bfef8be8082360f2adc5775d26e3e7f49d3f16cc4c0b52a7fd228d9cc",
+      "size": 909618
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "2a94dd7a283c577a92bdb1e0fed81667bdb2821f27364698f0848ef565c89016",
-      "size": 23942
+      "sha256": "f4a2074e275dd74fb003b413d717bd3a50758066cd0fa52d9f18097de9e955b1",
+      "size": 24758
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",
