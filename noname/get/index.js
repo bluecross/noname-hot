@@ -7095,9 +7095,9 @@ ${str}`);
           tl165[hKey177] = get.smartIdKey(tp165);
           game._smartTurnCur = get.smartIdKey(tp165);
           game._smartTurnUseSeen = "";
-          // 修177（用户口径）：记下回合开始这一刻的已知身份快照。
-          // 若忠/反某一方只差 1 人就满额，本回合行动者若恰好是该势力末位，
-          // 他自己就能推出其余未知者全是敌人，本回合针对未知身份者的行为不记。
+          // 修177/178（用户口径）：记下回合开始这一刻的已知身份快照。
+          // 仅当行动者本人身份未定，且忠/反某一方只差 1 人就满额时，
+          // 他若恰好是该势力末位就能推出其余未知者全是敌人，本回合针对未知身份者的行为不记。
           try {
             const qmin177 = game._smartTurnQuotaSnap || (game._smartTurnQuotaSnap = {});
             const eng177q = get.smartIdEngine && get.smartIdEngine();
@@ -7112,12 +7112,15 @@ ${str}`);
                 else if (r177q === "fan") fc177q++;
                 else if (r177q === "nei") nc177q++;
               }
-              const skip177q = !!((plan177q.zhong > 1 && zc177q === plan177q.zhong - 1) ||
-                (plan177q.fan > 1 && fc177q === plan177q.fan - 1));
+              const actorKey177q = get.smartIdKey(tp165);
+              const actorUnknown177q = !eng177q.role[actorKey177q];
+              const nearQuota177q = (plan177q.zhong > 1 && zc177q === plan177q.zhong - 1) ||
+                (plan177q.fan > 1 && fc177q === plan177q.fan - 1);
+              const skip177q = !!(actorUnknown177q && nearQuota177q);
               qmin177[hKey177] = {
                 known: known177q, zc: zc177q, fc: fc177q, nc: nc177q,
                 pz: plan177q.zhong || 0, pf: plan177q.fan || 0, pn: plan177q.nei || 0,
-                skipUnknown: skip177q
+                actorUnknown: !!actorUnknown177q, skipUnknown: skip177q
               };
             }
           } catch (x177q) { }
@@ -13529,10 +13532,14 @@ ${str}`);
       game._smartActDir176 = 176;
       game._smartActDir151 = {};
     }
-    // 修177（用户口径）：回合开始时忠/反有一方只差 1 人就满额时，本回合针对未知身份者的行为不记录，
-    // 只记录对已知身份人员的行为。缓存版本升一次，旧缓存按新口径重算。
+    // 修177/178（用户口径）：行动者回合开始时身份未定，且忠/反有一方只差 1 人就满额时，
+    // 本回合针对未知身份者的行为不记录，只记录对已知身份人员的行为。缓存版本升一次，旧缓存按新口径重算。
     if (game && game._smartActDir177 !== 177) {
       game._smartActDir177 = 177;
+      game._smartActDir151 = {};
+    }
+    if (game && game._smartActDir178 !== 178) {
+      game._smartActDir178 = 178;
       game._smartActDir151 = {};
     }
     const turnQuota177 = (game && game._smartTurnQuotaSnap) || {};
