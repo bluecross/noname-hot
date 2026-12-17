@@ -12906,14 +12906,14 @@ ${str}`);
   }
   /**
    * 3.0.54：身份定性引擎（取代旧的排行／软队友推断）。
-   * 只读全场可见行为，按七条口径：
+   * 只读全场可见行为，按现行口径（修174 已去掉第七条）：
    *   1 直接对主公的行动：有益＝忠，有害＝反（杀/锦囊/技能都算）；
    *   2 对已经定性的忠/反行动：帮忠＝忠、打忠＝反；打反＝忠、帮反＝反；
    *   3 能打却不打、弃进攻牌也算反向证据（能杀主却弃杀＝忠；有反不锁反而连不明＝反）；
    *   4 两边证据都有＝内奸嫌疑，反复次数最多的那个判内；
    *   5 反全部确认后剩下的是忠和内；反＋内都齐了，剩下的是反；
-   *   6 推不出来的保持待定；
-   *   7 某边人数超出时，按证据条数排序，证据多的可信，溢出的算对面。
+   *   6 推不出来的保持待定。
+   *   修174（用户口径）：第七条「人数超出时按证据排序、溢出的算对面」已去掉，人数超出不再改判。
    */
   smartIdPlan() {
     if (!game || !game.players) return { zhu: 1, zhong: 0, fan: 0, nei: 0, total: 0 };
@@ -13804,42 +13804,10 @@ ${str}`);
     }
     // 双面人没抢到内奸位的，一律先放待定——绝不能回头被当成「反」去压自己人
     for (const p of set.dual) if (p !== nei) set.unknown.push(p);
-    // 规则7：配额只在「单向明确」的人之间分一次，溢出者按证据条数排后面改判对面
-    set.fan.sort((a, b) => {
-      const ea = ev[keyOf(a)] || { bad: 0 };
-      const eb = ev[keyOf(b)] || { bad: 0 };
-      return (eb.bad - ea.bad) || String(keyOf(a)).localeCompare(String(keyOf(b)));
-    });
-    set.zhong.sort((a, b) => {
-      const ea = ev[keyOf(a)] || { good: 0 };
-      const eb = ev[keyOf(b)] || { good: 0 };
-      return (eb.good - ea.good) || String(keyOf(a)).localeCompare(String(keyOf(b)));
-    });
-    const fanCap = Math.max(0, plan.fan - preFan);
-    // 内奸位还没定人时，内奸也算在「主忠内」这一侧的名额里，别让他先占掉忠位把忠挤成反；
-    // 已经公开的内奸（阵亡/翻牌）同样要先扣掉名额。
-    const neiLeft = Math.max(0, plan.nei - preNei - (nei ? 1 : 0));
-    const zCap = Math.max(0, plan.zhong - preZhong) + neiLeft;
-    const fanKeep = set.fan.slice(0, fanCap);
-    const zhongKeep = set.zhong.slice(0, zCap);
-    for (const p of set.fan.slice(fanCap)) {
-      if (zhongKeep.length < zCap) {
-        zhongKeep.push(p);
-        get.smartBump("idOverflow");
-      } else {
-        set.unknown.push(p);
-      }
-    }
-    for (const p of set.zhong.slice(zCap)) {
-      if (fanKeep.length < fanCap) {
-        fanKeep.push(p);
-        get.smartBump("idOverflow");
-      } else {
-        set.unknown.push(p);
-      }
-    }
-    for (const p of fanKeep) role[keyOf(p)] = "fan";
-    for (const p of zhongKeep) role[keyOf(p)] = "zhong";
+    // 修174（用户口径）：去掉第七条——人数超出也不用管，不再按配额裁剪/把溢出者改判对面。
+    // 有单向证据的人直接按证据归入对应阵营；多余的人保持该阵营，不翻转。
+    for (const p of set.fan) role[keyOf(p)] = "fan";
+    for (const p of set.zhong) role[keyOf(p)] = "zhong";
     if (nei) role[keyOf(nei)] = "nei";
     // 规则5：反贼点清以后，剩下的人只能是忠或内——有打我方证据的判内，其余判忠
     const fanNow = all.filter((p) => role[keyOf(p)] === "fan").length;

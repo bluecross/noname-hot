@@ -1,19 +1,19 @@
 {
-  "ver": "3.1.5",
-  "note": "3.1.5 热更（修173 出牌阶段被跳过弃牌不计行为）",
-  "built": "2026-12-17 20:22:56",
+  "ver": "3.1.6",
+  "note": "3.1.6 热更（修174 去掉身份第七条，人数超出不再改判）",
+  "built": "2026-12-17 20:48:28",
   "files": {
     "noname/get/index.js": {
-      "sha256": "ed2c5ec9962358de14cd5d25e8d3dd27455559c2aee2a721ff29b352a1b969bb",
-      "size": 917072
+      "sha256": "02ed4e4addb0fe92b615b6a587310ff889a8ef126faeebcecba67bd21b06d5b6",
+      "size": 915917
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "660e0e076a494f0bca47275bff8e68599e484c41a00da592353eefb79b1af36a",
-      "size": 26844
+      "sha256": "2e1898441df8a25d247287714416ef4bbe463402e5ad7a1bbb3d38a895340453",
+      "size": 27387
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",
