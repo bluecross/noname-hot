@@ -1,7 +1,9 @@
 window.noname_update = {
-	version: "3.0.96",
+	version: "3.0.97",
 	update: "AI",
 	changeLog: [
+		"※ 3.0.97-hot（修167 更新源顺序调整）※",
+		"修167：默认更新源把 jsDelivr CDN（cdn.jsdelivr.net/gh/bluecross/noname-hot@main）放到首位；GitHub raw 降到第二，ghproxy 第三，避开 raw.githubusercontent 经常 Connection reset 的问题。",
 		"※ 3.0.96-hot（修166 全局记忆：每人态度逆转次数，逆转次数排位作为内奸嫌疑排位）※",
 		"修166：新增全局记忆 game._smartAttRev166 / 引擎输出 rev166，按有序行为统计每人 pro↔anti 逆转次数（如 pro→anti 记 1，再回 pro 记 2；同向重复不增加）。双面人选择、neiSuspects 名单、内奸倾向分、排行点名/排除法/兜底点名均以逆转次数为首要排序键。",
 		"※ 3.0.95-hot（修165 最后行为不双重影响/流离不记账/非自己回合伤害不记账/打未定需有前提）※",

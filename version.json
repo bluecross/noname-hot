@@ -1,19 +1,19 @@
 {
-  "ver": "3.0.96",
-  "note": "3.0.96 热更（修166 全局记忆每人态度逆转次数，逆转次数排位作为内奸嫌疑排位）",
-  "built": "2026-12-17 10:53:05",
+  "ver": "3.0.97",
+  "note": "3.0.97 热更（修167 默认更新源把 jsDelivr CDN 放首位，GitHub raw 降到第二）",
+  "built": "2026-12-17 11:39:09",
   "files": {
     "noname/get/index.js": {
-      "sha256": "2a4bdbdf5eb133e73a777e8a4aef8984311efc5195415782155cc4bcf4847422",
-      "size": 899172
+      "sha256": "00ad7a213ee9b74de33b17287f660f9c70a46cab7b0d3b477855cb768140215e",
+      "size": 899285
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "4e7d0af1054896877fe5ee9548a72fe5e0ad4efcb1a4e8a1bf835da483728240",
-      "size": 21960
+      "sha256": "b48aa7e999567206e08dbff784141a12aba02d7215a3f6c03e1945b6d022b4af",
+      "size": 22239
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",

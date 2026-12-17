@@ -7608,10 +7608,11 @@ ${str}`);
     return out.length ? out : ["※ " + ver + "-hot ※"];
   }
   smartHotDefaultSources() {
-    // 依次尝试：GitHub 原始文件 → jsDelivr CDN → ghproxy 镜像（国内哪个通就用哪个）
+    // 3.0.97（用户口径）：raw.githubusercontent 经常 Connection reset，把 jsDelivr CDN 放首位；
+    // 依次尝试：jsDelivr CDN → GitHub 原始文件 → ghproxy 镜像（国内哪个通就用哪个）
     return [
-      "https://raw.githubusercontent.com/bluecross/noname-hot/main",
       "https://cdn.jsdelivr.net/gh/bluecross/noname-hot@main",
+      "https://raw.githubusercontent.com/bluecross/noname-hot/main",
       "https://ghproxy.net/https://raw.githubusercontent.com/bluecross/noname-hot/main"
     ];
   }
