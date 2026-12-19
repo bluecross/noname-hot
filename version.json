@@ -1,19 +1,19 @@
 {
-  "ver": "3.1.12",
-  "note": "3.1.12 热更（修180 朱雀羽扇判定避开修175档位分 + 藤甲普杀估值对齐）",
-  "built": "2026-12-17 23:14:37",
+  "ver": "3.1.13",
+  "note": "3.1.13 热更（修181 顺拆按结算实际失去牌区域记账 + 铁索按使用瞬间意图记号）",
+  "built": "2026-12-19 08:21:11",
   "files": {
     "noname/get/index.js": {
-      "sha256": "833ff7881b67e5d76a8b4e28882fb47eb379c03e090ed1af10ef910b8ed1cf10",
-      "size": 928899
+      "sha256": "07bc50950c829e2f9631e2ca39c2db29796651dd839abf1706b8659dba3479fc",
+      "size": 934367
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "de8ddc50d1ed24c7bc88de4bd28d7f43d087653b2a3a37e3049010a646d3e520",
-      "size": 31471
+      "sha256": "6b488eb481e9cec490a9eddd3f7fa4159498af089fdb2301dfce4fe4e2c2245e",
+      "size": 32632
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",

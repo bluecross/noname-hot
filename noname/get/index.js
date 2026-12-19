@@ -7146,7 +7146,16 @@ ${str}`);
           try { ok165 = typeof actor.canUse === "function" && actor.canUse(cardName, q165); } catch (x165) { ok165 = false; }
           if (ok165) reach165.push(get.smartIdKey(q165));
         }
-        us165.push({ h: (_status.globalHistory || []).length, r: round, a: get.smartIdKey(actor), card: cardName, reach: reach165, own: game._smartTurnCur || "" });
+        // 修181：铁索连环按「使用瞬间是否已连环」判断意图（已连＝想帮解锁，未连＝想锁上），不看结算结果。
+        const linked165 = {};
+        for (const q165 of (game.players || []).concat(game.dead || [])) {
+          if (!q165) continue;
+          try {
+            linked165[get.smartIdKey(q165)] = typeof q165.isLinked === "function" && q165.isLinked() ? 1 : 0;
+          } catch (x165l) {
+          }
+        }
+        us165.push({ h: (_status.globalHistory || []).length, r: round, a: get.smartIdKey(actor), card: cardName, reach: reach165, linked: linked165, own: game._smartTurnCur || "" });
         if (us165.length > 1200) us165.shift();
       }
       if (game && text.indexOf("发动了【流离】") >= 0) {
@@ -12103,39 +12112,142 @@ ${str}`);
    * 只要动手的是 discardPlayerCard / gainPlayerCard（拆、顺），并且它的发放者就是 source，并且掉的是判定区的延时牌，
    * 这次拆/顺就算帮忙。自然判定过期走的是判定阶段，父事件里没有拆/顺，不会被误判成帮忙。
    */
-  smartJudgeHelp(source, victim, round) {
+  // 修181：目标是不是孙尚香（含界孙尚香等衍生版）。拆/顺她的装备会触发枭姬补牌，不算敌对。
+  smartIsSunshangxiang181(p) {
+    if (!p) return false;
     try {
-      if (!victim) return false;
-      const JN19 = ["lebu", "bingliang", "shandian", "fulei"];
-      const inc = (c) => !!(c && JN19.indexOf(c.name) >= 0);
-      for (const mv of (round && round.cardMove) || []) {
-        if (!mv || !mv.player || mv.player !== victim) continue;
-        if (mv.name !== "lose" && mv.name !== "loseAsync") continue;
-        let jc = [];
+      if (typeof p.hasSkill === "function" && (p.hasSkill("xiaoji") || p.hasSkill("jdsbxiaoji"))) return true;
+    } catch (e) {
+    }
+    try {
+      if (/sunshangxiang/i.test(String(p.name || ""))) return true;
+    } catch (e) {
+    }
+    try {
+      if (String(get.translation(p) || "").indexOf("孙尚香") >= 0) return true;
+    } catch (e) {
+    }
+    return false;
+  }
+  // 修181：把一条 lose/loseAsync 记录绑定到具体的顺/拆 useCard 事件，避免同一轮多次顺拆串账。
+  smartCardMoveOfUse181(mv, useEvt, source, victim) {
+    if (!mv) return false;
+    try {
+      let cur = typeof mv.getParent === "function" ? mv.getParent() : null;
+      let guard = 0;
+      let cardEvt = null;
+      let by = null;
+      let ancestorUseId = null;
+      while (cur && guard++ < 24) {
+        if (useEvt) {
+          try {
+            if (cur === useEvt) return true;
+            if (cur.id != null && useEvt.id != null && cur.id === useEvt.id) return true;
+          } catch (e) {
+          }
+        }
+        let nm = null;
+        try { nm = cur.name; } catch (e) { nm = null; }
+        if (nm === "useCard" && cur.id != null) ancestorUseId = cur.id;
+        if (nm === "guohe" || nm === "shunshou") {
+          cardEvt = cur;
+          by = cur.player || by;
+        }
+        if (!by && (nm === "discardPlayerCard" || nm === "gainPlayerCard")) by = cur.player || null;
+        cur = typeof cur.getParent === "function" ? cur.getParent() : null;
+      }
+      if (!useEvt) return !!(by && (!source || by === source));
+      if (ancestorUseId != null && useEvt.id != null && ancestorUseId !== useEvt.id) return false;
+      if (cardEvt && victim) {
+        let samePlayer = !source || by === source;
+        let hasVictim = true;
         try {
-          if (mv.js && mv.js.length) jc = jc.concat(mv.js);
+          if (cardEvt.targets && cardEvt.targets.length) hasVictim = cardEvt.targets.indexOf(victim) >= 0;
         } catch (e) {
         }
+        let sameCard = true;
         try {
-          if (mv.cards && mv.cards.length) jc = jc.concat(mv.cards.filter(inc));
+          const a = cardEvt.card;
+          const b = useEvt && useEvt.card;
+          if (a && b) {
+            if (a !== b) {
+              const ac = a.cards;
+              const bc = b.cards;
+              if (ac && bc && ac.length && bc.length) {
+                sameCard = ac.length === bc.length && ac.every((c) => bc.indexOf(c) >= 0);
+              } else {
+                sameCard = a.name === b.name && a.suit === b.suit && a.number === b.number;
+              }
+            }
+          } else if (a || b) sameCard = false;
         } catch (e) {
+          sameCard = false;
         }
-        if (!jc.some(inc)) continue;
-        let cur = typeof mv.getParent === "function" ? mv.getParent() : null;
-        let guard = 0;
-        let by = null;
-        while (cur && guard++ < 16) {
-          let nm = null;
-          try { nm = cur.name; } catch (e) { nm = null; }
-          if (nm === "guohe" || nm === "shunshou") { by = cur.player || by; break; }
-          if (!by && (nm === "discardPlayerCard" || nm === "gainPlayerCard")) by = cur.player || null;
-          cur = typeof cur.getParent === "function" ? cur.getParent() : null;
-        }
-        if (by && (!source || by === source)) return true;
+        if (samePlayer && hasVictim && sameCard) return true;
       }
     } catch (e) {
     }
     return false;
+  }
+  /**
+   * 修181：顺/拆只认结算结果，不看中途 useCard：
+   *   判定区掉乐/兵（含国色把方片挂成乐）＝ help；判定区掉闪电＝不记；
+   *   掉手牌/装备＝ harmCtrl；掉孙尚香装备＝不记（会给她送枭姬补牌）。
+   * 返回 "help" | "harm" | "none"。没有对应 lose 记录（被无懈/没拿到牌/结算中）一律 none。
+   */
+  smartGuoheShunResult181(useEvt, source, victim, round) {
+    try {
+      if (!victim || !round) return "none";
+      let found = false;
+      let helpJudge = false;
+      let hasHand = false;
+      let hasEquip = false;
+      for (const mv of round.cardMove || []) {
+        if (!mv || !mv.player || mv.player !== victim) continue;
+        if (mv.name !== "lose" && mv.name !== "loseAsync") continue;
+        if (!get.smartCardMoveOfUse181(mv, useEvt, source, victim)) continue;
+        found = true;
+        let js = Array.isArray(mv.js) ? mv.js : [];
+        let es = Array.isArray(mv.es) ? mv.es : [];
+        let hs = Array.isArray(mv.hs) ? mv.hs : [];
+        let ss = Array.isArray(mv.ss) ? mv.ss : [];
+        if (!js.length && !es.length && !hs.length && !ss.length && Array.isArray(mv.cards)) {
+          const fj = [], fe = [], fh = [];
+          for (const c of mv.cards) {
+            const o = c && c.original;
+            if (o === "j") fj.push(c);
+            else if (o === "e") fe.push(c);
+            else if (o === "h" || o === "s") fh.push(c);
+          }
+          js = fj; es = fe; hs = fh;
+        }
+        for (const c of js) {
+          let nm = "";
+          try {
+            const vc = mv.vcard_map && typeof mv.vcard_map.get === "function" ? mv.vcard_map.get(c) : null;
+            if (vc && vc.name) nm = vc.name;
+          } catch (e) {
+          }
+          if (!nm) {
+            try { nm = c && c.name || ""; } catch (e) { nm = ""; }
+          }
+          // 乐/兵：哪怕本体是方片（国色），虚拟牌名按 lebu/bingliang 认；闪电和其他判定牌不记。
+          if (nm === "lebu" || nm === "bingliang") helpJudge = true;
+        }
+        if (hs.length || ss.length) hasHand = true;
+        if (es.length) hasEquip = true;
+      }
+      if (!found) return "none";
+      if (helpJudge) return "help";
+      if (hasHand) return "harm";
+      if (hasEquip) return get.smartIsSunshangxiang181(victim) ? "none" : "harm";
+      return "none";
+    } catch (e) {
+      return "none";
+    }
+  }
+  smartJudgeHelp(source, victim, round, useEvt) {
+    return get.smartGuoheShunResult181(useEvt, source, victim, round) === "help";
   }
   /**
    * 修126：这张牌是不是「被别人技能强制打出来的」。
@@ -12288,6 +12400,12 @@ ${str}`);
           // 当成"还手"抹掉，标乐进眼里他一直是 0.00，顺手牵羊转头去顺下家的路人。
           if (cn === "nanman" || cn === "wanjian" || cn === "luanwu" || cn === "luanji") continue;
           if ((evt.targets || []).indexOf(player) >= 0) {
+            // 修181：拆/顺我的判定区乐/兵、闪电、孙尚香装备都不算攻击，不触发还手豁免。
+            if (cn === "guohe" || cn === "shunshou") {
+              let gr181 = "harm";
+              try { gr181 = get.smartGuoheShunResult181(evt, src, player, round); } catch (e181r) { gr181 = "harm"; }
+              if (gr181 !== "harm") continue;
+            }
             roundRetal = true;
             break;
           }
@@ -12373,13 +12491,11 @@ ${str}`);
             // 修95：对主公本尊的进攻没有"还手"一说——上一条已经不再把主公的群体牌算成先手，
             // 这里再把主公从豁免里摘干净：拆主/杀主/贴乐兵就是明着跳反。
             if (side === "M" && t !== game.zhu && (roundRetal || isRetaliation(t, ri))) continue;
-            // 修66c/修96/修119：拆/顺主忠头上的乐/兵/闪电是帮忙解判定，不算打主忠。
-            // 事后重算时 t.judging 已空，交给 smartJudgeHelp 顺着 lose 事件认施动者——
-            // 自然判定过期也走 lose，但父事件里没有拆/顺，不会被当成帮忙。
-            if (isCtrl && side === "M" && (name === "guohe" || name === "shunshou")) {
-              let jh = false;
-              try { jh = get.smartJudgeHelp(player, t, round); } catch (e) { jh = false; }
-              if (jh) continue;
+            // 修181：顺/拆只认结算结果——判定区乐/兵＝帮忙，闪电/孙尚香装备/无结果＝不记，手牌或装备＝敌对。
+            if (isCtrl && (name === "guohe" || name === "shunshou")) {
+              let gr181 = "harm";
+              try { gr181 = get.smartGuoheShunResult181(evt, player, t, round); } catch (e181p) { gr181 = "harm"; }
+              if (gr181 !== "harm") continue;
             }
             // 修66b：主忠把乐/兵贴到自己人身上是 AI 失误，不能算进“打主忠”
             if (side === "M" && isCtrl && (name === "lebu" || name === "bingliang") &&
@@ -13108,10 +13224,8 @@ ${str}`);
       for (let ri146 = 0; ri146 < rounds146.length; ri146++) {
         const r = rounds146[ri146];
         if (!r) continue;
-        // 修119：拆/顺判定区上的乐/兵/闪电是帮忙解判定，不是"有害行动"。
-        // 3.0.57 的 H55 只认牌名和 targets，把张郃(忠) 拆孙权(主) 头顶的乐记成"打主公"，
-        // 孙策 −4.00，第 2 轮直接杀自家忠臣（r20261214-060642）。
-        // 这里先按本轮认出来的"帮拆判定区"计数，再在下面等量扣掉，剩下的才进敌意账本。
+        // 修119/181：拆/顺判定区乐/兵＝帮忙解判定；闪电、孙尚香装备、无结果整条不记；手牌/装备＝敌对。
+        // 这里先把「help/none」按 actor>target 计入待跳过表，再在下面等量扣掉 H55，只有 help 记进 J55。
         const jgLeft19 = {};
         for (const e of r.useCard || []) {
           if (!e || !e.player) continue;
@@ -13119,13 +13233,15 @@ ${str}`);
           if (nm19 !== "guohe" && nm19 !== "shunshou") continue;
           for (const t of e.targets || []) {
             if (!t || t === e.player) continue;
-            let jh19 = false;
-            try { jh19 = get.smartJudgeHelp(e.player, t, r); } catch (x) { jh19 = false; }
-            if (!jh19) continue;
+            let gr19 = "harm";
+            try { gr19 = get.smartGuoheShunResult181(e, e.player, t, r); } catch (x19) { gr19 = "harm"; }
+            if (gr19 === "harm") continue;
             const jk19 = keyOf(e.player) + ">" + keyOf(t);
             jgLeft19[jk19] = (jgLeft19[jk19] || 0) + 1;
-            put55(J55, keyOf(e.player), keyOf(t), 1);
-            try { get.smartBump("judgeHelp19"); } catch (x) {
+            if (gr19 === "help") {
+              put55(J55, keyOf(e.player), keyOf(t), 1);
+              try { get.smartBump("judgeHelp19"); } catch (x) {
+              }
             }
           }
         }
@@ -13470,19 +13586,29 @@ ${str}`);
             if (!t151 || t151 === e.player) continue;
             if (nm151 === "tao") acts151.push({ a: keyOf(e.player), t: keyOf(t151), k: "tao", ord: ri151 * 1000 + fi151 });
             else if (nm151 === "tiesuo") {
-              // 修154（用户口径）：铁索连环对主忠/已确认忠臣＝链条（反证 1 条）；如果是「解锁」＝反向记（忠证 1 条）。
-              // 反贼侧对称：连反＝忠证、解反＝反证。
-              let unlock154 = false;
-              try { unlock154 = tieUnlock154(ri151, keyOf(t151)); } catch (x154) { unlock154 = false; }
-              acts151.push({ a: keyOf(e.player), t: keyOf(t151), k: unlock154 ? "tieUnlock" : "tieLock", ord: ri151 * 1000 + fi151 });
-              try { get.smartBump(unlock154 ? "tieUnlock154" : "tieLock154"); } catch (x154) {
+              // 修181（用户口径）：铁索只看使用瞬间对象的连环状态判断意图——
+              // 本来已连环＝想帮他解锁（友好），本来没连环＝想锁上；不管最后解没解开都按意图记。
+              let unlock181 = false;
+              try {
+                const tk181 = keyOf(t151);
+                if (sn151 && sn151.linked && Object.prototype.hasOwnProperty.call(sn151.linked, tk181)) {
+                  unlock181 = !!sn151.linked[tk181];
+                } else {
+                  unlock181 = tieUnlock154(ri151, tk181);
+                }
+              } catch (x181t) { unlock181 = false; }
+              acts151.push({ a: keyOf(e.player), t: keyOf(t151), k: unlock181 ? "tieUnlock" : "tieLock", ord: ri151 * 1000 + fi151 });
+              try { get.smartBump(unlock181 ? "tieUnlock154" : "tieLock154"); } catch (x154) {
               }
             }
             else if (nm151 === "guohe" || nm151 === "shunshou") {
-              // 修152a：拆/顺判定区上的乐/兵/闪电＝帮解判定，记 help（对主忠＝pro、对反＝anti），不再一律算 harm
-              let jh151 = false;
-              try { jh151 = !!get.smartJudgeHelp(e.player, t151, r); } catch (x151) { jh151 = false; }
-              acts151.push({ a: keyOf(e.player), t: keyOf(t151), k: jh151 ? "help" : "harmCtrl", ord: ri151 * 1000 + fi151 });
+              // 修181：顺/拆等结算丢牌结果出来才落行为，一条 useCard 只记一次：
+              // 判定区乐/兵(含国色)=help；手牌/装备=harmCtrl；闪电、孙尚香装备、无结果=none 不记。
+              let gr181 = "none";
+              try { gr181 = get.smartGuoheShunResult181(e, e.player, t151, r); } catch (x181g) { gr181 = "none"; }
+              if (gr181 === "help" || gr181 === "harm") {
+                acts151.push({ a: keyOf(e.player), t: keyOf(t151), k: gr181 === "help" ? "help" : "harmCtrl", ord: ri151 * 1000 + fi151 });
+              }
             }
             else if (ATTK55.indexOf(nm151) >= 0) acts151.push({ a: keyOf(e.player), t: keyOf(t151), k: "harm", ord: ri151 * 1000 + fi151, alt: alt151 });
             else if (CTRL55.indexOf(nm151) >= 0) acts151.push({ a: keyOf(e.player), t: keyOf(t151), k: "harmCtrl", ord: ri151 * 1000 + fi151 });
@@ -13551,6 +13677,11 @@ ${str}`);
     }
     if (game && game._smartActDir179 !== 179) {
       game._smartActDir179 = 179;
+      game._smartActDir151 = {};
+    }
+    // 修181：顺/拆改按实际失去牌的区域记账，铁索改按使用瞬间的连环状态记意图；清一次旧缓存重算。
+    if (game && game._smartActDir181 !== 181) {
+      game._smartActDir181 = 181;
       game._smartActDir151 = {};
     }
     const turnQuota177 = (game && game._smartTurnQuotaSnap) || {};
@@ -14361,17 +14492,13 @@ ${str}`);
           // 修66-ally：同阵营 AOE 波及（主忠放南蛮扫到自己人）不算反水
           if (isGroup && sameMain(src, t)) continue;
           if (atk || ctl) {
-            // 修64/修96/修119：拆/顺任意人判定区的牌是帮忙解判定，不能记成敌意。
-            // 修75 那版只看"本轮他掉了张乐/兵"，分不清是被拆还是判定过期；
-            // 现在交给 smartJudgeHelp 顺着 lose 事件的父事件认施动者，只认真正被拆掉的。
-            let judgeHelp = false;
-            if (ctl && (name === "guohe" || name === "shunshou")) {
-              try {
-                judgeHelp = get.smartJudgeHelp(src, t, round);
-              } catch (e) {
-                judgeHelp = false;
-              }
-            }
+            // 修181：顺/拆只认结算结果——判定区乐/兵(含国色)、闪电、孙尚香装备、无结果都跳过；
+          // 只有掉了手牌/装备才按敌意进账本。
+          if (ctl && (name === "guohe" || name === "shunshou")) {
+            let gr181 = "harm";
+            try { gr181 = get.smartGuoheShunResult181(evt, src, t, round); } catch (e181d) { gr181 = "harm"; }
+            if (gr181 !== "harm") continue;
+          }
             // 修129（口径修正）：只有"对身份不明的人试探"才减半。身份明确（主公／已亮明／已阵亡公开）
             // 的顺拆照旧整条算；群体牌扫到的仍是波及，一律半条。
             let idKnown129 = false;
@@ -14382,7 +14509,7 @@ ${str}`);
               idKnown129 = true;
             }
             const w129a = isGroup ? 0.5 : (ctl && !idKnown129 ? 0.5 : 1);
-            if (!judgeHelp) dirOnce(t, src, !!(atk && giftStrike(t, src)), w129a);
+            dirOnce(t, src, !!(atk && giftStrike(t, src)), w129a);
           }
           if (t.identity === "zhu") {
             if (atk) {
