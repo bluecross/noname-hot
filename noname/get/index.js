@@ -7760,7 +7760,7 @@ ${str}`);
       throw new Error("本机页面是 " + location.protocol + "（本地文件模式），缓存热更在这上面不生效；请用覆盖安装包文件的方式更新");
     }
     if (typeof caches === "undefined") throw new Error("当前环境不支持 caches（PC 版请直接替换文件）");
-    const cache = await caches.open("noname-hot-306");
+    const cache = await caches.open("noname-hot-320");
     const done = [];
     for (const it of entries) {
       const body = new TextEncoder().encode(it.text);
@@ -7864,7 +7864,7 @@ ${str}`);
     }
     if (typeof caches === "undefined") return false;
     try {
-      await caches.delete("noname-hot-306");
+      await caches.delete("noname-hot-320");
     } catch (e) {
     }
     try {
@@ -19020,10 +19020,10 @@ ${str}`);
           } catch (e) {
             att = 0;
           }
-          // 修152c：只看态度，不读真实身份。态度为负＝资敌，给负分；态度为正＝友军，按态度正分。
+          // 修182：effect_use 最后会乘目标态度，负态度目标返回负数会被乘成正收益；这里给 0 才是真拦截。
           if (att < 0) {
             get.smartBump("healGuard152");
-            return -(2 + Math.min(6, Math.abs(att)) * 0.3);
+            return 0;
           }
           const tMiss = Math.max(0, (target.maxHp || 0) - (target.hp || 0));
           if (!tMiss) return -8;

@@ -1,19 +1,19 @@
 {
-  "ver": "3.1.13",
-  "note": "3.1.13 热更（修181 顺拆按结算实际失去牌区域记账 + 铁索按使用瞬间意图记号）",
-  "built": "2026-12-19 08:21:11",
+  "ver": "3.2.1",
+  "note": "3.2.1 热更（同步 3.2.0 AI 决策体系升级 + 修182 青囊/结姻回血目标不再资敌）",
+  "built": "2026-12-20 07:39:28",
   "files": {
     "noname/get/index.js": {
-      "sha256": "07bc50950c829e2f9631e2ca39c2db29796651dd839abf1706b8659dba3479fc",
-      "size": 934367
+      "sha256": "1e5eec7b093010f83878ac3665d3c2ff8d19fd6d4992e91b35272124fb5e9225",
+      "size": 934333
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "6b488eb481e9cec490a9eddd3f7fa4159498af089fdb2301dfce4fe4e2c2245e",
-      "size": 32632
+      "sha256": "b66b88e738d181a06db63cd5f13fdf9e003232309d4827dda8bd0ca1404afbf8",
+      "size": 34500
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",
