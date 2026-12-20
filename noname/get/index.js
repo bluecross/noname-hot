@@ -21,7 +21,7 @@ class Get {
   promises = new Promises();
   Audio = Audio;
   /** 修185：实际加载的 get/index.js 代码修订号；日志/热更面板直接显示，避免把版本号当代码指纹 */
-  smartAICodeRev = "186";
+  smartAICodeRev = "187";
   /**
    * 获取一张延时锦囊牌实际占用的延时栏
    *
@@ -7427,6 +7427,38 @@ ${str}`);
         return u.changeLog.slice();
       }
     } catch (e) {
+    }
+    // 修187：init 加载 game/update.js 后会把 changeLog 追加进 lib.changeLog，再 delete window.noname_update。
+    // 等热更接管 tick 执行时 window.noname_update 已经没了，原逻辑会退回写死的 3.0.83 兜底，
+    // 合并时又把当前版本的真正说明挤掉。这里改为从 lib.changeLog 提取当前版本块。
+    try {
+      const ver = String(get.smartHotBannerVer() || "");
+      const all = typeof lib !== "undefined" && lib && Array.isArray(lib.changeLog) ? lib.changeLog : [];
+      if (ver && all.length) {
+        const isHead = (line) => {
+          const t = String(line == null ? "" : line);
+          if (t.trim().indexOf("※") !== 0) return false;
+          const mv = t.match(/(\d+\.\d+\.\d+)/);
+          return !!(mv && mv[1] === ver);
+        };
+        let start = -1;
+        for (let i = 0; i < all.length; i++) {
+          if (isHead(all[i])) {
+            start = i;
+            break;
+          }
+        }
+        if (start >= 0) {
+          const block = [String(all[start])];
+          for (let j = start + 1; j < all.length; j++) {
+            const t = String(all[j] == null ? "" : all[j]);
+            if (t.trim().indexOf("※") === 0) break;
+            block.push(t);
+          }
+          if (block.length) return block;
+        }
+      }
+    } catch (e2) {
     }
     return [
 	"※ 3.0.83-hot（修150a/b/c：死反登记不再粘旧推断；内亡闸门前置；主内单挑必开打）※",

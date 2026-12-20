@@ -1,20 +1,20 @@
 {
-  "ver": "3.2.5",
-  "aiRev": "186",
-  "note": "3.2.5 热更（修186 结姻自己残血不再扣队友分 + 结姻/青囊负态度目标最终分压负；含修182-185）",
-  "built": "2026-12-20 22:39:41",
+  "ver": "3.2.6",
+  "aiRev": "187",
+  "note": "3.2.6 热更（修187 修复更新说明显示成占位+3.0.83旧内容；含修182-186）",
+  "built": "2026-12-20 22:55:19",
   "files": {
     "noname/get/index.js": {
-      "sha256": "a363d2ba83de9cdcc256afe266e1de7fcb44b71cd6d5ff00291de2eb093d0829",
-      "size": 947340
+      "sha256": "8ae8e31c590039e0d9dbe2c66af765e61e02f8ad68448fcec6ab181c5f16fc5f",
+      "size": 948716
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "49f263c76cb12106dc06b1fcff2132b597f10ee59b4bb348fa26e6ab8da98c38",
-      "size": 37912
+      "sha256": "d54963321d2dfce68f4a06a5bd8d0fe2f04158542b9b11d99210f435804952d2",
+      "size": 38509
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",

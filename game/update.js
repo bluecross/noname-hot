@@ -1,7 +1,9 @@
 window.noname_update = {
-	version: "3.2.5",
+	version: "3.2.6",
 	update: "AI",
 	changeLog: [
+		"※ 3.2.6-hot（修187 修复更新说明显示成占位 + 3.0.83 旧内容）※",
+		"修187【更新说明不再丢失】：init 加载 game/update.js 后会把 changeLog 追加进 lib.changeLog 并 delete window.noname_update；等 smartHotTakeover 执行时 smartHotBannerLog() 读不到 window.noname_update，退回写死的 3.0.83 兜底，合并后真正的 3.2.x 说明被挤掉，只剩“本次热更”占位和 3.0.83。现在 window.noname_update 不存在时从 lib.changeLog 按当前版本号提取当前版本块，合并后正确显示 3.2.6 与 3.2.5 的真实说明。",
 		"※ 3.2.5-hot（修186 结姻不再资敌：自己残血不扣队友目标分 + 负态度目标最终分压负）※",
 		"修186a【结姻不再扣队友目标分】：smartHealGuard 的“自己残血先顾自己”扣分（自己1血 -6、受伤 -1.5）只保留给青囊；结姻是自己和目标同时回血，不再因为孙尚香自己1血就把队友周泰的目标收益从 4.075 扣成 -1.925。",
 		"修186b【结姻/青囊最终分收口】：新增 smartHealEnemyFinal186，在 effect_use / effect 两条最终评分路径末尾，把结姻/青囊对负态度目标以及内奸给主公回血的总分压到 -1，低于队友和未定者，避免结姻只清零目标侧后仍靠自身回血 4×10=40 压过队友（修前孟获 40 > 周泰 31.34）。",
