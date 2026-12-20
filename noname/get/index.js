@@ -21,7 +21,7 @@ class Get {
   promises = new Promises();
   Audio = Audio;
   /** 修185：实际加载的 get/index.js 代码修订号；日志/热更面板直接显示，避免把版本号当代码指纹 */
-  smartAICodeRev = "189";
+  smartAICodeRev = "190";
   /**
    * 获取一张延时锦囊牌实际占用的延时栏
    *
@@ -7411,6 +7411,12 @@ ${str}`);
       * 最近几版说明内嵌在 index.js 里做最终兜底，保证版本说明弹窗能看到真实内容。 */
   smartHotNotes188() {
     return {
+      "3.2.9": [
+        "※ 3.2.9-hot（修190 热更缓存隔离：清掉旧缓存里的 3.1.13 残留，安卓热更真正生效）※",
+        "修190【热更缓存隔离】：真机排查发现 Cache Storage 的 noname-hot-320 里残留着历史 3.1.13 热更包——旧 index.js 后续把 3.2.5~3.2.8 写进旧缓存名，而 APK 的 Service Worker 一直优先返回 noname-hot-320 里的 3.1.13，导致新 APK/新热包都被旧缓存覆盖（更新说明永远弹 3.1.13）。现在热更缓存升到 noname-hot-329（Service Worker 与 index.js 同步），SW 激活和页面启动都会删除 noname-hot-320 / noname-hot-306 等旧缓存，不再沿用被污染的热更缓存；并新增“清除热更”同时清理新旧缓存。",
+        "※ 3.2.8-hot（修189 更新说明首弹强制刷新：每个代码修订首次开局必弹一次真实说明）※",
+        "修189【版本说明首弹】：修188 已把 3.2.7/3.2.6 说明内嵌进 index.js，但如果上一次已经点开过旧内容的说明弹窗，lib.config.version 已经被写成当前版本号 3.2.7，之后重启/新开一局 showChangeLog 会直接 return，看起来像“还是一样看不到说明”。现在在 noname/get/index.js 接管版本后包装 game.showChangeLog：记录 localStorage.noname_hot_notes_rev（上次已看过说明的代码修订号），只要当前 smartAICodeRev 与它不同，下一次开局强制弹一次更新说明并写入新修订号；同一修订只弹一次，不影响扩展更新说明。同时 3.2.8 内嵌说明包含本版与 3.2.7 的真实内容。"
+      ],
       "3.2.8": [
         "※ 3.2.8-hot（修189 更新说明首弹强制刷新：每个代码修订首次开局必弹一次真实说明）※",
         "修189【版本说明首弹】：修188 已把 3.2.7/3.2.6 说明内嵌进 index.js，但如果上一次已经点开过旧内容的说明弹窗，lib.config.version 已经被写成当前版本号 3.2.7，之后重启/新开一局 showChangeLog 会直接 return，看起来像“还是一样看不到说明”。现在在 noname/get/index.js 接管版本后包装 game.showChangeLog：记录 localStorage.noname_hot_notes_rev（上次已看过说明的代码修订号），只要当前 smartAICodeRev 与它不同，下一次开局强制弹一次更新说明并写入新修订号；同一修订只弹一次，不影响扩展更新说明。同时 3.2.8 内嵌说明包含本版与 3.2.7 的真实内容。",
@@ -7979,7 +7985,7 @@ ${str}`);
       }
       prepared.push({ it: it, body: body, sha: sha });
     }
-    // 当前打包的 service-worker.js 不读取 noname-hot-320，真正能让下次启动加载新 JS 的只有
+    // 当前打包的 service-worker.js 不读取 noname-hot-329，真正能让下次启动加载新 JS 的只有
     // Android/iOS 壳的 Capacitor Documents 覆盖层。没有它就不能假装更新成功，否则又会变成
     // 「界面 3.2.3、实际旧 get/index.js」。
     const nativeFS = get.smartHotNativeFS();
@@ -8005,7 +8011,7 @@ ${str}`);
     // 缓存只作辅助，失败不影响已经成功写进 Documents 的原生覆盖层
     try {
       if (typeof caches !== "undefined") {
-        const cache = await caches.open("noname-hot-320");
+        const cache = await caches.open("noname-hot-329");
         for (const x of prepared) {
           const key = get.smartHotCacheBase() + "/" + String(x.it.path).replace(/^\/+/, "");
           await cache.put(new Request(key), new Response(x.body, {
@@ -8118,13 +8124,32 @@ ${str}`);
     }
     return await get.smartHotFromText(files, String(man && man.ver || ""), "url:" + base, man);
   }
+  smartHotPurgeOldCaches() {
+    try {
+      if (get._smartHotPurgeOldCachesStarted) return;
+      if (typeof caches === "undefined" || !caches.keys) return;
+      get._smartHotPurgeOldCachesStarted = true;
+      caches.keys().then((keys) => {
+        (keys || []).forEach((k) => {
+          if (k !== "noname-hot-329" && String(k).indexOf("noname-hot-") === 0) {
+            try { caches.delete(k); } catch (e) {}
+          }
+        });
+      }).catch(() => {});
+    } catch (e) {
+    }
+  }
   async smartHotClear() {
     try {
       await get.smartHotClearDocuments();
     } catch (e) {
     }
     try {
-      if (typeof caches !== "undefined") await caches.delete("noname-hot-320");
+      if (typeof caches !== "undefined") {
+        for (const cname of ["noname-hot-329", "noname-hot-320", "noname-hot-306"]) {
+          try { await caches.delete(cname); } catch (e) {}
+        }
+      }
     } catch (e) {
     }
     try {
@@ -21398,6 +21423,10 @@ try {
       try {
         get.smartInitZhuque180();
       } catch (e180tick) {
+      }
+      try {
+        if (typeof get !== "undefined" && get && get.smartHotPurgeOldCaches) get.smartHotPurgeOldCaches();
+      } catch (e190p) {
       }
       if (typeof get !== "undefined" && get && get.smartHotTakeover && get.smartHotTakeover()) {
         if (get.smartHotInstallChangeLogHook && get.smartHotInstallChangeLogHook()) {

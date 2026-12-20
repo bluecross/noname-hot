@@ -1,20 +1,20 @@
 {
-  "ver": "3.2.8",
-  "aiRev": "189",
-  "note": "3.2.8 热更（修189 版本说明首弹强制刷新：每个代码修订首次开局必弹一次真实说明；含修182-188）",
-  "built": "2026-12-20 23:20:17",
+  "ver": "3.2.9",
+  "aiRev": "190",
+  "note": "3.2.9 热更（修190 热更缓存隔离：清掉旧缓存里的 3.1.13 残留，安卓热更真正生效；含修182-189）",
+  "built": "2026-12-20 23:50:17",
   "files": {
     "noname/get/index.js": {
-      "sha256": "5a6cbaa275dec942a264e866d670b2410ae4494bb24da55895e81dc6484c1c0c",
-      "size": 954896
+      "sha256": "11d4632d05bd28eded2d4ce5800218e84d307f498a3a840dcf085227eebdf3c4",
+      "size": 957298
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "5f4df46bd16834145b75e62392ecc8175caa8565283b241906336713fe232b98",
-      "size": 39927
+      "sha256": "71acd0b0c8864fba4bee4da4331b3a2fd81798a36ac37b0c8168682352bfba6c",
+      "size": 40652
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",

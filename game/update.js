@@ -1,7 +1,9 @@
 window.noname_update = {
-	version: "3.2.8",
+	version: "3.2.9",
 	update: "AI",
 	changeLog: [
+		"※ 3.2.9-hot（修190 热更缓存隔离：清掉旧缓存里的 3.1.13 残留，安卓热更真正生效）※",
+		"修190【热更缓存隔离】：真机排查发现 Cache Storage 的 noname-hot-320 里残留着历史 3.1.13 热更包——旧 index.js 后续把 3.2.5~3.2.8 写进旧缓存名，而 APK 的 Service Worker 一直优先返回 noname-hot-320 里的 3.1.13，导致新 APK/新热包都被旧缓存覆盖（更新说明永远弹 3.1.13）。现在热更缓存升到 noname-hot-329（Service Worker 与 index.js 同步），SW 激活和页面启动都会删除 noname-hot-320 / noname-hot-306 等旧缓存，不再沿用被污染的热更缓存；并新增“清除热更”同时清理新旧缓存。",
 		"※ 3.2.8-hot（修189 更新说明首弹强制刷新：每个代码修订首次开局必弹一次真实说明）※",
 		"修189【版本说明首弹】：修188 已把 3.2.7/3.2.6 说明内嵌进 index.js，但如果上一次已经点开过旧内容的说明弹窗，lib.config.version 已经被写成当前版本号 3.2.7，之后重启/新开一局 showChangeLog 会直接 return，看起来像“还是一样看不到说明”。现在在 noname/get/index.js 接管版本后包装 game.showChangeLog：记录 localStorage.noname_hot_notes_rev（上次已看过说明的代码修订号），只要当前 smartAICodeRev 与它不同，下一次开局强制弹一次更新说明并写入新修订号；同一修订只弹一次，不影响扩展更新说明。同时 3.2.8 内嵌说明包含本版与 3.2.7 的真实内容。",
 		"※ 3.2.7-hot（修188 更新说明内嵌兜底：安卓 APK 换不掉 update.js 也能显示真实说明）※",
