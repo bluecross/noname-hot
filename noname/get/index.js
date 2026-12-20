@@ -20,6 +20,8 @@ class Get {
   is = new Is();
   promises = new Promises();
   Audio = Audio;
+  /** 修185：实际加载的 get/index.js 代码修订号；日志/热更面板直接显示，避免把版本号当代码指纹 */
+  smartAICodeRev = "185";
   /**
    * 获取一张延时锦囊牌实际占用的延时栏
    *
@@ -7646,6 +7648,25 @@ ${str}`);
       if (!hot || String(hot) !== ver) {
         return true;
       }
+      // 修185：版本号必须和热更包声明的代码修订号对得上才接管，不能只看 localStorage 的版本号。
+      // 旧热包没有 aiRev 时 hotRev 为空，仍按原有版本接管；新热包带 aiRev 后一旦加载到旧 JS 就拒绝冒充新版本。
+      const hotRev = (() => {
+        try {
+          return localStorage.getItem("noname_hot_rev") || "";
+        } catch (e) {
+          return "";
+        }
+      })();
+      const codeRev = String(get.smartAICodeRev || "");
+      if (hotRev && codeRev && String(hotRev) !== codeRev) {
+        lib.smartHotMismatch = "热更包代码修订 " + hotRev + "，但实际加载的是代码修订 " + codeRev + "（版本号未接管）";
+        try {
+          console.warn("[热更] " + lib.smartHotMismatch);
+        } catch (e) {
+        }
+        return true;
+      }
+      lib.smartHotMismatch = "";
       // 修125：这里原来是 `if (lib.version === ver) return true;`——热包把 game/update.js
       // 换成当版之后，lib.version 已经等于 ver，这行早退会连「说明合并」一起跳过，
       // 于是版本号变了、说明还停在好几版前（手机上停在 3.0.59 就是这么来的）；
@@ -7733,15 +7754,79 @@ ${str}`);
     }
   }
   smartHotSha(buf) {
+    const toHex = (arr) => Array.from(arr).map((b) => b.toString(16).padStart(2, "0")).join("");
     return new Promise((resolve) => {
       try {
-        crypto.subtle.digest("SHA-256", buf).then((d) => {
-          resolve(Array.from(new Uint8Array(d)).map((b) => b.toString(16).padStart(2, "0")).join(""));
-        }, () => resolve(""));
+        if (typeof crypto !== "undefined" && crypto.subtle && typeof crypto.subtle.digest === "function") {
+          crypto.subtle.digest("SHA-256", buf).then((d) => resolve(toHex(new Uint8Array(d))), () => resolve(get.smartHotShaJS(buf)));
+          return;
+        }
       } catch (e) {
-        resolve("");
       }
+      // 修185：WKWebView / 非安全上下文可能没有 crypto.subtle，用纯 JS 兜底，不能静默跳过校验。
+      resolve(get.smartHotShaJS(buf));
     });
+  }
+  smartHotShaJS(buf) {
+    const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+    const K = [
+      0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+      0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+      0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+      0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+      0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+      0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+      0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+      0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+    ];
+    let h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a;
+    let h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
+    const len = u8.length;
+    const total = Math.ceil((len + 9) / 64) * 64;
+    const data = new Uint8Array(total);
+    data.set(u8);
+    data[len] = 0x80;
+    const dv = new DataView(data.buffer);
+    dv.setUint32(total - 8, Math.floor(len / 0x20000000), false);
+    dv.setUint32(total - 4, (len << 3) >>> 0, false);
+    const w = new Uint32Array(64);
+    for (let off = 0; off < total; off += 64) {
+      for (let i = 0; i < 16; i++) {
+        w[i] = dv.getUint32(off + i * 4, false);
+      }
+      for (let i = 16; i < 64; i++) {
+        const x = w[i - 15], y = w[i - 2];
+        const s0 = ((x >>> 7) | (x << 25)) ^ ((x >>> 18) | (x << 14)) ^ (x >>> 3);
+        const s1 = ((y >>> 17) | (y << 15)) ^ ((y >>> 19) | (y << 13)) ^ (y >>> 10);
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+      }
+      let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+      for (let i = 0; i < 64; i++) {
+        const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+        const ch = (e & f) ^ (~e & g);
+        const t1 = (h + S1 + ch + K[i] + w[i]) >>> 0;
+        const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+        const maj = (a & b) ^ (a & c) ^ (b & c);
+        const t2 = (S0 + maj) >>> 0;
+        h = g;
+        g = f;
+        f = e;
+        e = (d + t1) >>> 0;
+        d = c;
+        c = b;
+        b = a;
+        a = (t1 + t2) >>> 0;
+      }
+      h0 = (h0 + a) >>> 0;
+      h1 = (h1 + b) >>> 0;
+      h2 = (h2 + c) >>> 0;
+      h3 = (h3 + d) >>> 0;
+      h4 = (h4 + e) >>> 0;
+      h5 = (h5 + f) >>> 0;
+      h6 = (h6 + g) >>> 0;
+      h7 = (h7 + h) >>> 0;
+    }
+    return [h0, h1, h2, h3, h4, h5, h6, h7].map((x) => x.toString(16).padStart(8, "0")).join("");
   }
   /** 热更缓存用的 URL 前缀：页面不是 http(s) 时（iOS 本地文件模式）退回虚拟域 */
   smartHotCacheBase() {
@@ -7754,58 +7839,109 @@ ${str}`);
     }
     return "https://noname-hot.local";
   }
-  /** 把若干文件写进 Cache Storage（service-worker 会优先从这里取） */
-  async smartHotWrite(entries, ver, note) {
-    if (!/^https?:/i.test(String(location.protocol || ""))) {
-      throw new Error("本机页面是 " + location.protocol + "（本地文件模式），缓存热更在这上面不生效；请用覆盖安装包文件的方式更新");
+  /** 修185：先校验清单里的 size + SHA-256，再写原生 Documents 覆盖层；写够 10 个文件才登记版本号 */
+  async smartHotWrite(entries, ver, note, codeRev) {
+    if (!entries || !entries.length) {
+      throw new Error("没有可写入的热更文件");
     }
-    if (typeof caches === "undefined") throw new Error("当前环境不支持 caches（PC 版请直接替换文件）");
-    const cache = await caches.open("noname-hot-320");
-    const done = [];
+    // 第一遍全部校验完再落盘，避免校验失败时已经覆盖了半套文件
+    const prepared = [];
     for (const it of entries) {
       const body = new TextEncoder().encode(it.text);
+      const expectSha = String(it.sha256 || "").toLowerCase();
+      if (!/^[0-9a-f]{64}$/.test(expectSha)) {
+        throw new Error(it.path + " 缺少有效的 SHA-256 校验值（version.json 不完整）");
+      }
+      if (it.size && body.length !== Number(it.size)) {
+        throw new Error(it.path + " 大小校验不通过（期望 " + it.size + " 字节，实际 " + body.length + " 字节；可能下载到旧文件）");
+      }
       const sha = await get.smartHotSha(body);
-      if (it.sha256 && sha && sha.toLowerCase() !== String(it.sha256).toLowerCase()) {
-        throw new Error(it.path + " 校验不通过（下载不完整）");
+      if (!sha || sha.toLowerCase() !== expectSha) {
+        throw new Error(it.path + " SHA-256 校验不通过（期望 " + expectSha.slice(0, 12) + "…，实际 " + (sha || "无法计算").slice(0, 12) + "…；下载到的不是本版本文件）");
       }
-      const key = get.smartHotCacheBase() + "/" + String(it.path).replace(/^\/+/, "");
-      let req = null;
-      try {
-        req = new Request(key);
-      } catch (e0) {
-        throw new Error("本机不支持 Cache 写入（页面是 " + location.protocol + "，热更需要 http/https）");
-      }
-      await cache.put(req, new Response(body, {
-        headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-store" }
-      }));
-      done.push({ path: it.path, size: body.length, sha256: sha });
+      prepared.push({ it: it, body: body, sha: sha });
     }
-    const manifest = { ver: ver || "", note: note || "", at: Date.now(), files: done };
+    // 当前打包的 service-worker.js 不读取 noname-hot-320，真正能让下次启动加载新 JS 的只有
+    // Android/iOS 壳的 Capacitor Documents 覆盖层。没有它就不能假装更新成功，否则又会变成
+    // 「界面 3.2.3、实际旧 get/index.js」。
+    const nativeFS = get.smartHotNativeFS();
+    if (!nativeFS) {
+      throw new Error("当前环境没有原生文件覆盖（仅能写缓存，页面不会读取热更文件）；PC 版请直接替换文件，手机端请检查壳的 Filesystem 插件");
+    }
+    const manifest = {
+      ver: ver || "",
+      note: note || "",
+      codeRev: String(codeRev || ""),
+      at: Date.now(),
+      files: prepared.map((x) => ({ path: x.it.path, size: x.body.length, sha256: x.sha }))
+    };
     try {
       manifest.native = await get.smartHotWriteDocuments(entries);
     } catch (e) {
       manifest.native = 0;
       manifest.nativeErr = String(e && e.message || e);
     }
+    if (Number(manifest.native) !== entries.length) {
+      throw new Error("原生文件覆盖失败（成功 " + (manifest.native || 0) + "/" + entries.length + " 个文件" + (manifest.nativeErr ? "：" + manifest.nativeErr : "") + "），热更没有生效");
+    }
+    // 缓存只作辅助，失败不影响已经成功写进 Documents 的原生覆盖层
     try {
-      await cache.put(new Request(get.smartHotCacheBase() + "/hot-version.json"), new Response(JSON.stringify(manifest), {
-        headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }
-      }));
+      if (typeof caches !== "undefined") {
+        const cache = await caches.open("noname-hot-320");
+        for (const x of prepared) {
+          const key = get.smartHotCacheBase() + "/" + String(x.it.path).replace(/^\/+/, "");
+          await cache.put(new Request(key), new Response(x.body, {
+            headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-store" }
+          }));
+        }
+        await cache.put(new Request(get.smartHotCacheBase() + "/hot-version.json"), new Response(JSON.stringify(manifest), {
+          headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }
+        }));
+      }
     } catch (e) {
+      manifest.cacheErr = String(e && e.message || e);
     }
     try {
       localStorage.setItem("noname_hot_ver", ver || "");
+      if (codeRev) localStorage.setItem("noname_hot_rev", String(codeRev));
+      else localStorage.removeItem("noname_hot_rev");
     } catch (e) {
     }
     return manifest;
   }
-  async smartHotFromText(files, ver, note) {
+  async smartHotFromText(files, ver, note, manifest) {
+    const metaMap = manifest && typeof manifest === "object" ? (manifest.files && typeof manifest.files === "object" ? manifest.files : manifest) : {};
     const entries = [];
+    const missing = [];
     for (const p of get.smartHotFiles()) {
-      if (Object.prototype.hasOwnProperty.call(files || {}, p)) entries.push({ path: p, text: files[p] });
+      if (!Object.prototype.hasOwnProperty.call(files || {}, p)) {
+        missing.push(p);
+        continue;
+      }
+      const m = metaMap[p];
+      let sha256 = "";
+      let size = 0;
+      if (typeof m === "string") {
+        sha256 = m;
+      } else if (m && typeof m === "object") {
+        sha256 = String(m.sha256 || "");
+        size = Number(m.size) || 0;
+      }
+      sha256 = sha256.toLowerCase();
+      if (!/^[0-9a-f]{64}$/.test(sha256)) {
+        throw new Error("热更包缺少 " + p + " 的 SHA-256 校验信息（version.json 不完整）");
+      }
+      entries.push({ path: p, text: files[p], sha256: sha256, size: size });
     }
-    if (!entries.length) throw new Error("没找到可用的文件（需要 " + get.smartHotFiles().join(" / ") + "）");
-    return await get.smartHotWrite(entries, ver, note);
+    if (missing.length) {
+      throw new Error("热更包缺少文件：" + missing.join("、"));
+    }
+    const v = String(ver || "").trim();
+    if (!v) {
+      throw new Error("热更包缺少版本号（version.json 不完整）");
+    }
+    const codeRev = manifest && typeof manifest === "object" && manifest.aiRev != null ? String(manifest.aiRev) : "";
+    return await get.smartHotWrite(entries, v, note, codeRev);
   }
   smartHotCmpVer(a, b) {
     const pa = String(a || "").split(".").map((x) => parseInt(x, 10) || 0);
@@ -7851,24 +7987,31 @@ ${str}`);
     }
     const list = man && man.files && typeof man.files === "object" ? man.files : {};
     const files = {};
+    const missing = [];
     for (const p of get.smartHotFiles()) {
-      if (!list[p]) continue;
+      if (!list[p]) {
+        missing.push(p);
+        continue;
+      }
       files[p] = await get.smartHotReadText(base + "/" + p + stamp);
     }
-    return await get.smartHotFromText(files, String(man && man.ver || ""), "url:" + base);
+    if (missing.length) {
+      throw new Error("version.json 缺少文件清单：" + missing.join("、"));
+    }
+    return await get.smartHotFromText(files, String(man && man.ver || ""), "url:" + base, man);
   }
   async smartHotClear() {
     try {
       await get.smartHotClearDocuments();
     } catch (e) {
     }
-    if (typeof caches === "undefined") return false;
     try {
-      await caches.delete("noname-hot-320");
+      if (typeof caches !== "undefined") await caches.delete("noname-hot-320");
     } catch (e) {
     }
     try {
       localStorage.removeItem("noname_hot_ver");
+      localStorage.removeItem("noname_hot_rev");
     } catch (e) {
     }
     return true;
@@ -8234,8 +8377,13 @@ ${str}`);
     } catch (e) {
       nativeFS = false;
     }
-    const takeover = ctrl ? "已接管（SW）" : nativeFS ? "已接管（沙盒覆盖层）" : "未接管";
-    const info = mk("当前热更版本：" + (cur || "无（用 APK 内置）") + "\n后台接管：" + takeover + "　缓存：" + (hasCache ? "可用" : "不可用") + "\n页面地址：" + location.origin + "\n更新源：" + get.smartHotSource() + (swErr ? "\nSW 注册错误：" + swErr : ""), "white-space:pre-wrap;word-break:break-all;color:#b9c7d6;font-size:12.5px;margin-bottom:10px");
+    const takeover = nativeFS ? "已接管（沙盒覆盖层）" : "未接管（热更写不生效）";
+    let mismatch = "";
+    try {
+      if (lib && lib.smartHotMismatch) mismatch = "\n⚠ " + lib.smartHotMismatch;
+    } catch (e) {
+    }
+    const info = mk("当前热更版本：" + (cur || "无（用 APK 内置）") + "\n实际代码修订：修" + (get.smartAICodeRev || "?") + "\n后台接管：" + takeover + "　缓存：" + (hasCache ? "可用" : "不可用") + "\n页面地址：" + location.origin + "\n更新源：" + get.smartHotSource() + (swErr ? "\nSW 注册错误：" + swErr : "") + mismatch, "white-space:pre-wrap;word-break:break-all;color:#b9c7d6;font-size:12.5px;margin-bottom:10px");
     box.appendChild(info);
     const btn = (text, fn, primary) => {
       const b = mk(text, "display:block;width:100%;margin:0 0 8px 0;padding:12px 14px;border-radius:9px;" + "font-size:15px;line-height:1.2;color:#fff;text-align:center;" + (primary ? "background:#2f6fd0;border:1px solid #3f8cff;" : "background:#333;border:1px solid #5a5a5a;"));
@@ -8252,10 +8400,29 @@ ${str}`);
         get.smartHotSay("正在检查全部更新源…");
         const pick = await get.smartHotBestSource();
         get.smartHotSay("各源版本：" + pick.all.map((x) => x.base.split("/").slice(-2).join("/") + "=" + (x.ver || "失败")).join("　"));
-        const base = pick.best.base;
-        get.smartHotSay("选用更新源：" + base + "（版本 " + pick.best.ver + "）");
-        const man = await get.smartHotFromURL(base);
-        get.smartHotSay("已写入 " + man.files.length + " 个文件" + (man.ver ? "，版本 " + man.ver : ""));
+        // 修185：按版本从高到低逐个源尝试；CDN 可能 version.json 是新的、某个 JS 还是旧缓存，
+        // SHA 校验失败就换下一个源，不能把混版本文件装上去。
+        const cands = pick.all.filter((x) => x.ver).sort((a, b) => get.smartHotCmpVer(b.ver, a.ver));
+        let man = null;
+        let used = null;
+        const errs = [];
+        for (const x of cands) {
+          try {
+            get.smartHotSay("尝试更新源：" + x.base + "（版本 " + x.ver + "）");
+            man = await get.smartHotFromURL(x.base);
+            used = x;
+            break;
+          } catch (e0) {
+            const msg = e0 && e0.message || e0;
+            errs.push(x.base + "：" + msg);
+            get.smartHotSay("该源未通过：" + msg + "（换下一个源）");
+          }
+        }
+        if (!man) {
+          throw new Error("所有更新源都未通过校验：" + errs.join("；"));
+        }
+        get.smartHotSay("选用更新源：" + used.base + "（版本 " + used.ver + "）");
+        get.smartHotSay("已写入 " + man.files.length + " 个文件" + (man.ver ? "，版本 " + man.ver : "") + (man.codeRev ? "，代码修订 " + man.codeRev : ""));
         get.smartHotSay("正在重启游戏…");
         setTimeout(() => location.reload(), 900);
       } catch (e) {
@@ -8286,16 +8453,20 @@ ${str}`);
             }
           }
           let ver = "";
+          let manObj = null;
           const vt = get.smartHotPick(all, "version.json");
-          if (vt) {
-            try {
-              ver = String(JSON.parse(vt).ver || "");
-            } catch (e0) {
-            }
+          if (!vt) {
+            throw new Error("zip 里缺少 version.json（需要它提供版本号和 SHA-256 校验）");
           }
+          try {
+            manObj = JSON.parse(vt);
+          } catch (e0) {
+            throw new Error("zip 里的 version.json 不是有效 JSON");
+          }
+          ver = String(manObj && manObj.ver || "");
           get.smartHotSay("zip 里找到 " + Object.keys(files).length + "/" + get.smartHotFiles().length + " 个目标文件");
-          const man = await get.smartHotFromText(files, ver, "zip");
-          get.smartHotSay("已写入 " + man.files.length + " 个文件" + (ver ? "，版本 " + ver : ""));
+          const man = await get.smartHotFromText(files, ver, "zip", manObj);
+          get.smartHotSay("已写入 " + man.files.length + " 个文件" + (ver ? "，版本 " + ver : "") + (man.codeRev ? "，代码修订 " + man.codeRev : ""));
           get.smartHotSay("正在重启游戏…");
           setTimeout(() => location.reload(), 900);
         } catch (e) {
@@ -8380,7 +8551,14 @@ ${str}`);
       verTag = lib && lib.version || typeof window !== "undefined" && window.noname_update && window.noname_update.version || lib.noname_update && lib.noname_update.version || "?";
     } catch (e) {
     }
-    lines.push("【无名杀 AI 对战日志】" + verTag);
+    let revTag = "?";
+    let mismatchTag = "";
+    try {
+      revTag = get.smartAICodeRev || "?";
+      if (lib && lib.smartHotMismatch) mismatchTag = " ⚠" + lib.smartHotMismatch;
+    } catch (e) {
+    }
+    lines.push("【无名杀 AI 对战日志】" + verTag + " · AI代码修订" + revTag + mismatchTag);
     lines.push("时间：" + now.toLocaleString());
     lines.push("模式：" + (lib.config && lib.config.mode || "-") + "　当前轮次：" + (game && game.roundNumber || 0));
     let sit = 0;

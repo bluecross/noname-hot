@@ -1,6 +1,6 @@
 # noname-hot
 
-无名杀 3.2 的 AI 热更包。与 `smartHotFiles()` 对齐，包含 10 个 js 和 `version.json`（版本号 + 每个文件的 sha256/大小，游戏更新时校验）：
+无名杀 3.2 的 AI 热更包。与 `smartHotFiles()` 对齐，包含 10 个 js 和 `version.json`（版本号 + 每个文件的 sha256/大小，外加 `aiRev` 实际代码修订号，游戏更新时逐项校验）：
 
 - `noname/get/index.js`
 - `noname/get/audio.js`

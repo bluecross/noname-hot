@@ -1,19 +1,20 @@
 {
-  "ver": "3.2.3",
-  "note": "3.2.3 热更（修183 打未定不回溯 + 节平平手优先硬队友；修184 免疫牌估值归零）",
-  "built": "2026-12-20 11:11:39",
+  "ver": "3.2.4",
+  "aiRev": "185",
+  "note": "3.2.4 热更（修185 热更 SHA-256/大小校验 + 原生覆盖确认 + 代码修订指纹；含修182/183/184）",
+  "built": "2026-12-20 17:58:35",
   "files": {
     "noname/get/index.js": {
-      "sha256": "5f9eb1953e8739c5a57f91e9a1c47a68b9a0199ca39382a5c000379b50c0e677",
-      "size": 936443
+      "sha256": "9f1400dced6834e0ed349e929511faa6d09da99bbae77e206d8baaee633731b3",
+      "size": 945284
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "91e51605294ad7831eefe0277cea6ba85d5b6f17e27395ba86731780c9a2f847",
-      "size": 36048
+      "sha256": "63e8286e578d28e73f0c3f0d3b0103580dd939fda3cb9b1cbc9284cc26d63fd8",
+      "size": 37138
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",

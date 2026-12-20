@@ -1,7 +1,10 @@
 window.noname_update = {
-	version: "3.2.3",
+	version: "3.2.4",
 	update: "AI",
 	changeLog: [
+		"※ 3.2.4-hot（修185 热更真校验：SHA-256/大小校验 + 原生覆盖确认 + 代码修订指纹）※",
+		"修185a【热更完整性校验】：网络更新与本地 zip 导入都会读取 version.json 里的 size + sha256，在写入前逐一校验全部 10 个文件；下载到 CDN 旧缓存或混版本文件时直接拒绝，不写 Documents、不改 noname_hot_ver。网络更新改为按版本从高到低逐个源尝试，某个源校验失败自动换下一个源；新增纯 JS SHA-256 兜底，crypto.subtle 不可用也不会静默跳过校验。",
+		"修185b【原生覆盖确认与代码指纹】：热更必须成功写入 Capacitor 原生 Documents 覆盖层且 10 个文件计数足够才登记版本号，Cache Storage 只作辅助缓存，不再出现“界面显示新版、实际加载旧 get/index.js”。新增 smartAICodeRev=185，日志头显示“AI代码修订185”，热更面板显示实际代码修订；version.json 的 aiRev 写入 noname_hot_rev，启动时 smartHotTakeover 对比不一致就拒绝接管版本号并给出错配警告。",
 		"※ 3.2.3-hot（修184 防具/技能完全免疫牌不再被残血集火加成正分）※",
 		"修184【免疫牌估值归零】：get.effect / effect_use 里目标技能或防具已把目标侧收益清零（zerotarget，例如黑杀撞仁王盾、普杀/南蛮/万箭撞藤甲、南蛮撞祸首巨象等），且出牌方没有额外收益（result1≈0）时，最终估值固定为 0；不再被后面的集火 +1.2、目标1血 ×1.35+1、记忆修正等重新抬成正分。修复曹丕对1血仁王盾吕布连续黑杀被取消的问题；effect_use（chooseTarget 实打分）与 effect（候选估值日志）同步处理，日志候选会显示 v=0。朱雀羽扇可转火杀时 tengjia1 AI 返回 1.9 不置 zerotarget，不受影响。",
 		"※ 3.2.2-hot（修183 打未定不回头算进旧账本 + 节平平手优先硬队友）※",
