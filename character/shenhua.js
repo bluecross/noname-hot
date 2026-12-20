@@ -6715,7 +6715,11 @@ const skills = {
           att /= 6;
         }
         if (att > 2) {
-          return Math.max(0, cap - target.countCards("h"));
+          if (gain <= 0) {
+            return 0;
+          }
+          // 修183：同补牌数时让主公/硬队友优先于 +2.5 软友，避免平手随机把牌送给刚被误判的软友。
+          return gain + Math.min(att, 12) * 0.01;
         }
         // 修51：态度 0（未知/中立）与微弱负数不再给负分，避免把唯一候选压成"无收益"
         if (att > 0) {

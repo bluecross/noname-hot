@@ -1,19 +1,19 @@
 {
-  "ver": "3.2.1",
-  "note": "3.2.1 热更（同步 3.2.0 AI 决策体系升级 + 修182 青囊/结姻回血目标不再资敌）",
-  "built": "2026-12-20 07:39:28",
+  "ver": "3.2.3",
+  "note": "3.2.3 热更（修183 打未定不回溯 + 节平平手优先硬队友；修184 免疫牌估值归零）",
+  "built": "2026-12-20 11:11:39",
   "files": {
     "noname/get/index.js": {
-      "sha256": "1e5eec7b093010f83878ac3665d3c2ff8d19fd6d4992e91b35272124fb5e9225",
-      "size": 934333
+      "sha256": "5f9eb1953e8739c5a57f91e9a1c47a68b9a0199ca39382a5c000379b50c0e677",
+      "size": 936443
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "b66b88e738d181a06db63cd5f13fdf9e003232309d4827dda8bd0ca1404afbf8",
-      "size": 34500
+      "sha256": "91e51605294ad7831eefe0277cea6ba85d5b6f17e27395ba86731780c9a2f847",
+      "size": 36048
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",
@@ -24,8 +24,8 @@
       "size": 689016
     },
     "character/shenhua.js": {
-      "sha256": "638e4282e043a65a70be925ae68459a72ff749b8cd81eac379b6e178e5b28e74",
-      "size": 367889
+      "sha256": "f07356b9f3fe7379eb88d5fec42c010e26b51dc21cfd6a1b5e3ccf3f4138af1d",
+      "size": 368079
     },
     "character/tw.js": {
       "sha256": "b365d2d2e04e595a6963e4f0c7ebffe4618946f2785973dc463046ae6d319316",

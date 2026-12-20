@@ -13684,6 +13684,11 @@ ${str}`);
       game._smartActDir181 = 181;
       game._smartActDir151 = {};
     }
+    // 修183：H55 旧账本不再回收状态机判为 none 的未知目标伤害；缺可达目标快照时也不默认记忠。旧缓存清一次重算。
+    if (game && game._smartActDir183 !== 183) {
+      game._smartActDir183 = 183;
+      game._smartActDir151 = {};
+    }
     const turnQuota177 = (game && game._smartTurnQuotaSnap) || {};
     const quotaSnapOfOrd177 = (ord) => {
       try { return turnQuota177[Math.floor((ord || 0) / 1000) + 1] || null; } catch (x177a) { return null; }
@@ -13771,9 +13776,9 @@ ${str}`);
           else if (lt === "" && a.k === "harm") {
             // 修165（用户口径）：打未定记忠必须有前提——当时能打忠/主却改打未定才记忠；
             // 能打反却改打未定记反；两边都打不到（或两边都能打但选未定）不记行为。
+            // 修183：没有可达目标快照时无法证明能打主/忠，不再默认记忠。
             if (!a.alt) {
-              cls = "pro";
-              try { get.smartBump("hitUnknownPro158"); } catch (x158p) { }
+              cls = null;
             } else {
               let canM165 = false, canF165 = false;
               for (const ak165 of a.alt) {
@@ -13822,6 +13827,20 @@ ${str}`);
     let ev = {};
     for (let iter55 = 0; iter55 < 3; iter55++) {
       ev = {};
+      // 修183：状态机已判为 none 的伤害行为（例如打未知且主忠/反两边都够得着），
+      // 旧账本 H55 不能等目标后来被定成反/忠后再把它算成“打反/打忠”，否则会绕过不回溯和不记规则。
+      const skipH55 = {};
+      const cacheNow151 = game && game._smartActDir151;
+      if (cacheNow151) {
+        for (const a of acts151) {
+          if (!a || a.k !== "harm" || !a.a || !a.t) continue;
+          const ak = (a.k || "") + "|" + a.a + "|" + a.t + "|" + (a.ord || 0);
+          if (cacheNow151[ak] === "none") {
+            const pk = a.a + "|" + a.t;
+            skipH55[pk] = (skipH55[pk] || 0) + 1;
+          }
+        }
+      }
       for (const p of all) {
         if (!p) continue;
         const k = keyOf(p);
@@ -13841,7 +13860,9 @@ ${str}`);
           const tk = keyOf(t);
           const lt = lab[tk];
           if (!lt || lt === "zhu") continue;
-          const h = (H55[k] && H55[k][tk]) || 0;
+          let h = (H55[k] && H55[k][tk]) || 0;
+          const hSkip = skipH55[k + "|" + tk] || 0;
+          if (hSkip > 0) h = Math.max(0, h - hSkip);
           const ta = (T55[k] && T55[k][tk]) || 0;
           if (h > 0) {
             if (lt === "zhong") {
@@ -19432,6 +19453,12 @@ ${str}`);
       if (target) tAtt163 = get.smartExpectedTargetAtt163(player, target, tAtt163);
       final = result1 * cache.get.attitude(player, player) + (target ? result2 * tAtt163 : 0);
     }
+    // 修184：目标技能/防具已把目标侧收益清零（如黑杀撞仁王盾、普杀撞藤甲），
+    // 且出牌方没有额外收益时，这张牌对目标完全无效，直接按 0 分处理；
+    // 不让后面的残血放大、记忆修正、修175档位把 0 重新抬成正分（chooseTarget 走这里）。
+    if (zerotarget && Math.abs(result1) < 1e-9) {
+      return 0;
+    }
     if (!linking && target && !zerotarget && get.tag(card, "natureDamage")) {
       const info = get.info(card);
       if (!info || !info.ai || !info.ai.canLink) {
@@ -20166,6 +20193,12 @@ ${str}`);
       if (target) tAtt163 = get.smartExpectedTargetAtt163(player, target, tAtt163);
       final = result1 * cache.get.attitude(player, player) + (target ? result2 * tAtt163 : 0);
     }
+    // 修184：目标侧已被技能/防具完全免疫（zerotarget）且出牌方无额外收益时，最终估值必须保持 0；
+    // 后面跳过集火/残血/记忆等加分，避免免疫牌被重新抬成正分（候选估值日志保留记录，显示 v=0）。
+    const immuneZero184 = zerotarget && Math.abs(result1) < 1e-9;
+    if (immuneZero184) {
+      final = 0;
+    }
     if (!linking && target && !zerotarget && get.tag(card, "natureDamage")) {
       const info = get.info(card);
       if (!info || !info.ai || !info.ai.canLink) {
@@ -20542,6 +20575,10 @@ ${str}`);
           }
         }
       }
+    }
+    // 修184：完全免疫牌在进入修175档位前强制归零，清掉前面任何残血/集火/记忆类加分。
+    if (immuneZero184) {
+      final = 0;
     }
     if (lib.smartAI !== false && !linking && target && target !== player && typeof card === "object" && player && (!player2 || player2 === player)) {
       if (get.smartZhuqueSkip180(target, card, player, player2)) return 0;
