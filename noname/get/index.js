@@ -21,7 +21,7 @@ class Get {
   promises = new Promises();
   Audio = Audio;
   /** 修185：实际加载的 get/index.js 代码修订号；日志/热更面板直接显示，避免把版本号当代码指纹 */
-  smartAICodeRev = "187";
+  smartAICodeRev = "188";
   /**
    * 获取一张延时锦囊牌实际占用的延时栏
    *
@@ -7407,6 +7407,20 @@ ${str}`);
       "mode/boss.js"
     ];
   }
+  /** 修188：安卓 APK 内置的 game/update.js 不随热更换，lib.changeLog 里没有热更版说明；
+      * 最近几版说明内嵌在 index.js 里做最终兜底，保证版本说明弹窗能看到真实内容。 */
+  smartHotNotes188() {
+    return {
+      "3.2.7": [
+        "※ 3.2.7-hot（修188 更新说明内嵌兜底：安卓 APK 换不掉 update.js 也能显示真实说明）※",
+        "修188【版本说明内嵌】：安卓 APK 内置的 game/update.js 不随热更换，lib.changeLog 里没有当前热更版本的说明；修187 从 lib.changeLog 提取不到当前版本块时仍会退回 3.0.83 兜底。现在把最近几版说明直接内嵌在 noname/get/index.js，smartHotBannerLog 在 window.noname_update 和 lib.changeLog 都取不到当前版本块时使用内嵌说明，界面正确显示 3.2.7 与 3.2.6 的真实更新内容。",
+        "※ 3.2.6-hot（修187 修复更新说明显示成占位 + 3.0.83 旧内容）※",
+        "修187【更新说明不再丢失】：init 加载 game/update.js 后会把 changeLog 追加进 lib.changeLog 并 delete window.noname_update；等 smartHotTakeover 执行时 smartHotBannerLog() 读不到 window.noname_update，退回写死的 3.0.83 兜底，合并后真正的 3.2.x 说明被挤掉。现在 window.noname_update 不存在时优先从 lib.changeLog 提取当前版本块，取不到再用内嵌说明兜底。",
+        "※ 3.2.5-hot（修186 结姻不再资敌：自己残血不扣队友目标分 + 负态度目标最终分压负）※",
+        "修186【结姻不再扣队友目标分】：结姻是自己和目标同时回血，不再套用青囊“自己残血先顾自己”的扣分；新增最终分收口，把结姻/青囊对负态度目标以及内奸给主公回血的总分压到 -1，避免自己1血时敌人目标仍靠自愈底分压过队友。"
+      ]
+    };
+  }
   /** 热更自带版本号：APK 里的 game/update.js 换不掉，界面版本与更新说明由这里接管 */
   smartHotBannerVer() {
     // 修170：版本号/更新说明不再写死 3.0.83；优先跟随实际加载到的 update.js，
@@ -7459,6 +7473,16 @@ ${str}`);
         }
       }
     } catch (e2) {
+    }
+    // 修188：安卓 APK 里的 game/update.js 换不掉，lib.changeLog 只有内置旧说明，
+    // 从 lib.changeLog 按当前版本号提取不到时，用 index.js 内嵌的最近几版说明兜底。
+    try {
+      const ver188 = String(get.smartHotBannerVer() || "");
+      const notes188 = get.smartHotNotes188 ? get.smartHotNotes188() : null;
+      if (ver188 && notes188 && Array.isArray(notes188[ver188]) && notes188[ver188].length) {
+        return notes188[ver188].slice();
+      }
+    } catch (e188) {
     }
     return [
 	"※ 3.0.83-hot（修150a/b/c：死反登记不再粘旧推断；内亡闸门前置；主内单挑必开打）※",

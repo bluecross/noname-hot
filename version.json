@@ -1,20 +1,20 @@
 {
-  "ver": "3.2.6",
-  "aiRev": "187",
-  "note": "3.2.6 热更（修187 修复更新说明显示成占位+3.0.83旧内容；含修182-186）",
-  "built": "2026-12-20 22:55:19",
+  "ver": "3.2.7",
+  "aiRev": "188",
+  "note": "3.2.7 热更（修188 版本说明内嵌兜底：安卓 APK 换不掉 update.js 也能显示真实说明；含修182-187）",
+  "built": "2026-12-20 23:04:11",
   "files": {
     "noname/get/index.js": {
-      "sha256": "8ae8e31c590039e0d9dbe2c66af765e61e02f8ad68448fcec6ab181c5f16fc5f",
-      "size": 948716
+      "sha256": "62d5ff368c40e3d23718ce2558cde4bb4171bfc087031a77565247d42447a041",
+      "size": 951149
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "d54963321d2dfce68f4a06a5bd8d0fe2f04158542b9b11d99210f435804952d2",
-      "size": 38509
+      "sha256": "49ffc56e93cf9df3560dd8122c6ed78cae0088fb6174a3ee5ea2567b6e41f1b2",
+      "size": 39094
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",
