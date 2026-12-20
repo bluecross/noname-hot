@@ -1,20 +1,20 @@
 {
   "ver": "3.2.9",
   "aiRev": "190",
-  "note": "3.2.9 热更（修190 热更缓存隔离：清掉旧缓存里的 3.1.13 残留，安卓热更真正生效；含修182-189）",
-  "built": "2026-12-20 23:50:17",
+  "note": "3.2.9 热更（修190 热更缓存隔离 + LF 换行校验统一：清掉旧缓存里的 3.1.13 残留，安卓热更真正生效；含修182-189）",
+  "built": "2026-12-20 23:55:18",
   "files": {
     "noname/get/index.js": {
-      "sha256": "11d4632d05bd28eded2d4ce5800218e84d307f498a3a840dcf085227eebdf3c4",
-      "size": 957298
+      "sha256": "ed7acfd81d1a39b8dc9b6b93061d793e02c00de09ba1592676ec2d28704d1cb1",
+      "size": 936221
     },
     "noname/get/audio.js": {
       "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
       "size": 13240
     },
     "game/update.js": {
-      "sha256": "71acd0b0c8864fba4bee4da4331b3a2fd81798a36ac37b0c8168682352bfba6c",
-      "size": 40652
+      "sha256": "549178e45734fc05520cc14e0b1cf21c1f4425731b2062da165e5b2770f7640d",
+      "size": 40500
     },
     "card/standard.js": {
       "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",
@@ -25,8 +25,8 @@
       "size": 689016
     },
     "character/shenhua.js": {
-      "sha256": "f07356b9f3fe7379eb88d5fec42c010e26b51dc21cfd6a1b5e3ccf3f4138af1d",
-      "size": 368079
+      "sha256": "31acff2c357ba32e8a076bb46645e186329c7a18ff828535b3d5872c034ad103",
+      "size": 358167
     },
     "character/tw.js": {
       "sha256": "b365d2d2e04e595a6963e4f0c7ebffe4618946f2785973dc463046ae6d319316",

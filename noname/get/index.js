@@ -7971,7 +7971,10 @@ ${str}`);
     // 第一遍全部校验完再落盘，避免校验失败时已经覆盖了半套文件
     const prepared = [];
     for (const it of entries) {
-      const body = new TextEncoder().encode(it.text);
+      // 修190：Android 原生 HTTP 的 text 响应会把 CRLF 规范成 LF，而 GitHub 上的文件是 CRLF；
+      // 统一把热更文本规范成 LF 再算大小/SHA-256，避免换行被平台改动后校验永远失败。
+      const text = String(it.text == null ? "" : it.text).replace(/\r\n?/g, "\n");
+      const body = new TextEncoder().encode(text);
       const expectSha = String(it.sha256 || "").toLowerCase();
       if (!/^[0-9a-f]{64}$/.test(expectSha)) {
         throw new Error(it.path + " 缺少有效的 SHA-256 校验值（version.json 不完整）");
@@ -7983,7 +7986,7 @@ ${str}`);
       if (!sha || sha.toLowerCase() !== expectSha) {
         throw new Error(it.path + " SHA-256 校验不通过（期望 " + expectSha.slice(0, 12) + "…，实际 " + (sha || "无法计算").slice(0, 12) + "…；下载到的不是本版本文件）");
       }
-      prepared.push({ it: it, body: body, sha: sha });
+      prepared.push({ it: it, body: body, sha: sha, text: text });
     }
     // 当前打包的 service-worker.js 不读取 noname-hot-329，真正能让下次启动加载新 JS 的只有
     // Android/iOS 壳的 Capacitor Documents 覆盖层。没有它就不能假装更新成功，否则又会变成
@@ -8000,7 +8003,7 @@ ${str}`);
       files: prepared.map((x) => ({ path: x.it.path, size: x.body.length, sha256: x.sha }))
     };
     try {
-      manifest.native = await get.smartHotWriteDocuments(entries);
+      manifest.native = await get.smartHotWriteDocuments(prepared.map((x) => ({ path: x.it.path, text: x.text })));
     } catch (e) {
       manifest.native = 0;
       manifest.nativeErr = String(e && e.message || e);
