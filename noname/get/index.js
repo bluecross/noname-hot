@@ -7973,7 +7973,7 @@ ${str}`);
     for (const it of entries) {
       // 修190：Android 原生 HTTP 的 text 响应会把 CRLF 规范成 LF，而 GitHub 上的文件是 CRLF；
       // 统一把热更文本规范成 LF 再算大小/SHA-256，避免换行被平台改动后校验永远失败。
-      const text = String(it.text == null ? "" : it.text).replace(/\r\n?/g, "\n");
+      const text = String(it.text == null ? "" : it.text).replace(/\r\n?/g, "\n").replace(/\n+$/, "");
       const body = new TextEncoder().encode(text);
       const expectSha = String(it.sha256 || "").toLowerCase();
       if (!/^[0-9a-f]{64}$/.test(expectSha)) {

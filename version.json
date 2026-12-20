@@ -2,47 +2,47 @@
   "ver": "3.2.9",
   "aiRev": "190",
   "note": "3.2.9 热更（修190 热更缓存隔离 + LF 换行校验统一：清掉旧缓存里的 3.1.13 残留，安卓热更真正生效；含修182-189）",
-  "built": "2026-12-20 23:55:18",
+  "built": "2026-12-21 00:04:55",
   "files": {
     "noname/get/index.js": {
-      "sha256": "ed7acfd81d1a39b8dc9b6b93061d793e02c00de09ba1592676ec2d28704d1cb1",
-      "size": 936221
+      "sha256": "c4e25be7f6ebbd7858e2dae9e60c0d9b83e6243586e9c5d487abc55ef6d3f47a",
+      "size": 936239
     },
     "noname/get/audio.js": {
-      "sha256": "a0f0190ca10ba4e8ab0b5936ceabe114a27089b01e648fb714f072509bec905a",
-      "size": 13240
+      "sha256": "915f03c5943631a9945f1f8a2b9af536f9f3caa8ed339782e5aadb1e4a0f9fa9",
+      "size": 13239
     },
     "game/update.js": {
-      "sha256": "549178e45734fc05520cc14e0b1cf21c1f4425731b2062da165e5b2770f7640d",
-      "size": 40500
+      "sha256": "5a247269ddb5331624ee5e19a37a1b4a816801b4f055914fbbcf16e0a4b11d36",
+      "size": 40499
     },
     "card/standard.js": {
-      "sha256": "9a73575e50367bf2d3afd0f93c8ae2abd79318a5e2d460384e82a3711089de49",
-      "size": 163829
+      "sha256": "7cfde460c20db0dfe88e6753af72bd84afad5cf22b1a99eaff02b50cd795a9f8",
+      "size": 163828
     },
     "card/jiubian.js": {
-      "sha256": "5e506acfe7a863c952fc1ae612eb2bdac34d62694ae5a5812a28b16930d970e5",
-      "size": 689016
+      "sha256": "46b681dc2aefdda788f3ffafdfad2faec6690f7e58ce7ebe8e78f0e4753afb8c",
+      "size": 689015
     },
     "character/shenhua.js": {
-      "sha256": "31acff2c357ba32e8a076bb46645e186329c7a18ff828535b3d5872c034ad103",
-      "size": 358167
+      "sha256": "8db0ba389747b8e1e21f3d237432bc64cd4c4d74adc3e4a496850563f144fd13",
+      "size": 358166
     },
     "character/tw.js": {
-      "sha256": "b365d2d2e04e595a6963e4f0c7ebffe4618946f2785973dc463046ae6d319316",
-      "size": 1226947
+      "sha256": "c6fefc67e11c8dc3f991fc43ebae1e35113cecb4465f0fac1e137c64d17a0d3c",
+      "size": 1226946
     },
     "character/xianding.js": {
-      "sha256": "7fd6a144f47ebb1d6f8ff07e3400fc353dda651878423d410bbaa4cf50cb7501",
-      "size": 2068857
+      "sha256": "b12949b848288f02f0b5934a56aae8f4a1d528f599e45d9f1e8b4e03eafbb566",
+      "size": 2068856
     },
     "mode/guozhan.js": {
-      "sha256": "be9046fdb330e4ff50befc829b5eceeaba689826a8464602b94bb5c0e4745d2d",
-      "size": 1594108
+      "sha256": "fb3bf3bf4f9dda0bc8cba6067cf517944378217b80975f62da3068bfe66cf240",
+      "size": 1594107
     },
     "mode/boss.js": {
-      "sha256": "a3ed8aa03422c01a7dca2965190abd37e96312f222e56c1f662b69e9797651c9",
-      "size": 384546
+      "sha256": "753327260e3f846a4d6adaa712246bfa3c3cbda639086b6b43dc7507fa2a0de1",
+      "size": 384545
     }
   }
 }
