@@ -21,7 +21,7 @@ class Get {
   promises = new Promises();
   Audio = Audio;
   /** 修185：实际加载的 get/index.js 代码修订号；日志/热更面板直接显示，避免把版本号当代码指纹 */
-  smartAICodeRev = "185";
+  smartAICodeRev = "186";
   /**
    * 获取一张延时锦囊牌实际占用的延时栏
    *
@@ -19230,9 +19230,13 @@ ${str}`);
           // 血越低越是"技能发不动"的临界点，优先补这些人
           if (target.hp <= 1) v += 4;
           else if (target.hp <= 2) v += 1.5;
-          // 自己也残着的时候先顾自己，不给队友抢治疗
-          if (player.hp <= 1) v -= 6;
-          else if (player.hp < player.maxHp) v -= 1.5;
+          // 修186：青囊一次只能给一个目标回血，自己残血时要优先顾自己，所以扣队友目标分；
+          // 结姻是自己和目标同时回血，不存在“给队友就抢了自己的治疗”，不能再套这档扣分，
+          // 否则自己1血时队友会被扣成负目标分，反而排到敌人（目标分被清零后仍有自愈底分）后面。
+          if (smartHealKey !== "jieyin") {
+            if (player.hp <= 1) v -= 6;
+            else if (player.hp < player.maxHp) v -= 1.5;
+          }
           try {
             if (player.hasSkill("jijiu")) {
               const red = player.getCards("h").filter((c) => get.color(c) === "red").length;
@@ -19960,6 +19964,9 @@ ${str}`);
       } catch (e175c) {
       }
     }
+    if (lib.smartAI !== false && target && target !== player && player && (!player2 || player2 === player)) {
+      final = get.smartHealEnemyFinal186(player, target, card, final);
+    }
     return final;
   }
   cacheEffect(target, card, player, player2, isLink) {
@@ -20015,6 +20022,32 @@ ${str}`);
     try { get.smartBump("expAtt163"); } catch (e) {
     }
     return raw * conf;
+  }
+  // 修186：结姻自带自身回血 result1（4×10=40），只把负态度目标的 result2 清零后，
+  // 敌人目标仍能拿满 40 分，压过被“自己1血先顾自己”扣过分的队友。
+  // 这里在所有加减分算完后对结姻/青囊的最终目标分统一收口：负态度目标（以及内奸给主公回血）
+  // 压成负值，保证低于队友和未定者；青囊未定目标可能是 0 分，所以压到 -1 而不是 0，避免同分抽到敌人。
+  smartHealEnemyFinal186(player, target, card, final) {
+    if (lib.smartAI === false || !player || !target || target === player) return final;
+    if (typeof final !== "number" || !isFinite(final)) return final;
+    let nm = "";
+    if (typeof card === "string") nm = card;
+    else if (card && typeof card === "object") nm = card.name || card.key || "";
+    if (nm !== "jieyin" && nm !== "qingnang") return final;
+    let att = 0;
+    try {
+      att = get.attitude(player, target);
+    } catch (e186a) {
+      att = 0;
+    }
+    const bad186 = att < 0 || player.identity === "nei" && target.identity === "zhu";
+    if (!bad186) return final;
+    if (final > -1) final = -1;
+    try {
+      get.smartBump("healEnemy186");
+    } catch (e186b) {
+    }
+    return final;
   }
   // 修175（用户口径）：立场档位进最终收益——杀敌人 > 杀未定 > 杀同伙。
   // 不重写原版 result/result2 与技能、血量、手牌、距离、连锁、集火等算法；只在所有收益都算完后，
@@ -20767,6 +20800,9 @@ ${str}`);
         final = get.smartStanceScore175(viewer175, target, card, final, result2, att175);
       } catch (e175c) {
       }
+    }
+    if (lib.smartAI !== false && target && target !== player && player && (!player2 || player2 === player)) {
+      final = get.smartHealEnemyFinal186(player, target, card, final);
     }
     // 修55：把"这张牌打谁"的候选评估记下来，一局里只留最近 6 组、每组最多 12 个候选。
     // 目的：以后有人问「为什么打他」，日志里能直接看到当时每个候选的 态度 / 估值。
