@@ -1,7 +1,9 @@
 window.noname_update = {
-	version: "3.2.7",
+	version: "3.2.8",
 	update: "AI",
 	changeLog: [
+		"※ 3.2.8-hot（修189 更新说明首弹强制刷新：每个代码修订首次开局必弹一次真实说明）※",
+		"修189【版本说明首弹】：修188 已把 3.2.7/3.2.6 说明内嵌进 index.js，但如果上一次已经点开过旧内容的说明弹窗，lib.config.version 已经被写成当前版本号 3.2.7，之后重启/新开一局 showChangeLog 会直接 return，看起来像“还是一样看不到说明”。现在在 noname/get/index.js 接管版本后包装 game.showChangeLog：记录 localStorage.noname_hot_notes_rev（上次已看过说明的代码修订号），只要当前 smartAICodeRev 与它不同，下一次开局强制弹一次更新说明并写入新修订号；同一修订只弹一次，不影响扩展更新说明。同时 3.2.8 内嵌说明包含本版与 3.2.7 的真实内容。",
 		"※ 3.2.7-hot（修188 更新说明内嵌兜底：安卓 APK 换不掉 update.js 也能显示真实说明）※",
 		"修188【版本说明内嵌】：安卓 APK 内置的 game/update.js 不随热更换，lib.changeLog 里没有当前热更版本的说明；修187 从 lib.changeLog 提取不到当前版本块时仍会退回 3.0.83 兜底。现在把最近几版说明直接内嵌在 noname/get/index.js，smartHotBannerLog 在 window.noname_update 和 lib.changeLog 都取不到当前版本块时使用内嵌说明，界面正确显示 3.2.7 与 3.2.6 的真实更新内容。",
 		"※ 3.2.6-hot（修187 修复更新说明显示成占位 + 3.0.83 旧内容）※",
