@@ -21,7 +21,7 @@ class Get {
   promises = new Promises();
   Audio = Audio;
   /** 修185：实际加载的 get/index.js 代码修订号；日志/热更面板直接显示，避免把版本号当代码指纹 */
-  smartAICodeRev = "191";
+  smartAICodeRev = "192";
   /**
    * 获取一张延时锦囊牌实际占用的延时栏
    *
@@ -6349,6 +6349,11 @@ ${str}`);
     try {
       const p = _status.event && _status.event.player;
       if (card && card.name === "tao" && p && p.isDamaged && p.isDamaged() && u > -3) u = -3;
+      // 修192：1血受伤时把桃在弃牌排序里压到最低，避免弃牌阶段“弃桃留酒/杀”。
+      // 只改 get.unuseful（弃牌/弃牌代价排序），不动 get.useful，避免波及其他技能对桃的估值。
+      if (card && card.name === "tao" && p && p.hp <= 1 && p.isDamaged && p.isDamaged()) {
+        u = Math.min(u, -100);
+      }
     } catch (e) {
     }
     return u;
@@ -7412,6 +7417,10 @@ ${str}`);
   smartHotNotes188() {
     return {
       "3.2.10": [
+        "※ 3.2.10-hot（修192 修复1血弃桃留酒：桃自吃估值与弃牌优先级收口，弃桃快照前移）※",
+        "修192a【1血自吃桃】：在 noname/get/index.js 的 get.result() 里给桃的 target_use 包一层窄兜底——原版判0、target=自己、1血受伤、出牌阶段且手牌溢出时恢复原版正常值2；不改 card/standard.js，不影响濒死/救别人/2血以上/未溢出的留桃救主。",
+        "修192b【弃牌不弃桃】：在 get.unuseful() 修94块补充：1血受伤时把桃在弃牌排序里压到最低，弃牌阶段先弃酒/杀；只影响选哪张牌弃，不动 get.useful，避免波及其他技能估值。",
+        "修192c【弃桃快照前移】：把 smartTaoToss 快照移到 smartNoteDiscard() 开头，修172/173提前返回时也记录弃桃瞬间体力，修掉自检误报“弃牌时并未残血”。",
         "※ 3.2.10-hot（修191 封死回溯旁路：控制牌/桃/帮拆判定区缓存 none 后不再被旧账本回收，OL好施补记帮主证据）※",
         "修191a【控制牌不再回溯】：修183 只让旧账本 H55 跳过了缓存为 none 的伤害牌（harm），漏掉了【顺手牵羊/过河拆桥】等控制牌（harmCtrl）以及桃、帮拆判定区。鲁肃先顺手牵羊身份未定的袁术（缓存 none），后来袁术靠“打未定记忠”被定成忠，旧账本又回头把鲁肃这条顺手算成“打忠1”，鲁肃被定成软反 +2.50，刘备反贼视角把他当同伙发动仁德送桃/闪。现在 H55、T55、J55 都按状态机缓存为 none 的条目等量扣除，旧行为永不按后来身份回算。",
         "修191b【状态机首次定格】：所有行为在第一次评估时即写入最终缓存，不再在 3 轮互证里用后来迭代出的身份改写同一批行为；新一轮计算开始时沿用上一轮身份引擎已确认的忠/反/内作为初始认知，避免冷启动重算时又把旧行为翻案。行为缓存版本升到 184 清一次重算。",
@@ -11078,6 +11087,15 @@ ${str}`);
   }
   smartNoteDiscard(player, cards) {
     if (lib.smartAI === false || !player || !player.storage || !game || !game.zhu) return;
+    // 修192：弃桃快照必须写在修172/173提前返回之前，否则本回合已表态/出牌阶段被跳过时
+    // 根本没留下弃桃时的体力，后面的自检会误报“弃牌时并未残血”。
+    try {
+      const names192 = (cards || []).map((c) => c && c.name);
+      if (names192.indexOf("tao") >= 0) {
+        player.storage.smartTaoToss = { hp: player.hp, maxHp: player.maxHp, round: (game && game.roundNumber) || 0 };
+      }
+    } catch (e192) {
+    }
     // 修172（用户口径）：本回合已经做过明显倾向行为（打忠主/打反/桃救/铁索等明确站边），
     // 回合结束弃多少牌都不记弃牌触发的行为；反之本回合没表过态，仍按原弃牌方向规则取证（不限弃牌张数）。
     let stance172 = false;
@@ -11192,15 +11210,7 @@ ${str}`);
       }
     } catch (x152) {
     }
-    // 3.0.55：把"弃桃那一刻的体力"记下来，自检报告才不会拿终局残血去冤枉人
-    // （夏侯渊那局弃桃时可能满血，报告写"残血却没吃"其实是事后拍的快照）
-    try {
-      const ns55 = (cards || []).map((c) => c && c.name);
-      if (ns55.indexOf("tao") >= 0) {
-        player.storage.smartTaoToss = { hp: player.hp, maxHp: player.maxHp, round: (game && game.roundNumber) || 0 };
-      }
-    } catch (e) {
-    }
+    // 3.0.55：弃桃快照已移到 smartNoteDiscard 开头（修192），提前返回的路径也能记到。
     // 3.0.56（口径③·反向判别）：主公就在攻击范围内，却把杀/决斗/火攻/拆顺扔进弃牌堆，
     // 这在桌上等于公开表态「我不想打主公」，反贼当场就能据此认出他是忠。
     // 只记「整局一次都没打过主公」的人，避免真反贼打完主公再弃张多余火攻被洗白。
@@ -19251,6 +19261,27 @@ ${str}`);
         if (typeof smartTaoOrigTarget === "number") return smartTaoOrigTarget;
         return 0;
       };
+    }
+    if (smartZhuCard === "tao" && !result.smartTaoSelfUseGuard) {
+      result.smartTaoSelfUseGuard = true;
+      // 修192：原版桃 target_use 在主公低血时会让忠臣 hp=1 也留桃救主（return 0）；
+      // 但若自己已经1血且手牌溢出，出牌阶段本应自吃桃。这里只在原版返回 <=0 的该窄条件下恢复原版正常值2，
+      // 不改 card/standard.js，不影响濒死、救别人、2血以上或未溢出的留桃逻辑。
+      var smartTaoOrigTargetUse = result.target_use;
+      if (typeof smartTaoOrigTargetUse === "function" || typeof smartTaoOrigTargetUse === "number") {
+        result.target_use = function(player, target, card, linking) {
+          var taoUse192 = typeof smartTaoOrigTargetUse === "function" ? smartTaoOrigTargetUse.apply(this, arguments) : smartTaoOrigTargetUse;
+          try {
+            if (taoUse192 <= 0 && target === player && player && player.hp === 1 && !linking && typeof player.isDamaged === "function" && player.isDamaged() && typeof player.isPhaseUsing === "function" && player.isPhaseUsing() && typeof player.needsToDiscard === "function" && player.needsToDiscard(0) > 0) {
+              try { get.smartBump("taoSelfUse192"); } catch (e192b) {
+              }
+              return 2;
+            }
+          } catch (e192) {
+          }
+          return taoUse192;
+        };
+      }
     }
     var smartNeiCard = typeof item === "object" && item && typeof item.name === "string" ? item.name : "";
     const smartNeiAtk = ["sha", "juedou", "huogong", "jiedao", "qizha", "jinglei"];
