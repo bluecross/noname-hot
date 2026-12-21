@@ -1,20 +1,20 @@
 {
-  "ver": "3.2.9",
-  "aiRev": "190",
-  "note": "3.2.9 热更（修190 热更缓存隔离 + LF 换行校验统一：清掉旧缓存里的 3.1.13 残留，安卓热更真正生效；含修182-189）",
-  "built": "2026-12-21 00:04:55",
+  "ver": "3.2.10",
+  "aiRev": "191",
+  "note": "3.2.10 热更（修191 封死回溯旁路：顺/拆等控制牌、桃、帮拆判定区缓存 none 后不被旧账本回收；状态机首次定格并沿用上一轮身份；OL好施变体计入帮主证据）",
+  "built": "2026-12-21 09:59:44",
   "files": {
     "noname/get/index.js": {
-      "sha256": "c4e25be7f6ebbd7858e2dae9e60c0d9b83e6243586e9c5d487abc55ef6d3f47a",
-      "size": 936239
+      "sha256": "f038e10e8dbcac12ffc2ca20a73fe55929ad41932e01a9540b74e3633c9355dd",
+      "size": 939451
     },
     "noname/get/audio.js": {
       "sha256": "915f03c5943631a9945f1f8a2b9af536f9f3caa8ed339782e5aadb1e4a0f9fa9",
       "size": 13239
     },
     "game/update.js": {
-      "sha256": "5a247269ddb5331624ee5e19a37a1b4a816801b4f055914fbbcf16e0a4b11d36",
-      "size": 40499
+      "sha256": "d740044a5d13546e432d67be5c7d1d0a5833cc03344ef6d67f309a6acb5c3d33",
+      "size": 41900
     },
     "card/standard.js": {
       "sha256": "7cfde460c20db0dfe88e6753af72bd84afad5cf22b1a99eaff02b50cd795a9f8",

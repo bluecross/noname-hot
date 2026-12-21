@@ -21,7 +21,7 @@ class Get {
   promises = new Promises();
   Audio = Audio;
   /** 修185：实际加载的 get/index.js 代码修订号；日志/热更面板直接显示，避免把版本号当代码指纹 */
-  smartAICodeRev = "190";
+  smartAICodeRev = "191";
   /**
    * 获取一张延时锦囊牌实际占用的延时栏
    *
@@ -7411,6 +7411,12 @@ ${str}`);
       * 最近几版说明内嵌在 index.js 里做最终兜底，保证版本说明弹窗能看到真实内容。 */
   smartHotNotes188() {
     return {
+      "3.2.10": [
+        "※ 3.2.10-hot（修191 封死回溯旁路：控制牌/桃/帮拆判定区缓存 none 后不再被旧账本回收，OL好施补记帮主证据）※",
+        "修191a【控制牌不再回溯】：修183 只让旧账本 H55 跳过了缓存为 none 的伤害牌（harm），漏掉了【顺手牵羊/过河拆桥】等控制牌（harmCtrl）以及桃、帮拆判定区。鲁肃先顺手牵羊身份未定的袁术（缓存 none），后来袁术靠“打未定记忠”被定成忠，旧账本又回头把鲁肃这条顺手算成“打忠1”，鲁肃被定成软反 +2.50，刘备反贼视角把他当同伙发动仁德送桃/闪。现在 H55、T55、J55 都按状态机缓存为 none 的条目等量扣除，旧行为永不按后来身份回算。",
+        "修191b【状态机首次定格】：所有行为在第一次评估时即写入最终缓存，不再在 3 轮互证里用后来迭代出的身份改写同一批行为；新一轮计算开始时沿用上一轮身份引擎已确认的忠/反/内作为初始认知，避免冷启动重算时又把旧行为翻案。行为缓存版本升到 184 清一次重算。",
+        "修191c【OL好施算帮主】：送牌技能识别从精确匹配改为包含匹配，覆盖 OL 鲁肃的 olhaoshi / olhaoshi_give 等变体；鲁肃给主公 4 张牌现在会正常记入帮主证据（helpM），不再因为技能 id 不在白名单而一条忠向分都没有。"
+      ],
       "3.2.9": [
         "※ 3.2.9-hot（修190 热更缓存隔离：清掉旧缓存里的 3.1.13 残留，安卓热更真正生效）※",
         "修190【热更缓存隔离】：真机排查发现 Cache Storage 的 noname-hot-320 里残留着历史 3.1.13 热更包——旧 index.js 后续把 3.2.5~3.2.8 写进旧缓存名，而 APK 的 Service Worker 一直优先返回 noname-hot-320 里的 3.1.13，导致新 APK/新热包都被旧缓存覆盖（更新说明永远弹 3.1.13）。现在热更缓存升到 noname-hot-329（Service Worker 与 index.js 同步），SW 激活和页面启动都会删除 noname-hot-320 / noname-hot-306 等旧缓存，不再沿用被污染的热更缓存；并新增“清除热更”同时清理新旧缓存。",
@@ -12935,7 +12941,7 @@ ${str}`);
                   let ev97 = loseEv.get(card);
                   for (let dep = 0; dep < 6 && ev97; dep++) {
                     const nm97 = ev97.skill || ev97.name || "";
-                    if (["rende", "haoshi", "yiji", "jieming"].indexOf(nm97) >= 0) { gs97 = nm97; break; }
+                    if (["rende", "haoshi", "yiji", "jieming"].some((g97) => nm97.indexOf(g97) >= 0)) { gs97 = nm97; break; }
                     ev97 = ev97.parent || ev97._parent || null;
                   }
                 } catch (e) {
@@ -13825,6 +13831,18 @@ ${str}`);
       const k = keyOf(p);
       if (role[k] && role[k] !== "zhu") lab[k] = role[k];
     }
+    // 修191b：新一轮计算以“上一轮身份引擎已经确认的结论”为初始认知，
+    // 让本次新出现的行为按当前已知身份直接定格；不再在同一批行为里靠后来迭代反推旧行为。
+    try {
+      const prevEng191 = game && game._smartIdEng;
+      if (prevEng191 && prevEng191.role) {
+        for (const pk191 in prevEng191.role) {
+          const rv191 = prevEng191.role[pk191];
+          if (!lab[pk191] && rv191 && rv191 !== "zhu") lab[pk191] = rv191;
+        }
+      }
+    } catch (x191s) {
+    }
     const tieBad = (p, labNow) => {
       let n = 0;
       try {
@@ -14013,6 +14031,13 @@ ${str}`);
       game._smartActDir183 = 183;
       game._smartActDir151 = {};
     }
+    // 修191：H55 旧账本对 harmCtrl/桃/帮拆判定区同样不再回收状态机判为 none 的旧行为；
+    // 状态机改为首次定格；好施变体计入帮主证据。旧缓存清一次重算。
+    if (game && game._smartActDir184 !== 184) {
+      game._smartActDir184 = 184;
+      game._smartActDir151 = {};
+      game._smartIdEng = null;
+    }
     const turnQuota177 = (game && game._smartTurnQuotaSnap) || {};
     const quotaSnapOfOrd177 = (ord) => {
       try { return turnQuota177[Math.floor((ord || 0) / 1000) + 1] || null; } catch (x177a) { return null; }
@@ -14074,6 +14099,8 @@ ${str}`);
       // 修162：新行为（newActs162）每轮迭代都重算并覆盖缓存，最终轮的值即收敛后的方向；
       // 旧行为（非 newActs162）只读缓存，不回溯重算。
       // 修176（用户口径）：去掉修163「有新行为就全部重算」——旧行为不管场上出现多少新动作都只读首次写下的缓存。
+      // 修191b：连新行为也首次评估即定格，后续迭代只读缓存；初始 lab 已带上上一轮已确认身份，
+      // 所以不再出现“同一批新行为里，后来的行为把前面的行为翻案”的回溯。
       // 同时按用户口径：伤害牌（杀/决斗/火攻等）没用在主身上、而打在身份未定的人身上 → 记忠向（pro）。
       const cache158 = game && (game._smartActDir151 || (game._smartActDir151 = {}));
       for (const a of acts151) {
@@ -14088,9 +14115,8 @@ ${str}`);
         const lt = a.t === zk151 ? "zhu" : (labNow[a.t] || "");
         let cls = null;
         let cached158 = false;
-        const isNew158 = !!(newActs162[actKey158]);
-        // 修176：已缓存的旧行为永远只读缓存；只有本次新出现的行为在迭代内反复求值，直到写入最终方向。
-        if (cache158 && !isNew158 && Object.prototype.hasOwnProperty.call(cache158, actKey158)) {
+        // 修191b：所有行为首次评估即定格，迭代内也只读缓存，不再把新行为反复按后来的 lab 重判。
+        if (cache158 && Object.prototype.hasOwnProperty.call(cache158, actKey158)) {
           cached158 = true;
           const cv158 = cache158[actKey158];
           cls = (cv158 === "pro" || cv158 === "anti") ? cv158 : null;
@@ -14129,9 +14155,8 @@ ${str}`);
           const dc153 = discCls153[a.g];
           if (dc153 === "pro" || dc153 === "anti") cls = dc153;
         }
-        // 修162：新行为本轮允许先写临时值，并在后续迭代覆盖成最终值；旧行为不覆盖。
-        // 修176：只有本次新出现的行为写入缓存；已存在的旧行为永不改写。
-        if (!cached158 && cache158 && (isNew158 || !Object.prototype.hasOwnProperty.call(cache158, actKey158))) cache158[actKey158] = cls || "none";
+        // 修191b：所有行为首次评估即写入最终缓存，后续迭代/后续新行为都不得改写。
+        if (!cached158 && cache158) cache158[actKey158] = cls || "none";
         if (!cls) continue;
         const s = st[a.a] || (st[a.a] = { last: null, placed: "", rev: 0 });
         if (!s.last) { s.last = cls; s.placed = cls; }
@@ -14153,16 +14178,19 @@ ${str}`);
       ev = {};
       // 修183：状态机已判为 none 的伤害行为（例如打未知且主忠/反两边都够得着），
       // 旧账本 H55 不能等目标后来被定成反/忠后再把它算成“打反/打忠”，否则会绕过不回溯和不记规则。
-      const skipH55 = {};
+      // 修191a：修183 只跳了 harm，漏了 harmCtrl（顺/拆等）以及桃、帮拆判定区；
+      // 所有缓存为 none 的旧行为都要从对应旧账本里等量扣除，否则会按目标后来身份回溯入账。
+      const skipH55 = {}, skipT55 = {}, skipJ55 = {};
       const cacheNow151 = game && game._smartActDir151;
       if (cacheNow151) {
         for (const a of acts151) {
-          if (!a || a.k !== "harm" || !a.a || !a.t) continue;
+          if (!a || !a.a || !a.t) continue;
           const ak = (a.k || "") + "|" + a.a + "|" + a.t + "|" + (a.ord || 0);
-          if (cacheNow151[ak] === "none") {
-            const pk = a.a + "|" + a.t;
-            skipH55[pk] = (skipH55[pk] || 0) + 1;
-          }
+          if (cacheNow151[ak] !== "none") continue;
+          const pk = a.a + "|" + a.t;
+          if (a.k === "harm" || a.k === "harmCtrl") skipH55[pk] = (skipH55[pk] || 0) + 1;
+          else if (a.k === "tao") skipT55[pk] = (skipT55[pk] || 0) + 1;
+          else if (a.k === "help") skipJ55[pk] = (skipJ55[pk] || 0) + 1;
         }
       }
       for (const p of all) {
@@ -14187,7 +14215,9 @@ ${str}`);
           let h = (H55[k] && H55[k][tk]) || 0;
           const hSkip = skipH55[k + "|" + tk] || 0;
           if (hSkip > 0) h = Math.max(0, h - hSkip);
-          const ta = (T55[k] && T55[k][tk]) || 0;
+          let ta = (T55[k] && T55[k][tk]) || 0;
+          const taSkip = skipT55[k + "|" + tk] || 0;
+          if (taSkip > 0) ta = Math.max(0, ta - taSkip);
           if (h > 0) {
             if (lt === "zhong") {
               e.bad += h;
@@ -14211,7 +14241,9 @@ ${str}`);
             }
           }
           // 修119：帮已分出来的忠清判定区＝忠，帮反清＝反（口径②"有益就一边"）。
-          const jh19 = helpJudge(p, t);
+          let jh19 = helpJudge(p, t);
+          const jhSkip = skipJ55[k + "|" + tk] || 0;
+          if (jhSkip > 0) jh19 = Math.max(0, jh19 - jhSkip);
           if (jh19 > 0) {
             if (lt === "zhong") {
               e.good += jh19;
@@ -14685,7 +14717,9 @@ ${str}`);
     const THEFT = ["qiaobian", "tuxi", "fankui", "jieying", "jixi"];
     // 修97b：主动送牌的技能（牌是自己决定给谁的）。缔盟是交换、不算送。
     // 仁德不在这里——它有专门的收口 smartNoteRende，避免同一次送牌记两遍。
+    // 修191c：技能 id 有 olhaoshi / olhaoshi_give / reyiji 等变体，按包含匹配，不能只认裸 id。
     const GIVE = ["haoshi", "yiji", "jieming"];
+    const isGiveSkill191 = (sk) => !!sk && GIVE.some((g) => sk.indexOf(g) >= 0);
     const moveSkill = (ev) => {
       try {
         let cur = ev, guard = 0;
@@ -15097,7 +15131,7 @@ ${str}`);
           const lev = loseEv.get(card2);
           if (!lev || !gainer || lev.player === gainer) return;
           const sk = moveSkill(lev);
-          if (GIVE.indexOf(sk) < 0) return;
+          if (!isGiveSkill191(sk)) return;
           const gs = get.smartEvidenceSide(gainer);
           if (!(gainer === game.zhu || gs === "M")) return;
           bump(pro, key(lev.player), 2.0);
