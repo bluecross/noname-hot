@@ -1,20 +1,20 @@
 {
   "ver": "3.2.10",
-  "aiRev": "198",
-  "note": "3.2.10 热更（修198 骁果等技能日志数组目标正确记入行为账本；累计包含修197/196/195/194/193/192/191）",
-  "built": "2026-12-31 06:31:44",
+  "aiRev": "199",
+  "note": "3.2.10 热更（修199 内奸嫌疑计数/送闪配合/桃救反贼/刚烈弃牌选择修正；累计包含修198/197/196/195/194/193/192/191）",
+  "built": "2026-12-31 07:26:29",
   "files": {
     "noname/get/index.js": {
-      "sha256": "15a467c67c34ca0db0550303b05fd99b0e201acc230d4ccd06a9bdeb3d95a599",
-      "size": 976708
+      "sha256": "10970e5a0337468de785f20ab8005f77a3e23d5e0669baf4295d8b659f09ecfd",
+      "size": 982676
     },
     "noname/get/audio.js": {
       "sha256": "915f03c5943631a9945f1f8a2b9af536f9f3caa8ed339782e5aadb1e4a0f9fa9",
       "size": 13239
     },
     "game/update.js": {
-      "sha256": "f8e5200c4c5b05ed07104b7a158450d23edb6d12e1a4d1c4110a80f18536b5ce",
-      "size": 49624
+      "sha256": "ea3d5843526dd5dbce0c20d2648d2d41dea8113962da2b6a85921e95a3590670",
+      "size": 50453
     },
     "card/standard.js": {
       "sha256": "7cfde460c20db0dfe88e6753af72bd84afad5cf22b1a99eaff02b50cd795a9f8",

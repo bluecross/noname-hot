@@ -21,7 +21,7 @@ class Get {
   promises = new Promises();
   Audio = Audio;
   /** 修185：实际加载的 get/index.js 代码修订号；日志/热更面板直接显示，避免把版本号当代码指纹 */
-  smartAICodeRev = "198";
+  smartAICodeRev = "199";
   /**
    * 获取一张延时锦囊牌实际占用的延时栏
    *
@@ -7073,6 +7073,11 @@ ${str}`);
       get.smartInitHuangtian194();
     } catch (e194l) {
     }
+    // 修199：刚烈 AI 弃牌/受伤选择修正（避免先扣血再照样弃两张）。
+    try {
+      get.smartInitGanglie199();
+    } catch (e199l) {
+    }
     const d = _status.smartDebug || (_status.smartDebug = { items: [], events: [] });
     if (!d.flow) d.flow = [];
     let text = "";
@@ -7105,6 +7110,12 @@ ${str}`);
     text = text.trim();
     if (!text) return;
     const round = game && game.roundNumber || 0;
+    // 修199：给当前回合 history 记录钉上真实轮次，送闪配合按“同一轮黄天给闪”判定，不再依赖 globalHistory.length 与 ri146+1 的脆弱对账。
+    try {
+      const ghR199 = _status.globalHistory || [];
+      const lrR199 = ghR199.length ? ghR199[ghR199.length - 1] : null;
+      if (lrR199 && lrR199._smartRoundNo == null) lrR199._smartRoundNo = round;
+    } catch (e199r) { }
     d.flow.push({ round, text });
     // 修165：记录每阶段的实际行动者（回合归属）、伤害牌施放时的合法目标快照、以及流离转移。
     try {
@@ -7527,6 +7538,8 @@ ${str}`);
   smartHotNotes188() {
     return {
       "3.2.10": [
+        "※ 3.2.10-hot（修199 修内奸逆转计数器与送闪配合/跳内桃救识别，刚烈不再先扣血再弃两张）※",
+        "修199【内奸嫌疑计数与曹仁跳内/刚烈】：①calcPlaced151残留的旧版 _smartActDir195 守卫统一到199，修复每次重建都清空行为缓存和 _smartIdEng、导致旧行为反复重判；②送闪配合改为按当前回合真实轮次匹配同轮黄天给闪，不再只靠 globalHistory 计数对账，庞德式“黄天帮主+杀张角换雷击”不再被记成反复横跳；③内奸嫌疑按逆转次数优先，逆转>0者进嫌疑名单且不能被名额补成忠臣吃 +2.50 保底，桃救反贼等翻牌后重新按 tao 评估；④刚烈 AI 若掉血后手牌必然溢出或1血，改为直接弃两张牌，不再先吃伤害再在弃牌阶段弃两张。",
         "※ 3.2.10-hot（修198 修骁果等技能日志目标取数：从数组目标里正确取到被发动者并入行为账本）※",
         "修198【骁果等技能行为目标提取】：player.logSkill 输出日志时把目标包成数组（game.log(this, \"对\", [target], \"发动了\", \"【骁果】\")），smartLogFlow 原来只认直接挂在 args 里的 player 对象，数组里的目标取不到，骁果虽在技能使用统计里计数，却从未调用 smartRecordSkillHit 进入身份引擎行为账本。现在目标提取支持递归展开数组，并加“XX对YY发动了【技能】”文本按名字兜底匹配，行为缓存标记升到198重算；骁果对主公/忠臣会正常记 harmCtrl→anti。",
         "※ 3.2.10-hot（修197 修黄天给闪键名对不上身份状态机，华佗给闪后张角不再电他）※",
@@ -13692,10 +13705,9 @@ ${str}`);
       }
       return rs;
     };
-    // 修195/197：缓存规则升级（黄天给闪入状态机、送闪配合认给闪者本人、去信念后验参与态度），
-    // 必须先清旧行为缓存与旧身份引擎结论，不能先被 ver 缓存直接返回。
-    if (game && game._smartActDir195 !== 198) {
-      game._smartActDir195 = 198;
+    // 修195/197/199：缓存规则升级；修199同时修掉两处守卫版本不一致导致每轮重建都清空行为缓存和 _smartIdEng 的问题。
+    if (game && game._smartActDir195 !== 199) {
+      game._smartActDir195 = 199;
       game._smartActDir151 = {};
       game._smartIdEng = null;
     }
@@ -13930,9 +13942,12 @@ ${str}`);
             let gaveShan195 = false;
             if (t === game.zhu) {
               try {
+                const turnRound195 = (r && typeof r._smartRoundNo === "number" && r._smartRoundNo > 0) ? r._smartRoundNo : -1;
                 for (const x195 of (game && game._smartZhuHelp) || []) {
                   if (!x195 || normZhuKey195(x195.p) !== s55) continue;
                   if (!/黄天/.test(String(x195.n || ""))) continue;
+                  // 修199：同一轮黄天给闪者本人对主公出杀即算送闪配合（与 h 对账并行，避免回合记录边界差异漏判）。
+                  if (turnRound195 > 0 && x195.r === turnRound195) { gaveShan195 = true; break; }
                   if (typeof x195.h === "number" && x195.h > 0) {
                     if (x195.h === ri146 + 1) { gaveShan195 = true; break; }
                   } else if (x195.r === (game.roundNumber || 0)) { gaveShan195 = true; break; }
@@ -14432,8 +14447,8 @@ ${str}`);
       game._smartIdEng = null;
     }
     // 修195：黄天给闪入状态机、送闪配合认给闪者本人、去信念后验参与态度，清一次旧行为缓存与旧引擎结论重算。
-    if (game && game._smartActDir195 !== 195) {
-      game._smartActDir195 = 195;
+    if (game && game._smartActDir195 !== 199) {
+      game._smartActDir195 = 199;
       game._smartActDir151 = {};
       game._smartIdEng = null;
     }
@@ -14522,10 +14537,17 @@ ${str}`);
         let cls = null;
         let cached158 = false;
         // 修191b：所有行为首次评估即定格，迭代内也只读缓存，不再把新行为反复按后来的 lab 重判。
+        // 修199：桃救反贼（曹仁桃救颜良后颜良翻牌为反）这类“行动时目标未翻牌、后来才公开身份”的 tao 行为，
+        // 允许从 none 重新评估一次；否则跳内桃救反永远记不上。
         if (cache158 && Object.prototype.hasOwnProperty.call(cache158, actKey158)) {
-          cached158 = true;
           const cv158 = cache158[actKey158];
-          cls = (cv158 === "pro" || cv158 === "anti") ? cv158 : null;
+          if (a.k === "tao" && cv158 === "none" && (lt === "fan" || lt === "zhong")) {
+            cached158 = false;
+            cls = null;
+          } else {
+            cached158 = true;
+            cls = (cv158 === "pro" || cv158 === "anti") ? cv158 : null;
+          }
         } else if (a.k === "harm" || a.k === "harmCtrl" || a.k === "tieLock") {
           if (lt === "zhu" || lt === "zhong") cls = "anti";
           else if (lt === "fan") cls = "pro";
@@ -14760,19 +14782,25 @@ ${str}`);
     }
     const plan = get.smartIdPlan();
     const set = { fan: [], zhong: [], dual: [], unknown: [] };
+    const revOfP199 = (pz199) => {
+      try { return (game && game._smartAttRev166 && game._smartAttRev166[keyOf(pz199)]) || 0; } catch (e199v) { return 0; }
+    };
     for (const p of all) {
       if (!p) continue;
       if (role[keyOf(p)]) continue;
       const e = ev[keyOf(p)] || { good: 0, bad: 0 };
       const mixDual171 = !!(placedFinal151[keyOf(p)] && placedFinal151[keyOf(p)].mixedDual);
-      // 单条软证据（一次铁索 / 一次弃牌 0.5 分）不足以定性，至少凑够 1 分才进忠/反
-      // 修171e：mixed 只是“无单向证据时的候选”，不能覆盖已有的忠/反单向证据。
-      if (e.good >= 1 && e.bad >= 1) set.dual.push(p);
+      // 修199（用户口径）：是否内奸嫌疑主要看内奸嫌疑计数器（逆转次数），
+      // 当前行为倾向只是 placed，不能因为最后一次行为回到单侧就把逆转>0的人洗成纯忠/纯反。
+      const revP199 = revOfP199(p);
+      if (revP199 > 0 || (e.good >= 1 && e.bad >= 1)) set.dual.push(p);
       else if (e.good >= 1) set.zhong.push(p);
       else if (e.bad >= 1) set.fan.push(p);
       else if (mixDual171) set.dual.push(p);
       else set.unknown.push(p);
     }
+    const dualKeys199 = {};
+    for (const pz199 of set.dual) dualKeys199[keyOf(pz199)] = 1;
     // 规则4：既有忠的行动又有反的行动＝内奸嫌疑，取反复次数最多的那个
     // 修166（用户口径）：内奸嫌疑排位按「态度逆转次数」优先；次数相同再看双面证据总量。
     const revOf166 = (p) => {
@@ -14788,7 +14816,7 @@ ${str}`);
     if (plan.nei > preNei) {
       for (const p of set.dual) {
         const e = ev[keyOf(p)];
-        if (e.good >= 1 && e.bad >= 1) {
+        if (revOfP199(p) > 0 || (e.good >= 1 && e.bad >= 1)) {
           nei = p;
           break;
         }
@@ -14809,7 +14837,7 @@ ${str}`);
         let cand = null;
         let cs = -1;
         for (const p of set.unknown) {
-          if (role[keyOf(p)]) continue;
+          if (role[keyOf(p)] || dualKeys199[keyOf(p)]) continue;
           const e = ev[keyOf(p)] || { good: 0, bad: 0 };
           if (e.bad < 1) continue;
           const s = e.bad * 2 + e.good;
@@ -14828,7 +14856,7 @@ ${str}`);
         let zRoom = Math.max(0, Math.max(0, plan.zhong) - all.filter((p) => role[keyOf(p)] === "zhong").length);
         for (const p of set.unknown) {
           if (zRoom <= 0) break;
-          if (role[keyOf(p)]) continue;
+          if (role[keyOf(p)] || dualKeys199[keyOf(p)]) continue;
           role[keyOf(p)] = "zhong";
           zRoom--;
           get.smartBump("idFanFull");
@@ -14836,7 +14864,7 @@ ${str}`);
       }
     } else if (plan.fan + plan.nei > 0 && fanNow + neiNow >= plan.fan + plan.nei) {
       for (const p of set.unknown) {
-        if (role[keyOf(p)]) continue;
+        if (role[keyOf(p)] || dualKeys199[keyOf(p)]) continue;
         role[keyOf(p)] = "fan";
         get.smartBump("idFanNeiFull");
       }
@@ -14882,14 +14910,17 @@ ${str}`);
     const side = get.smartSideOf(from);
     if (side !== "M" && side !== "F") return null;
     let role = get.smartIdRoleOf(to);
-    // 修151b（用户口径）：待定但在「内奸嫌疑」名单里的人，主忠/反贼一律按内奸来对待。
-    if (!role) {
-      try {
-        const eng151 = get.smartIdEngine();
-        const susList151 = eng151 && eng151.neiSuspects;
-        if (susList151 && susList151.indexOf(get.smartIdKey(to)) >= 0) role = "nei";
-      } catch (x151s) {
+    // 修199：内奸嫌疑计数器优先。逆转>0 且在嫌疑名单里的人，哪怕被名额补成 zhong/fan，也不能按忠/反锚点给正保底；
+    // 统一按内奸嫌疑处理（主忠侧用内奸均衡态度，不再让跳内者吃到 +2.50）。
+    try {
+      const eng151 = get.smartIdEngine();
+      const susList151 = eng151 && eng151.neiSuspects;
+      const kk199 = get.smartIdKey(to);
+      if (susList151 && susList151.indexOf(kk199) >= 0) {
+        const rev199 = (eng151 && eng151.rev166 && eng151.rev166[kk199]) || 0;
+        if (rev199 > 0 || !role) role = "nei";
       }
+    } catch (x151s) {
     }
     if (role !== "fan" && role !== "zhong" && role !== "nei") return null;
     get.smartBump("idEngine");
@@ -20699,6 +20730,77 @@ ${str}`);
     try { get.smartBump("stanceRank175"); } catch (e175b) {
     }
     return out175;
+  }
+  // 修199（用户口径）：刚烈 AI 不应“先扣血再照样弃两张牌”。原版 chooseToDiscard 的 AI 只看单卡价值，
+  // 没算掉1血后手牌上限-1、弃牌阶段还要溢出弃牌；一旦受伤后必然溢出（或1血再受伤会濒死），直接优先弃两张。
+  smartInitGanglie199() {
+    try {
+      if (get._smartPatchGanglie199) return;
+      if (typeof lib === "undefined" || !lib || !lib.skill) return;
+      const sk199 = lib.skill.ganglie;
+      if (!sk199 || typeof sk199.content !== "function" || sk199.content._smartGanglie199) {
+        get._smartPatchGanglie199 = true;
+        return;
+      }
+      const wrapped199 = async function(event, trigger, player) {
+        const source199 = trigger && trigger.source;
+        let res199 = await player.judge({
+          judge(card) {
+            if (get.suit(card) === "heart") return -2;
+            return 2;
+          },
+          judge2(result2) {
+            return result2.bool;
+          }
+        }).forResult();
+        if (!res199 || !res199.bool || !source199 || !source199.isIn()) return;
+        if (source199.countDiscardableCards(source199, "h") < 2) {
+          await source199.damage();
+          return;
+        }
+        let forceDiscard199 = false;
+        try {
+          const handN199 = source199.countCards("h");
+          const hp199 = source199.hp || 0;
+          const hpAfter199 = Math.max(0, hp199 - 1);
+          const aiCtrl199 = !!(source199.isUnderControl && source199.isUnderControl());
+          // 掉血后手牌上限降为 hp-1：手牌超上限就会在弃牌阶段照样弃牌，此时弃2张严格更划算；1血时也不能硬吃伤害。
+          if (aiCtrl199 && (handN199 > hpAfter199 || hp199 <= 1)) forceDiscard199 = true;
+        } catch (e199g) {
+          forceDiscard199 = false;
+        }
+        if (forceDiscard199) {
+          const pick199 = await source199.chooseToDiscard({
+            prompt: `弃置两张手牌，否则${get.translation(player)}对你造成1点伤害`,
+            selectCard: 2,
+            ai(card) {
+              // 全部给正分保证必选两张；仍按 unuseful 排序，优先丢最不重要的牌，不会为了保桃而硬吃伤害。
+              return 60 + get.unuseful(card);
+            }
+          }).forResult();
+          if (pick199 && pick199.bool) return;
+          await source199.damage();
+          return;
+        }
+        res199 = await source199.chooseToDiscard({
+          prompt: `弃置两张手牌，否则${get.translation(player)}对你造成1点伤害`,
+          selectCard: 2,
+          ai(card) {
+            if (card.name === "tao") return -10;
+            if (card.name === "jiu" && get.player().hp === 1) return -10;
+            return get.unuseful(card) + 2.5 * (5 - (get.owner(card)?.hp ?? 0));
+          }
+        }).forResult();
+        if (!res199 || !res199.bool) {
+          await source199.damage();
+        }
+      };
+      wrapped199._smartGanglie199 = true;
+      wrapped199._smartOrig199 = sk199.content;
+      sk199.content = wrapped199;
+      get._smartPatchGanglie199 = true;
+    } catch (e199p) {
+    }
   }
   // 修194a（用户口径）：黄天给闪记帮主证据。原版 prepare 用 targets[0].logSkill("huangtian")，
   // 日志行动者记成主公张角，smartZhuSkillLine 误以为主公自己发动；这里幂等包装黄天系技能 content，
