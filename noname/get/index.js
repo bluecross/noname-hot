@@ -21,7 +21,7 @@ class Get {
   promises = new Promises();
   Audio = Audio;
   /** 修185：实际加载的 get/index.js 代码修订号；日志/热更面板直接显示，避免把版本号当代码指纹 */
-  smartAICodeRev = "196";
+  smartAICodeRev = "197";
   /**
    * 获取一张延时锦囊牌实际占用的延时栏
    *
@@ -7501,6 +7501,8 @@ ${str}`);
   smartHotNotes188() {
     return {
       "3.2.10": [
+        "※ 3.2.10-hot（修197 修黄天给闪键名对不上身份状态机，华佗给闪后张角不再电他）※",
+        "修197【黄天给闪记录键格式对齐】：smartRecordZhuSkillHelp 原来把给牌者存成 playerid/name 原值（如“2”/“huatuo”），身份引擎行为序列与状态机用的是规范键 pN；两套键对不上导致修195新增的黄天给闪 help 行为没落到给闪者身上、送闪配合的 gaveShan195 也匹配不到，华佗给张角黄天后仍被当成打主公的反贼，张角雷击仍锁定1血华佗。现在记录与查询统一用 get.smartIdKey(p)（pN），身份引擎构建时再用 normZhuKey195 兼容旧原值记录，并把行为缓存标记升到197清旧状态重算。",
         "※ 3.2.10-hot（修196 热更更新源按代码修订号择优，修复同版本号只看到修193）※",
         "修196【同版本热更按 aiRev 取最新源】：hot 更新器原来只比较 ver（都是 3.2.10），jsDelivr CDN 缓存着旧版修193的 version.json 时会被当成最佳源，导致网络更新一直装回修193。现在 smartHotBestSource 与候选排序在 ver 相同的情况下继续比较 aiRev 代码修订号（smartHotCmpRev），各源日志显示“版本·修xxx”，并优先选择 aiRev 最高的源；同修订再按原顺序逐个源 SHA 校验回退。面板同时显示当前热更版本对应的代码修订号。",
         "※ 3.2.10-hot（修195 黄天给闪记忠向行为、送闪配合认同轮给闪者、去信念引擎参与身份/敌我判断、硬队友与旧排行口径统一）※",
@@ -13479,7 +13481,7 @@ ${str}`);
   }
   smartRecordZhuSkillHelp(p, name, weight) {
     if (!p || !game) return;
-    const k = p.playerid || p.name;
+    const k = get.smartIdKey(p);
     const sig = k + "|" + name + "|" + (game.roundNumber || 0);
     const keys = game._smartZhuHelpKeys || (game._smartZhuHelpKeys = {});
     if (keys[sig]) return;
@@ -13500,7 +13502,7 @@ ${str}`);
   }
   smartZhuSkillHelpOf(p) {
     if (!p || !game) return 0;
-    const k = p.playerid || p.name;
+    const k = get.smartIdKey(p);
     let s = 0;
     for (const x of game._smartZhuHelp || []) if (x && x.p === k) s += x.w || 1;
     return s;
@@ -13653,10 +13655,19 @@ ${str}`);
   smartIdEngineBuild() {
     const all = (game.players || []).concat(game.dead || []);
     const keyOf = (p) => get.smartIdKey(p);
-    // 修195：缓存规则升级到195（黄天给闪入状态机、送闪配合认给闪者本人、去信念后验参与态度），
+    // 修197：_smartZhuHelp[].p 可能是 playerid/name 原值，也可能是 pN 规范键，统一转成 pN 再和状态机/行为键比较。
+    const normZhuKey195 = (raw) => {
+      const rs = String(raw == null ? "" : raw);
+      for (const pz of all) {
+        if (!pz) continue;
+        if (keyOf(pz) === rs || String(pz.playerid != null ? pz.playerid : "") === rs || String(pz.name || "") === rs) return keyOf(pz);
+      }
+      return rs;
+    };
+    // 修195/197：缓存规则升级（黄天给闪入状态机、送闪配合认给闪者本人、去信念后验参与态度），
     // 必须先清旧行为缓存与旧身份引擎结论，不能先被 ver 缓存直接返回。
-    if (game && game._smartActDir195 !== 195) {
-      game._smartActDir195 = 195;
+    if (game && game._smartActDir195 !== 197) {
+      game._smartActDir195 = 197;
       game._smartActDir151 = {};
       game._smartIdEng = null;
     }
@@ -13892,7 +13903,7 @@ ${str}`);
             if (t === game.zhu) {
               try {
                 for (const x195 of (game && game._smartZhuHelp) || []) {
-                  if (!x195 || x195.p !== s55) continue;
+                  if (!x195 || normZhuKey195(x195.p) !== s55) continue;
                   if (!/黄天/.test(String(x195.n || ""))) continue;
                   if (typeof x195.h === "number" && x195.h > 0) {
                     if (x195.h === ri146 + 1) { gaveShan195 = true; break; }
@@ -14272,14 +14283,15 @@ ${str}`);
         const zhuLog195 = (game && game._smartZhuHelp) || [];
         const zhuKey195 = keyOf(game.zhu);
         for (const zh195 of zhuLog195) {
-          if (!zh195 || !zh195.p || zh195.p === zhuKey195) continue;
+          const zp195 = normZhuKey195(zh195 && zh195.p);
+          if (!zh195 || !zh195.p || zp195 === zhuKey195) continue;
           if (!/黄天/.test(String(zh195.n || ""))) continue;
           const h195 = typeof zh195.h === "number" ? zh195.h : 0;
           const u195 = typeof zh195.u === "number" ? zh195.u : 0;
           const ord195 = h195 > 0
             ? (h195 - 1) * 1000 + u195 - 0.5
             : Math.max(0, (zh195.r || 1) - 1) * 1000 + 0.5;
-          acts151.push({ a: zh195.p, t: zhuKey195, k: "help", ord: ord195 });
+          acts151.push({ a: zp195, t: zhuKey195, k: "help", ord: ord195 });
         }
       } catch (x195acts) {
       }
