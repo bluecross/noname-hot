@@ -2,6 +2,11 @@ window.noname_update = {
 	version: "3.2.10",
 	update: "AI",
 	changeLog: [
+		"※ 3.2.10-hot（修194 修复黄天给闪帮主证据、骁果与技能伤害入身份状态机、青囊治疗估值）※",
+		"修194a【黄天给闪记帮主证据】：在 noname/get/index.js 幂等包装 huangtian 系技能 content（不改原版 character/shenhua.js），给牌给主公时按实际给牌者记 smartRecordZhuSkillHelp 帮主证据；并补日志解析“张角从某人获得闪/某人将闪交给张角”的兜底，修复黄天给闪被记成张角自己发动、配合主公技与帮主明证为0。",
+		"修194b【骁果等技能控制入身份状态机】：smartRecordSkillHit 允许骁果在别人结束阶段发动时不被修165非自己回合守卫拦截，并记录发生顺序；身份引擎 acts151 合并 _smartSkillHits 作为 harmCtrl 行为（对主公/忠→anti、对已定反→pro），无伤害的骁果也能进身份账本。",
+		"修194c【技能伤害进入状态机与旧账本】：smartDmgByRound145 缓存键纳入真实伤害条数；日志层按真实发生顺序记录伤害并合并进 acts151（同轮同目标已有用牌伤害不重复），旧账本 smartTraitorParts 改读 actionHistory[].damage 并识别 nocard 技能伤害；贞良等无原牌技能伤害可正常记 pro/anti。行为缓存升到194并清一次旧缓存与旧身份结论重算。",
+		"修194d【青囊/结姻治疗不再被未定期望压成0】：smartExpectedTargetAtt163 对青囊/结姻/桃直接沿用原态度；急救红牌≤2 的 -2 扣分只对 att<2 的目标生效，2.5 态度软友军受伤1点仍有正收益，华佗会正常发动青囊救队友。",
 		"※ 3.2.10-hot（修193 修复节命给牌未记帮主、送闪配合首次定性、朱雀羽扇打藤甲估值）※",
 		"修193a【节命给牌记友好行为】：在 noname/get/index.js 幂等包装 lib.skill.jieming.content（不改原版 character/shenhua.js）：节命给非自己目标实际摸到牌后，向身份引擎行为序列补一条 a=荀彧、t=受益者、k=\"help\" 的友好行为并写缓存版本193；目标为主/忠自动记 pro、为反记 anti，给自己不记，不再依赖旧 helpM 配对。",
 		"修193b【送闪配合首次入账归正】：身份引擎扫描 useCard 时，对“杀主公但主公没掉血、且主公本轮对第三方造成伤害”的送闪配合标记事件，首次写行为缓存时直接记为 help（目标主公→pro），不再先记 harm→anti 后再靠旧账本扣回；状态机 s.last/placed/rev 与内奸嫌疑计数逻辑不动。",

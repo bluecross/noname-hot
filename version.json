@@ -1,20 +1,20 @@
 {
   "ver": "3.2.10",
-  "aiRev": "193",
-  "note": "3.2.10 热更（修193 节命给牌记友好行为、送闪配合首次入账归正、朱雀羽扇打藤甲按火杀估价；累计包含修192/191）",
-  "built": "2026-12-30 15:33:21",
+  "aiRev": "194",
+  "note": "3.2.10 热更（修194 黄天给闪帮主证据、骁果与技能伤害入身份状态机、青囊治疗估值；累计包含修193/192/191）",
+  "built": "2026-12-30 22:39:47",
   "files": {
     "noname/get/index.js": {
-      "sha256": "ccfdd16db4910f1604e48eeb8a5851ed2bc3c2c29134441acfa50e37a3477611",
-      "size": 951014
+      "sha256": "409d8b076f007a7e07756bffd737b3917ff76906c99ee672cc4ec345c0ff965b",
+      "size": 965933
     },
     "noname/get/audio.js": {
       "sha256": "915f03c5943631a9945f1f8a2b9af536f9f3caa8ed339782e5aadb1e4a0f9fa9",
       "size": 13239
     },
     "game/update.js": {
-      "sha256": "70845012df11d4e3cf615c4f67cfd16afdbee75b9fa5c16fa8445813337de66c",
-      "size": 44131
+      "sha256": "ae2ee368fd06ec3adf9848cd3e666138b868e908323adb993f921f5736323c29",
+      "size": 45739
     },
     "card/standard.js": {
       "sha256": "7cfde460c20db0dfe88e6753af72bd84afad5cf22b1a99eaff02b50cd795a9f8",

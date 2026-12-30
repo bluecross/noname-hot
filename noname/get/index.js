@@ -21,7 +21,7 @@ class Get {
   promises = new Promises();
   Audio = Audio;
   /** 修185：实际加载的 get/index.js 代码修订号；日志/热更面板直接显示，避免把版本号当代码指纹 */
-  smartAICodeRev = "193";
+  smartAICodeRev = "194";
   /**
    * 获取一张延时锦囊牌实际占用的延时栏
    *
@@ -7061,6 +7061,11 @@ ${str}`);
       get.smartInitJieming193();
     } catch (e193l) {
     }
+    // 修194a：黄天给闪记录同样依赖技能 content 包装，日志钩子入口幂等安装。
+    try {
+      get.smartInitHuangtian194();
+    } catch (e194l) {
+    }
     const d = _status.smartDebug || (_status.smartDebug = { items: [], events: [] });
     if (!d.flow) d.flow = [];
     let text = "";
@@ -7214,6 +7219,55 @@ ${str}`);
       }
     } catch (e154) {
     }
+    // 修194c：实时记录伤害事件（globalHistory 的回合记录没有 damage 数组，技能伤害只能在发生瞬间按真实顺序记）。
+    try {
+      if (game && /受到(?:了)?来自.+?的.*伤害/.test(text)) {
+        const ids194 = [];
+        for (const v194 of args || []) {
+          if (v194 && typeof v194 === "object" && typeof v194.identity === "string" && ids194.indexOf(v194) < 0) ids194.push(v194);
+        }
+        const find194 = (nm) => {
+          if (!nm) return null;
+          for (const q194 of (game.players || []).concat(game.dead || [])) {
+            if (!q194) continue;
+            let tn194 = "";
+            try { tn194 = get.translation(q194) || q194.name || ""; } catch (e194f) { tn194 = ""; }
+            if (tn194 === nm || q194.name === nm) return q194;
+          }
+          return null;
+        };
+        let tgt194 = actor || ids194[0] || null;
+        let src194 = null;
+        for (const q194 of ids194) {
+          if (q194 !== tgt194) { src194 = q194; break; }
+        }
+        if (!src194) {
+          const dm194 = text.match(/^(.+?)受到(?:了)?来自(.+?)的.*?伤害/);
+          if (dm194) {
+            if (!tgt194) tgt194 = find194(dm194[1]);
+            src194 = find194(dm194[2]);
+          }
+        }
+        if (tgt194 && src194 && tgt194 !== src194) {
+          const hist194 = _status.globalHistory || [];
+          const h194 = hist194.length;
+          const rr194 = h194 > 0 ? hist194[h194 - 1] : null;
+          const uc194 = rr194 && rr194.useCard ? rr194.useCard.length : 0;
+          const arr194 = game._smartDmgLog194 || (game._smartDmgLog194 = []);
+          arr194.push({
+            h: h194,
+            r: round,
+            uc: uc194,
+            s: get.smartIdKey(src194),
+            t: get.smartIdKey(tgt194),
+            ord: Math.max(0, h194 - 1) * 1000 + Math.min(uc194, 980) + 0.5 + (arr194.length % 100) * 0.001
+          });
+          if (arr194.length > 600) arr194.shift();
+          try { get.smartBump("dmgLog194"); } catch (e194b) { }
+        }
+      }
+    } catch (e194) {
+    }
     // 修122：主公技（护驾/激将/救援/颂威/暴虐/制霸/黄天…）从定义上就是对主公有益的，
     // 同势力角色愿意配合＝表忠动作，这里单独取证，交给身份引擎当第①类"有益＝忠"证据。
     try {
@@ -7300,11 +7354,19 @@ ${str}`);
         get.smartInitJieming193();
       } catch (e193h) {
       }
+      try {
+        get.smartInitHuangtian194();
+      } catch (e194h) {
+      }
       return;
     }
     try {
       get.smartInitJieming193();
     } catch (e193h2) {
+    }
+    try {
+      get.smartInitHuangtian194();
+    } catch (e194h2) {
     }
     game._smartLogHooked = true;
     const orig = game.log;
@@ -7432,6 +7494,11 @@ ${str}`);
   smartHotNotes188() {
     return {
       "3.2.10": [
+        "※ 3.2.10-hot（修194 修复黄天给闪帮主证据、骁果与技能伤害入身份状态机、青囊治疗估值）※",
+        "修194a【黄天给闪记帮主证据】：在 noname/get/index.js 幂等包装 huangtian 系技能 content（不改原版 character/shenhua.js），给牌给主公时按实际给牌者记 smartRecordZhuSkillHelp 帮主证据；并补日志解析“张角从某人获得闪/某人将闪交给张角”的兜底，修复黄天给闪被记成张角自己发动、配合主公技与帮主明证为0。",
+        "修194b【骁果等技能控制入身份状态机】：smartRecordSkillHit 允许骁果在别人结束阶段发动时不被修165非自己回合守卫拦截，并记录发生顺序；身份引擎 acts151 合并 _smartSkillHits 作为 harmCtrl 行为（对主公/忠→anti、对已定反→pro），无伤害的骁果也能进身份账本。",
+        "修194c【技能伤害进入状态机与旧账本】：smartDmgByRound145 缓存键纳入真实伤害条数；日志层按真实发生顺序记录伤害并合并进 acts151（同轮同目标已有用牌伤害不重复），旧账本 smartTraitorParts 改读 actionHistory[].damage 并识别 nocard 技能伤害；贞良等无原牌技能伤害可正常记 pro/anti。行为缓存升到194并清一次旧缓存与旧身份结论重算。",
+        "修194d【青囊/结姻治疗不再被未定期望压成0】：smartExpectedTargetAtt163 对青囊/结姻/桃直接沿用原态度；急救红牌≤2 的 -2 扣分只对 att<2 的目标生效，2.5 态度软友军受伤1点仍有正收益，华佗会正常发动青囊救队友。",
         "※ 3.2.10-hot（修193 修复节命给牌未记帮主、送闪配合首次定性、朱雀羽扇打藤甲估值）※",
         "修193a【节命给牌记友好行为】：在 noname/get/index.js 幂等包装 lib.skill.jieming.content（不改原版 character/shenhua.js）：节命给非自己目标实际摸到牌后，向身份引擎行为序列补一条 a=荀彧、t=受益者、k=\"help\" 的友好行为并写缓存版本193；目标为主/忠自动记 pro、为反记 anti，给自己不记，不再依赖旧 helpM 配对。",
         "修193b【送闪配合首次入账归正】：身份引擎扫描 useCard 时，对“杀主公但主公没掉血、且主公本轮对第三方造成伤害”的送闪配合标记事件，首次写行为缓存时直接记为 help（目标主公→pro），不再先记 harm→anti 后再靠旧账本扣回；状态机 s.last/placed/rev 与内奸嫌疑计数逻辑不动。",
@@ -12686,9 +12753,14 @@ ${str}`);
       if (round.damage) dmgCount += round.damage.length;
       if (round.cardMove) moveCount += round.cardMove.length;
     }
+    // 修194c：旧账本也要读真实伤害（actionHistory[].damage），否则无原牌的技能伤害永远不入账。
+    let dmgBy145 = {};
+    try { dmgBy145 = (get.smartDmgByRound145() || {}).byRound || {}; } catch (e145t) { dmgBy145 = {}; }
+    let dmg145Count = 0;
+    for (const kk145 in dmgBy145) dmg145Count += (dmgBy145[kk145] || []).length;
     const sitTier = Math.round(get.smartSituation(player) * 4);
     const histRev = game._smartHist && game._smartHist.version || "";
-    const version = `${rounds.length}|${useCount}|${dmgCount}|${moveCount}|${sitTier}|${histRev}`;
+    const version = `${rounds.length}|${useCount}|${dmgCount}|${moveCount}|${sitTier}|${histRev}|${dmg145Count}`;
     if (st.version === version && st.v) return st;
     st.version = version;
     const v = {};
@@ -12863,7 +12935,8 @@ ${str}`);
           }
         }
       }
-      if (round.damage) {
+      const dmgList145 = (round.damage && round.damage.length) ? round.damage : (dmgBy145[ri] || []);
+      if (dmgList145.length) {
         // 修66b：只认本轮自己直接对目标出过的牌，转移/反弹/技能伤害不进“打主忠”
         const directT = {};
         for (const e2 of round.useCard || []) {
@@ -12885,10 +12958,10 @@ ${str}`);
           if (forced126b) continue;
           for (const t2 of e2.targets || []) if (t2) directT[keyOf(t2)] = 1;
         }
-        for (const evt of round.damage) {
+        for (const evt of dmgList145) {
           if (!evt || evt.source !== player) continue;
           const tgt = evt.player;
-          const num = evt.num || 1;
+          const num = typeof evt.num === "number" && isFinite(evt.num) ? evt.num : 1;
           if (!tgt || tgt === player || num <= 0) continue;
           // 修148：AOE 伤害不算判断依据。
           const cnD148 = (evt.card && evt.card.name) || "";
@@ -12902,8 +12975,9 @@ ${str}`);
           // 只有 evt.card 带实体牌、或者压根没有原牌（修89 的真技能伤害）才算。
           let virtD124 = false;
           try {
-            virtD124 = !!(evt.card && evt.card.name && (!evt.card.cards || !evt.card.cards.length));
-          } catch (e) {
+            const cnm124 = evt.card && evt.card.name;
+            virtD124 = !!(cnm124 && cnm124 !== "nocard" && (!evt.card.cards || !evt.card.cards.length));
+          } catch (e124v) {
             virtD124 = false;
           }
           if (virtD124) continue;
@@ -12918,7 +12992,7 @@ ${str}`);
           let skillDmg89 = false;
           if (!directT[keyOf(tgt)]) {
             const cn89 = evt.card && evt.card.name;
-            if (cn89) continue;
+            if (cn89 && cn89 !== "nocard") continue;
             skillDmg89 = true;
           }
           const side = get.smartEvidenceSide(tgt);
@@ -13281,9 +13355,11 @@ ${str}`);
   smartRecordSkillHit(src, tgt, name, weight) {
     if (!src || !tgt || src === tgt || !game) return;
     // 修165（用户口径）：非自己回合对别人造成的伤害不记录为身份行为。
+    // 修194b：骁果按设计就是别人结束阶段发动，不能被非自己回合守卫永久拦掉。
     try {
       const own165s = game && game._smartTurnCur;
-      if (own165s && own165s !== get.smartIdKey(src)) {
+      const allowOut194 = name === "骁果";
+      if (!allowOut194 && own165s && own165s !== get.smartIdKey(src)) {
         get.smartBump("nonTurnDmg165");
         return;
       }
@@ -13299,7 +13375,16 @@ ${str}`);
     if (game._smartSkillHitKeys[sig67]) return;
     game._smartSkillHitKeys[sig67] = 1;
     const arr67 = game._smartSkillHits || (game._smartSkillHits = []);
-    arr67.push({ s: s67, t: t67, n: name, r: game.roundNumber || 0, w: weight || 1.2 });
+    let h194s = 0, ord194s = 0, uc194s = 0;
+    try {
+      const hist194s = (typeof _status !== "undefined" && _status.globalHistory) || [];
+      h194s = hist194s.length;
+      const cur194s = h194s > 0 ? hist194s[h194s - 1] : null;
+      uc194s = cur194s && cur194s.useCard ? cur194s.useCard.length : 0;
+      ord194s = Math.max(0, h194s - 1) * 1000 + Math.min(uc194s, 980) + 0.5 + (arr67.length % 100) * 0.001;
+    } catch (e67h) {
+    }
+    arr67.push({ s: s67, t: t67, n: name, r: game.roundNumber || 0, w: weight || 1.2, h: h194s, uc: uc194s, ord: ord194s });
     if (arr67.length > 300) arr67.splice(0, 100);
     game._smartSkillHitRev = (game._smartSkillHitRev || 0) + 1;
     try { get.smartBump("skillHit"); } catch (e) { }
@@ -13368,6 +13453,31 @@ ${str}`);
     const pend = game._smartZhuPend;
     if (pend) {
       game._smartZhuPend = null;
+      // 修194a：黄天给闪的日志常记成主公“从某人获得闪”，不能当成主公自己行动漏掉；补一层给牌者识别。
+      if (pend.n === "黄天") {
+        const zhuNm194 = (() => {
+          try { return get.translation(game.zhu) || game.zhu.name || ""; } catch (e194z) { return ""; }
+        })();
+        const findGiver194 = (nm) => {
+          for (const q194 of (game.players || []).concat(game.dead || [])) {
+            if (!q194 || q194 === game.zhu) continue;
+            let qnm194 = "";
+            try { qnm194 = get.translation(q194) || q194.name || ""; } catch (e194q) { qnm194 = ""; }
+            if (qnm194 === nm || q194.name === nm) return q194;
+          }
+          return null;
+        };
+        const hm194a = plain.match(/^(.+?)从(.+?)获得了?.*?(闪|闪电)/);
+        if (hm194a && (hm194a[1] === zhuNm194 || actor === game.zhu)) {
+          const giver194a = findGiver194(hm194a[2]);
+          if (giver194a) get.smartRecordZhuSkillHelp(giver194a, "黄天", 1);
+        }
+        const hm194b = plain.match(/^(.+?)将.*?(闪|闪电).*?交给了(.+?)$/);
+        if (hm194b && (hm194b[3] === zhuNm194 || actor === game.zhu)) {
+          const giver194b = findGiver194(hm194b[1]);
+          if (giver194b) get.smartRecordZhuSkillHelp(giver194b, "黄天", 1);
+        }
+      }
       if (actor && actor !== game.zhu && round === pend.r) {
         // 按技能要求的配合形式做匹配，避免"主护驾、下一个同势力的人正好在决斗里出杀"被误记成配合。
         const need =
@@ -13474,6 +13584,12 @@ ${str}`);
   smartIdEngineBuild() {
     const all = (game.players || []).concat(game.dead || []);
     const keyOf = (p) => get.smartIdKey(p);
+    // 修194：缓存规则升级到194，必须先清旧行为缓存与旧身份引擎结论，不能先被 ver 缓存直接返回。
+    if (game && game._smartActDir194 !== 194) {
+      game._smartActDir194 = 194;
+      game._smartActDir151 = {};
+      game._smartIdEng = null;
+    }
     let ver = "";
     try {
       const rounds = _status.globalHistory || [];
@@ -13491,7 +13607,9 @@ ${str}`);
       ver = rounds.length + "|" + uc + "|" + dc + "|" + mc + "|" + toss + "|" + (game._smartSkillHitRev || 0) + "|" + (game._smartTheftDir ? game._smartTheftDir.length : 0) + "|" +
         "T" + all.map((p) => ((p && p.storage && p.storage.smartTossMain && p.storage.smartTossMain.hits) || 0)).join(".") + "|" +
         all.map((p) => (p && typeof p.isAlive === "function" && p.isAlive() ? 1 : 0)).join("") + "|" +
-        "D" + all.map((p) => ((p && p.storage && p.storage.smartDiscDir && p.storage.smartDiscDir.length) || 0)).join(".");
+        "D" + all.map((p) => ((p && p.storage && p.storage.smartDiscDir && p.storage.smartDiscDir.length) || 0)).join(".") + "|" +
+        // 修194：黄天帮主、节命给牌、实时技能伤害日志变化时也必须让 ver 失效，否则会命中旧引擎缓存。
+        "X" + ((game._smartDmgLog194 || []).length) + "/" + (game._smartZhuHelpRev || 0) + "/" + ((game._smartJiemingHelp193 || []).length);
     } catch (e) {
       ver = "";
     }
@@ -13922,6 +14040,24 @@ ${str}`);
     };
     try {
       const rounds151 = _status.globalHistory || [];
+      // 修194：日志钩子记下的是“当前回合 useCard 总条数 uc”，这里按 acts151 的 fi151 计数口径
+      // （跳 AOE/借刀）换算成同一套 ord，保证技能伤害/骁果与前后用牌的顺序不颠倒。
+      const fixOrd194 = (h, uc, fallback) => {
+        if (typeof uc !== "number" || uc < 0) return fallback;
+        const ri = Math.max(0, (h || 1) - 1);
+        const rr = rounds151[ri];
+        if (!rr || !rr.useCard) return ri * 1000 + Math.min(uc, 980) + 0.5;
+        let cnt = 0;
+        const lim = Math.min(uc, rr.useCard.length);
+        for (let ii = 0; ii < lim; ii++) {
+          const ee = rr.useCard[ii];
+          if (!ee || !ee.player || !ee.card) continue;
+          const nn = ee.card.name;
+          if (!nn || AOE55.indexOf(nn) >= 0 || nn === "jiedao") continue;
+          cnt++;
+        }
+        return ri * 1000 + cnt + 0.5 + Math.min(uc, 980) * 0.000001;
+      };
       for (let ri151 = 0; ri151 < rounds151.length; ri151++) {
         const r = rounds151[ri151];
         if (!r) continue;
@@ -14043,6 +14179,63 @@ ${str}`);
         }
       } catch (x193acts) {
       }
+      // 修194c：把实时伤害日志里的技能/无原牌伤害按真实发生顺序并入行为序列；
+      // 同一轮同一发起人用牌打过同一目标的伤害已由 useCard 记 harm（含 AOE），不重复入账。
+      try {
+        const dmgLog194 = (game && game._smartDmgLog194) || [];
+        for (let di194 = 0; di194 < dmgLog194.length; di194++) {
+          const de194 = dmgLog194[di194];
+          if (!de194 || !de194.s || !de194.t || de194.s === de194.t || de194.s === zk151) continue;
+          const rIdx194 = Math.max(0, (de194.h || 1) - 1);
+          const baseOrd194 = typeof de194.ord === "number" ? de194.ord : rIdx194 * 1000 + 900;
+          const ord194 = typeof de194.uc === "number" ? fixOrd194(de194.h, de194.uc, baseOrd194) : baseOrd194;
+          const round194 = rounds151[rIdx194];
+          let cardHit194 = false;
+          for (const ue194 of (round194 && round194.useCard) || []) {
+            if (!ue194 || !ue194.player || !ue194.card) continue;
+            if (keyOf(ue194.player) !== de194.s) continue;
+            for (const ut194 of ue194.targets || []) {
+              if (ut194 && keyOf(ut194) === de194.t) { cardHit194 = true; break; }
+            }
+            if (cardHit194) break;
+          }
+          if (!cardHit194) acts151.push({ a: de194.s, t: de194.t, k: "harm", ord: ord194 });
+        }
+      } catch (x194dmg) {
+      }
+      // 修194b：技能控制/技能打人（骁果等不产生 useCard/damage 也会触发）并入行为序列；
+      // 对主公/忠臣记 harmCtrl→anti，对已定反记 harmCtrl→pro。
+      try {
+        const shLog194 = (game && game._smartSkillHits) || [];
+        const raw194 = (p194) => p194 && (p194.playerid || p194.name) || "";
+        const mid194 = (x194) => x194 === "zhu" || x194 === "zhong" || x194 === "mingzhong";
+        for (let si194 = 0; si194 < shLog194.length; si194++) {
+          const sh194 = shLog194[si194];
+          if (!sh194 || !sh194.s || !sh194.t || sh194.s === sh194.t) continue;
+          let sp194 = null, tp194 = null;
+          for (const p194 of all) {
+            if (!p194) continue;
+            if (!sp194 && raw194(p194) === sh194.s) sp194 = p194;
+            if (!tp194 && raw194(p194) === sh194.t) tp194 = p194;
+            if (sp194 && tp194) break;
+          }
+          if (!sp194 || !tp194) continue;
+          if (mid194(sp194.identity) && mid194(tp194.identity)) continue;
+          const aa194 = keyOf(sp194), tt194 = keyOf(tp194);
+          if (!aa194 || !tt194 || aa194 === tt194 || aa194 === zk151) continue;
+          const rr194 = Math.max(0, (sh194.r || 1) - 1);
+          const baseOrd194s = typeof sh194.ord === "number" ? sh194.ord : rr194 * 1000 + 900;
+          const ord194s = typeof sh194.uc === "number" ? fixOrd194(sh194.h || (rr194 + 1), sh194.uc, baseOrd194s) : baseOrd194s;
+          let has194 = false;
+          for (const ae194 of acts151) {
+            if (!ae194 || ae194.a !== aa194 || ae194.t !== tt194) continue;
+            if (Math.floor((ae194.ord || 0) / 1000) === Math.floor(ord194s / 1000) &&
+              (ae194.k === "harm" || ae194.k === "harmCtrl")) { has194 = true; break; }
+          }
+          if (!has194) acts151.push({ a: aa194, t: tt194, k: "harmCtrl", ord: ord194s });
+        }
+      } catch (x194sh) {
+      }
       acts151.sort((x152, y152) => (x152.ord || 0) - (y152.ord || 0));
     } catch (x151) {
     }
@@ -14091,6 +14284,12 @@ ${str}`);
     // 修193：节命给牌入 help 行为、送闪配合首次定性 help，清一次旧行为缓存重算。
     if (game && game._smartActDir193 !== 193) {
       game._smartActDir193 = 193;
+      game._smartActDir151 = {};
+      game._smartIdEng = null;
+    }
+    // 修194：黄天给闪帮主证据、骁果/技能控制与无原牌技能伤害入状态机，清一次旧行为缓存与旧引擎结论重算。
+    if (game && game._smartActDir194 !== 194) {
+      game._smartActDir194 = 194;
       game._smartActDir151 = {};
       game._smartIdEng = null;
     }
@@ -14168,7 +14367,14 @@ ${str}`);
           if (cache158) cache158[actKey158] = "none";
           continue;
         }
-        const lt = a.t === zk151 ? "zhu" : (labNow[a.t] || "");
+        let lt = a.t === zk151 ? "zhu" : (labNow[a.t] || "");
+        // 修194：同批新行为按 ord 顺序评估；若目标自己在本轮更早的行为里已被状态机定为单侧倾向，
+        // 后续针对他的行为直接按该倾向定性（只向后生效，绝不回头改已冻结的缓存）。
+        if (!lt && a.t !== zk151) {
+          const stT194 = st[a.t];
+          if (stT194 && stT194.placed === "anti" && stT194.last === "anti") lt = "fan";
+          else if (stT194 && stT194.placed === "pro" && stT194.last === "pro") lt = "zhong";
+        }
         let cls = null;
         let cached158 = false;
         // 修191b：所有行为首次评估即定格，迭代内也只读缓存，不再把新行为反复按后来的 lab 重判。
@@ -17429,8 +17635,15 @@ ${str}`);
     }
     const all = (game.players || []).concat(game.dead || []);
     let ahLen = 0;
-    for (const p145 of all) ahLen += ((p145 && p145.actionHistory) || []).length;
-    const key145 = (game.roundNumber || 0) + "|" + rounds.length + "|" + ahLen;
+    let dmgLen145 = 0;
+    for (const p145 of all) {
+      const ah0 = (p145 && p145.actionHistory) || [];
+      ahLen += ah0.length;
+      for (const rec0 of ah0) {
+        if (rec0 && rec0.damage) dmgLen145 += rec0.damage.length;
+      }
+    }
+    const key145 = (game.roundNumber || 0) + "|" + rounds.length + "|" + ahLen + "|" + dmgLen145;
     if (game._smartDmg145 && game._smartDmg145.key === key145) return game._smartDmg145;
     const byRound = {};
     let total145 = 0;
@@ -19507,7 +19720,8 @@ ${str}`);
           try {
             if (player.hasSkill("jijiu")) {
               const red = player.getCards("h").filter((c) => get.color(c) === "red").length;
-              if (red <= 2) v -= 2;
+              // 修194d：只压真正非友方目标；对 2.5 态度软友军的 1 点治疗原本 1.875 分，扣 2 会变负数。
+              if (red <= 2 && att < 2) v -= 2;
             }
           } catch (e) {
           }
@@ -19909,11 +20123,11 @@ ${str}`);
     let final = 0;
     if (player2) {
       let tAtt163 = target ? cache.get.attitude(player2, target) : 0;
-      if (target) tAtt163 = get.smartExpectedTargetAtt163(player2, target, tAtt163);
+      if (target) tAtt163 = get.smartExpectedTargetAtt163(player2, target, tAtt163, card);
       final = result1 * cache.get.attitude(player2, player) + (target ? result2 * tAtt163 : 0);
     } else {
       let tAtt163 = target ? cache.get.attitude(player, target) : 0;
-      if (target) tAtt163 = get.smartExpectedTargetAtt163(player, target, tAtt163);
+      if (target) tAtt163 = get.smartExpectedTargetAtt163(player, target, tAtt163, card);
       final = result1 * cache.get.attitude(player, player) + (target ? result2 * tAtt163 : 0);
     }
     // 修184：目标技能/防具已把目标侧收益清零（如黑杀撞仁王盾、普杀撞藤甲），
@@ -20271,9 +20485,15 @@ ${str}`);
   // 修164（用户口径）：不按牌名/身份标签写死，改用角色概率 × 置信度算“未定目标”的期望态度。
   // 已定性/已公开目标保持原态度不变；未定目标置信度最多 0.5，伤害类原始收益即使被藤甲翻倍，
   // 期望贡献仍低于已确认敌人（±8），所以自然优先打敌人而不是带藤甲的未定目标。
-  smartExpectedTargetAtt163(viewer, target, fallbackAtt) {
+  smartExpectedTargetAtt163(viewer, target, fallbackAtt, card) {
     if (lib.smartAI === false || !viewer || !target || target === viewer) return fallbackAtt;
     if (!game || !game.zhu || target === game.zhu) return fallbackAtt;
+    // 修194d（用户口径）：青囊/结姻/桃是治疗辅助牌，目标本来就是正态度软友军时直接沿用原态度，
+    // 不再套“未定目标期望态度”缩放，否则反贼华佗对 2.5 态度受伤队友的收益会被压成 0，直接不放青囊。
+    let nm163 = "";
+    if (typeof card === "string") nm163 = card;
+    else if (card && typeof card === "object") nm163 = card.name || card.key || "";
+    if (nm163 === "qingnang" || nm163 === "jieyin" || nm163 === "tao") return fallbackAtt;
     const side = get.smartSideOf(viewer);
     if (side !== "M" && side !== "F") return fallbackAtt;
     try {
@@ -20379,6 +20599,44 @@ ${str}`);
     try { get.smartBump("stanceRank175"); } catch (e175b) {
     }
     return out175;
+  }
+  // 修194a（用户口径）：黄天给闪记帮主证据。原版 prepare 用 targets[0].logSkill("huangtian")，
+  // 日志行动者记成主公张角，smartZhuSkillLine 误以为主公自己发动；这里幂等包装黄天系技能 content，
+  // 按实际给牌者直接记 smartRecordZhuSkillHelp，不改原版 character/shenhua.js。
+  smartInitHuangtian194() {
+    try {
+      if (get._smartPatchHuangtian194) return;
+      if (typeof lib === "undefined" || !lib || !lib.skill) return;
+      let patched194 = false;
+      for (const k194 in lib.skill) {
+        if (!/huangtian/i.test(k194) || k194 === "huangtian3") continue;
+        const sk194 = lib.skill[k194];
+        if (!sk194 || typeof sk194.content !== "function" || sk194.content._smartHelp194) continue;
+        const orig194 = sk194.content;
+        const wrapped194 = async function(event, trigger, player) {
+          const ret194 = await orig194.apply(this, arguments);
+          try {
+            if (player && game && game.zhu && event && player !== game.zhu) {
+              const tgts194 = event.target ? [event.target] : (event.targets ? Array.from(event.targets) : []);
+              for (const t194 of tgts194) {
+                if (t194 && t194 === game.zhu) {
+                  get.smartRecordZhuSkillHelp(player, "黄天", 1);
+                  break;
+                }
+              }
+            }
+          } catch (x194h) {
+          }
+          return ret194;
+        };
+        wrapped194._smartHelp194 = true;
+        wrapped194._smartOrigContent194 = orig194;
+        sk194.content = wrapped194;
+        patched194 = true;
+      }
+      if (patched194) get._smartPatchHuangtian194 = true;
+    } catch (e194p) {
+    }
   }
   // 修193a（用户口径）：节命给牌直接记一条友好行为（help），不补 lose/gain 配对。
   // 只改运行时的 lib.skill.jieming.content 包装，不改原版 character/shenhua.js；给牌后按实际手牌增长确认真的摸到牌。
@@ -20781,11 +21039,11 @@ ${str}`);
     let final = 0;
     if (player2) {
       let tAtt163 = target ? cache.get.attitude(player2, target) : 0;
-      if (target) tAtt163 = get.smartExpectedTargetAtt163(player2, target, tAtt163);
+      if (target) tAtt163 = get.smartExpectedTargetAtt163(player2, target, tAtt163, card);
       final = result1 * cache.get.attitude(player2, player) + (target ? result2 * tAtt163 : 0);
     } else {
       let tAtt163 = target ? cache.get.attitude(player, target) : 0;
-      if (target) tAtt163 = get.smartExpectedTargetAtt163(player, target, tAtt163);
+      if (target) tAtt163 = get.smartExpectedTargetAtt163(player, target, tAtt163, card);
       final = result1 * cache.get.attitude(player, player) + (target ? result2 * tAtt163 : 0);
     }
     // 修184：目标侧已被技能/防具完全免疫（zerotarget）且出牌方无额外收益时，最终估值必须保持 0；
