@@ -1,20 +1,20 @@
 {
   "ver": "3.2.10",
-  "aiRev": "199",
-  "note": "3.2.10 热更（修199 内奸嫌疑计数/送闪配合/桃救反贼/刚烈弃牌选择修正；累计包含修198/197/196/195/194/193/192/191）",
-  "built": "2026-12-31 07:26:29",
+  "aiRev": "200",
+  "note": "3.2.10 热更（修200 恢复首次评估定格/删除 tao none 翻牌后重评；累计包含修199/198/197/196/195/194/193/192/191）",
+  "built": "2026-12-31 07:33:18",
   "files": {
     "noname/get/index.js": {
-      "sha256": "10970e5a0337468de785f20ab8005f77a3e23d5e0669baf4295d8b659f09ecfd",
-      "size": 982676
+      "sha256": "82c46b85d8ad59ead9076313a82c5dcc21d18db6ebe923f25c96409f3f89ff48",
+      "size": 983098
     },
     "noname/get/audio.js": {
       "sha256": "915f03c5943631a9945f1f8a2b9af536f9f3caa8ed339782e5aadb1e4a0f9fa9",
       "size": 13239
     },
     "game/update.js": {
-      "sha256": "ea3d5843526dd5dbce0c20d2648d2d41dea8113962da2b6a85921e95a3590670",
-      "size": 50453
+      "sha256": "220928c004bd2da267041a28a3068bef1d593e71e343a848e1c2b5e1af639bfc",
+      "size": 51039
     },
     "card/standard.js": {
       "sha256": "7cfde460c20db0dfe88e6753af72bd84afad5cf22b1a99eaff02b50cd795a9f8",
