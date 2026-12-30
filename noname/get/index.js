@@ -21,7 +21,7 @@ class Get {
   promises = new Promises();
   Audio = Audio;
   /** 修185：实际加载的 get/index.js 代码修订号；日志/热更面板直接显示，避免把版本号当代码指纹 */
-  smartAICodeRev = "195";
+  smartAICodeRev = "196";
   /**
    * 获取一张延时锦囊牌实际占用的延时栏
    *
@@ -7501,6 +7501,8 @@ ${str}`);
   smartHotNotes188() {
     return {
       "3.2.10": [
+        "※ 3.2.10-hot（修196 热更更新源按代码修订号择优，修复同版本号只看到修193）※",
+        "修196【同版本热更按 aiRev 取最新源】：hot 更新器原来只比较 ver（都是 3.2.10），jsDelivr CDN 缓存着旧版修193的 version.json 时会被当成最佳源，导致网络更新一直装回修193。现在 smartHotBestSource 与候选排序在 ver 相同的情况下继续比较 aiRev 代码修订号（smartHotCmpRev），各源日志显示“版本·修xxx”，并优先选择 aiRev 最高的源；同修订再按原顺序逐个源 SHA 校验回退。面板同时显示当前热更版本对应的代码修订号。",
         "※ 3.2.10-hot（修195 黄天给闪记忠向行为、送闪配合认同轮给闪者、去信念引擎参与身份/敌我判断、硬队友与旧排行口径统一）※",
         "修195a【黄天给闪记忠向行为】：smartRecordZhuSkillHelp 记录发生时的历史轮次与轮内用牌序号；身份引擎把【黄天】给闪按真实先后并入 acts151，作为指向主公的 help 行为（第一条即 pro，给闪者归到主忠一方）；不再只是旧账本 base.good 里的一条加分。",
         "修195b【送闪配合认同轮给闪者】：身份引擎判定送闪配合时，除原来的“主公本轮雷击打第三方”，新增“同轮刚通过黄天给主公送闪的人对主公出杀、且主公没掉血也算配合”：张角选雷击目标时伤害尚未结算，不再因为雷击打到给闪者自己而把送闪者判成打主公；必须有同轮黄天给闪记录，反贼不能靠被杀洗白。",
@@ -8192,6 +8194,14 @@ ${str}`);
     }
     return 0;
   }
+  /** 修196：同版本号下热更还要比较代码修订号（aiRev），避免 CDN 缓存旧版 193 压过源站新版 195/196。 */
+  smartHotCmpRev(a, b) {
+    const sa = String(a || "").replace(/[^0-9]/g, "");
+    const sb = String(b || "").replace(/[^0-9]/g, "");
+    const na = sa ? parseInt(sa, 10) : 0;
+    const nb = sb ? parseInt(sb, 10) : 0;
+    return na === nb ? 0 : (na > nb ? 1 : -1);
+  }
   async smartHotBestSource() {
     const bases = get.smartHotSources();
     const stamp = "?t=" + Date.now();
@@ -8200,15 +8210,19 @@ ${str}`);
       try {
         const txt = await get.smartHotReadText(base + "/version.json" + stamp);
         const man = JSON.parse(txt);
-        all.push({ base: base, man: man, ver: String(man && man.ver || ""), note: String(man && man.note || "") });
+        all.push({ base: base, man: man, ver: String(man && man.ver || ""), rev: String(man && man.aiRev != null ? man.aiRev : ""), note: String(man && man.note || "") });
       } catch (e) {
-        all.push({ base: base, err: String(e && e.message || e), ver: "" });
+        all.push({ base: base, err: String(e && e.message || e), ver: "", rev: "" });
       }
     }
     let best = null;
     for (const x of all) {
       if (!x.ver) continue;
-      if (!best || get.smartHotCmpVer(x.ver, best.ver) > 0) best = x;
+      if (!best) best = x;
+      else {
+        const cv = get.smartHotCmpVer(x.ver, best.ver);
+        if (cv > 0 || (cv === 0 && get.smartHotCmpRev(x.rev, best.rev) > 0)) best = x;
+      }
     }
     if (!best) {
       throw new Error("所有更新源都读不到 version.json：" + all.map((x) => x.base + " " + (x.err || "无版本号")).join("；"));
@@ -8642,7 +8656,9 @@ ${str}`);
       if (lib && lib.smartHotMismatch) mismatch = "\n⚠ " + lib.smartHotMismatch;
     } catch (e) {
     }
-    const info = mk("当前热更版本：" + (cur || "无（用 APK 内置）") + "\n实际代码修订：修" + (get.smartAICodeRev || "?") + "\n后台接管：" + takeover + "　缓存：" + (hasCache ? "可用" : "不可用") + "\n页面地址：" + location.origin + "\n更新源：" + get.smartHotSource() + (swErr ? "\nSW 注册错误：" + swErr : "") + mismatch, "white-space:pre-wrap;word-break:break-all;color:#b9c7d6;font-size:12.5px;margin-bottom:10px");
+    let curRevShow = "";
+    try { curRevShow = localStorage.getItem("noname_hot_rev") || ""; } catch (e196r) { curRevShow = ""; }
+    const info = mk("当前热更版本：" + (cur || "无（用 APK 内置）") + (curRevShow ? "（修" + curRevShow + "）" : "") + "\n实际代码修订：修" + (get.smartAICodeRev || "?") + "\n后台接管：" + takeover + "　缓存：" + (hasCache ? "可用" : "不可用") + "\n页面地址：" + location.origin + "\n更新源：" + get.smartHotSource() + (swErr ? "\nSW 注册错误：" + swErr : "") + mismatch, "white-space:pre-wrap;word-break:break-all;color:#b9c7d6;font-size:12.5px;margin-bottom:10px");
     box.appendChild(info);
     const btn = (text, fn, primary) => {
       const b = mk(text, "display:block;width:100%;margin:0 0 8px 0;padding:12px 14px;border-radius:9px;" + "font-size:15px;line-height:1.2;color:#fff;text-align:center;" + (primary ? "background:#2f6fd0;border:1px solid #3f8cff;" : "background:#333;border:1px solid #5a5a5a;"));
@@ -8658,16 +8674,17 @@ ${str}`);
       try {
         get.smartHotSay("正在检查全部更新源…");
         const pick = await get.smartHotBestSource();
-        get.smartHotSay("各源版本：" + pick.all.map((x) => x.base.split("/").slice(-2).join("/") + "=" + (x.ver || "失败")).join("　"));
+        get.smartHotSay("各源版本：" + pick.all.map((x) => x.base.split("/").slice(-2).join("/") + "=" + (x.ver || "失败") + (x.rev ? "·修" + x.rev : "")).join("　"));
         // 修185：按版本从高到低逐个源尝试；CDN 可能 version.json 是新的、某个 JS 还是旧缓存，
         // SHA 校验失败就换下一个源，不能把混版本文件装上去。
-        const cands = pick.all.filter((x) => x.ver).sort((a, b) => get.smartHotCmpVer(b.ver, a.ver));
+        // 修196：同版本号时按代码修订号 aiRev 从高到低排，CDN 还在缓存修193时优先选源站的修195/196。
+        const cands = pick.all.filter((x) => x.ver).sort((a, b) => (get.smartHotCmpVer(b.ver, a.ver) || get.smartHotCmpRev(b.rev, a.rev)));
         let man = null;
         let used = null;
         const errs = [];
         for (const x of cands) {
           try {
-            get.smartHotSay("尝试更新源：" + x.base + "（版本 " + x.ver + "）");
+            get.smartHotSay("尝试更新源：" + x.base + "（版本 " + x.ver + (x.rev ? "·修" + x.rev : "") + "）");
             man = await get.smartHotFromURL(x.base);
             used = x;
             break;
@@ -8680,7 +8697,7 @@ ${str}`);
         if (!man) {
           throw new Error("所有更新源都未通过校验：" + errs.join("；"));
         }
-        get.smartHotSay("选用更新源：" + used.base + "（版本 " + used.ver + "）");
+        get.smartHotSay("选用更新源：" + used.base + "（版本 " + used.ver + (used.rev ? "·修" + used.rev : "") + "）");
         get.smartHotSay("已写入 " + man.files.length + " 个文件" + (man.ver ? "，版本 " + man.ver : "") + (man.codeRev ? "，代码修订 " + man.codeRev : ""));
         get.smartHotSay("正在重启游戏…");
         setTimeout(() => location.reload(), 900);

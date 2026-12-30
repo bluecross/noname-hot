@@ -1,20 +1,20 @@
 {
   "ver": "3.2.10",
-  "aiRev": "195",
-  "note": "3.2.10 热更（修195 黄天给闪记忠向行为、送闪配合认同轮给闪者、去信念引擎参与身份/敌我判断、硬队友与旧排行口径统一；累计包含修194/193/192/191）",
-  "built": "2026-12-30 23:25:38",
+  "aiRev": "196",
+  "note": "3.2.10 热更（修196 热更更新源按代码修订号择优；累计包含修195/194/193/192/191）",
+  "built": "2026-12-30 23:31:09",
   "files": {
     "noname/get/index.js": {
-      "sha256": "95b3b6c7ba423bf96c054d151c5d67ea971e7c7e07a636f840b55ce3fc82e7ea",
-      "size": 971616
+      "sha256": "f6c93003831f7ae4e6cb966412285f9f7922e8fd3f7fb39ca5cb88e46bbdb6ac",
+      "size": 973341
     },
     "noname/get/audio.js": {
       "sha256": "915f03c5943631a9945f1f8a2b9af536f9f3caa8ed339782e5aadb1e4a0f9fa9",
       "size": 13239
     },
     "game/update.js": {
-      "sha256": "2a19c1ca56f834036a42ec3e1156b1018eb1ebff835025642f349faeb0078958",
-      "size": 47501
+      "sha256": "0de616980f03adc67d5d774b23026ae6928f544d983ad31164e17d0119ca0f0a",
+      "size": 48159
     },
     "card/standard.js": {
       "sha256": "7cfde460c20db0dfe88e6753af72bd84afad5cf22b1a99eaff02b50cd795a9f8",
