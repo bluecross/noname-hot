@@ -1,20 +1,20 @@
 {
   "ver": "3.2.10",
-  "aiRev": "197",
-  "note": "3.2.10 热更（修197 黄天给闪键名对齐身份状态机；累计包含修196/195/194/193/192/191）",
-  "built": "2026-12-31 06:23:09",
+  "aiRev": "198",
+  "note": "3.2.10 热更（修198 骁果等技能日志数组目标正确记入行为账本；累计包含修197/196/195/194/193/192/191）",
+  "built": "2026-12-31 06:31:44",
   "files": {
     "noname/get/index.js": {
-      "sha256": "f3e7b1d4de4b4803a45b7364d0f27354fbe32704bfdef7f051a8b6c4d53c85da",
-      "size": 974609
+      "sha256": "15a467c67c34ca0db0550303b05fd99b0e201acc230d4ccd06a9bdeb3d95a599",
+      "size": 976708
     },
     "noname/get/audio.js": {
       "sha256": "915f03c5943631a9945f1f8a2b9af536f9f3caa8ed339782e5aadb1e4a0f9fa9",
       "size": 13239
     },
     "game/update.js": {
-      "sha256": "271b6d779e78b8e250b127a4d5ff54de5129de5c1fe2fa68ecf3f46b17b75299",
-      "size": 48897
+      "sha256": "f8e5200c4c5b05ed07104b7a158450d23edb6d12e1a4d1c4110a80f18536b5ce",
+      "size": 49624
     },
     "card/standard.js": {
       "sha256": "7cfde460c20db0dfe88e6753af72bd84afad5cf22b1a99eaff02b50cd795a9f8",
