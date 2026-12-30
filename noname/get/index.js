@@ -21,7 +21,7 @@ class Get {
   promises = new Promises();
   Audio = Audio;
   /** 修185：实际加载的 get/index.js 代码修订号；日志/热更面板直接显示，避免把版本号当代码指纹 */
-  smartAICodeRev = "194";
+  smartAICodeRev = "195";
   /**
    * 获取一张延时锦囊牌实际占用的延时栏
    *
@@ -6760,7 +6760,14 @@ ${str}`);
     return val;
   }
   smartOddsStore() {
-    const key = get.smartBeliefKey(game.me);
+    // 修195：缓存键跟身份引擎版本走，不再借 smartBeliefKey（信念引擎后验）做失效键。
+    let key = "";
+    try {
+      const eng195o = get.smartIdEngine();
+      key = ((eng195o && eng195o.ver) || "") + "|" + ((game && game._smartZhuHelpRev) || 0);
+    } catch (e195o) {
+      key = "";
+    }
     let store = get._smartOddsCache;
     if (!store || store.key !== key) {
       store = get._smartOddsCache = { key, map: new Map() };
@@ -7494,6 +7501,11 @@ ${str}`);
   smartHotNotes188() {
     return {
       "3.2.10": [
+        "※ 3.2.10-hot（修195 黄天给闪记忠向行为、送闪配合认同轮给闪者、去信念引擎参与身份/敌我判断、硬队友与旧排行口径统一）※",
+        "修195a【黄天给闪记忠向行为】：smartRecordZhuSkillHelp 记录发生时的历史轮次与轮内用牌序号；身份引擎把【黄天】给闪按真实先后并入 acts151，作为指向主公的 help 行为（第一条即 pro，给闪者归到主忠一方）；不再只是旧账本 base.good 里的一条加分。",
+        "修195b【送闪配合认同轮给闪者】：身份引擎判定送闪配合时，除原来的“主公本轮雷击打第三方”，新增“同轮刚通过黄天给主公送闪的人对主公出杀、且主公没掉血也算配合”：张角选雷击目标时伤害尚未结算，不再因为雷击打到给闪者自己而把送闪者判成打主公；必须有同轮黄天给闪记录，反贼不能靠被杀洗白。",
+        "修195c【信念引擎退出身份与敌我判断】：smartHistoryCache 的 fanPro68 不再用 smartBeliefFan>=0.6 给攻击者加 pro，只认公开身份或身份引擎已定 fan；smartNeiBalance/smartNeiProfit/盾牌判断/内奸态度里的 smartBelief 全部改为只读身份引擎 smartIdRoleOf，未定按中性 0，不乘后验概率；态度与局势缓存键改跟身份引擎版本走。",
+        "修195d【硬队友、旧账本与修140口径统一】：smartIsRankMate 的 hardOnly 硬队友必须身份引擎已定性为同阵营才成立（未定死不再给 +4.00）；smartIsMate 拒绝身份引擎已定 fan/nei；smartHurtMain/smartAtkMain 只认主公本人或身份引擎已定忠臣，不再把打旧排行硬队友算成打主忠；修140 边界改为内奸倾向>2 且 s<=2 就挤出忠位候选。",
         "※ 3.2.10-hot（修194 修复黄天给闪帮主证据、骁果与技能伤害入身份状态机、青囊治疗估值）※",
         "修194a【黄天给闪记帮主证据】：在 noname/get/index.js 幂等包装 huangtian 系技能 content（不改原版 character/shenhua.js），给牌给主公时按实际给牌者记 smartRecordZhuSkillHelp 帮主证据；并补日志解析“张角从某人获得闪/某人将闪交给张角”的兜底，修复黄天给闪被记成张角自己发动、配合主公技与帮主明证为0。",
         "修194b【骁果等技能控制入身份状态机】：smartRecordSkillHit 允许骁果在别人结束阶段发动时不被修165非自己回合守卫拦截，并记录发生顺序；身份引擎 acts151 合并 _smartSkillHits 作为 harmCtrl 行为（对主公/忠→anti、对已定反→pro），无伤害的骁果也能进身份账本。",
@@ -9586,8 +9598,9 @@ ${str}`);
     if (!viewer || !game || !game.players || lib.smartAI === false) return {};
     let key = "";
     try {
-      key = get.smartBeliefKey(viewer) + "|" + (viewer.playerid || viewer.name || "?");
-    } catch (e) {
+      const eng195c = get.smartIdEngine();
+      key = ((eng195c && eng195c.ver) || "") + "|" + ((game && game._smartZhuHelpRev) || 0) + "|" + (viewer.playerid || viewer.name || "?");
+    } catch (e195c) {
       key = "";
     }
     const store = get._smartCensusStore || (get._smartCensusStore = {});
@@ -12483,12 +12496,29 @@ ${str}`);
     return "?";
   }
   // 修60：某人对"主忠侧"的实际伤害 / 控制牌数（拆、顺、乐、兵）
+  // 修195（用户口径）：旧账本里的“M 侧”只认主公本人或身份引擎已定性的忠臣，
+  // 不再把旧排行/立场推出来的“像 M”当成真主忠——否则真反曹操被排进忠位后，打他的大乔会被记成打主忠。
+  smartIsMainSideTarget195(t) {
+    if (!t) return false;
+    if (game && (t === game.zhu || t.identity === "zhu")) return true;
+    try {
+      const r195 = get.smartIdRoleOf(t) || "";
+      return r195 === "zhu" || r195 === "zhong" || r195 === "mingzhong";
+    } catch (e195m) {
+      return false;
+    }
+  }
   smartHurtMain(p) {
     const out = { dmg: 0, ctrl: 0 };
     try {
       const parts = get.smartTraitorParts(p);
       const v = (parts && parts.v) || {};
+      const byK195 = {};
+      for (const q195 of (game.players || []).concat(game.dead || [])) {
+        if (q195) { try { byK195[get.smartIdKey(q195)] = q195; } catch (e195k) { } }
+      }
       for (const k in v) {
+        if (!get.smartIsMainSideTarget195(byK195[k])) continue;
         const e = v[k];
         if (!e) continue;
         if (e.side === "M") {
@@ -12518,7 +12548,13 @@ ${str}`);
     try {
       const parts = get.smartTraitorParts(p);
       const v = (parts && parts.v) || {};
+      const byK195 = {};
+      for (const q195 of (game.players || []).concat(game.dead || [])) {
+        if (q195) { try { byK195[get.smartIdKey(q195)] = q195; } catch (e195k2) { } }
+      }
       for (const k in v) {
+        // 修195：只数对主公本人或身份引擎已定忠臣出的攻击牌，不把“打旧排行硬队友”算成打主忠。
+        if (!get.smartIsMainSideTarget195(byK195[k])) continue;
         const e = v[k];
         if (!e) continue;
         if (e.side === "M" && e.atk && e.atk.length) n += e.atk.length;
@@ -13175,9 +13211,11 @@ ${str}`);
   smartNeiBalance(nei) {
     if (lib.smartAI === false || !nei || !game || !game.players) return null;
     let key = "nb|" + (nei.playerid || nei.name);
+    // 修195：缓存键改跟身份引擎版本走，不再依赖信念引擎后验（去信念引擎参与敌我/局势判断）。
     try {
-      key += "|" + get.smartBeliefKey(nei);
-    } catch (e) {
+      const eng195 = get.smartIdEngine();
+      key += "|" + ((eng195 && eng195.ver) || "") + "|" + ((game && game._smartZhuHelpRev) || 0);
+    } catch (e195) {
     }
     const store = get._smartNeiBalStore || (get._smartNeiBalStore = new Map());
     if (store.has(key)) return store.get(key);
@@ -13257,20 +13295,26 @@ ${str}`);
       main = knownM132 + unknownMat132 * mShare132;
       rebel = knownF132 + unknownMat132 * (1 - mShare132);
     } else {
+      // 修195：无配额表的模式也不再用信念后验分阵营；只认身份引擎已定死的人，未定者材料两边均摊（不定身份）。
       try {
-        const belief = get.smartBelief(nei);
         for (const p of game.players) {
           if (!p || p === nei) continue;
           if (typeof p.isAlive === "function" && !p.isAlive()) continue;
-          const pr = belief && belief.roles && belief.roles[p.playerid] || {};
-          const pz = pr.zhu || 0, pzz = pr.zhong || 0, pf = pr.fan || 0;
-          const mat = get.smartMaterial(p, pr) || 0;
+          let rp195 = "";
+          try { rp195 = get.smartIdRoleOf(p) || (p.identityShown ? p.identity : "") || ""; } catch (e195r) { rp195 = ""; }
+          const mat = get.smartMaterial(p, null) || 0;
           const hpW = typeof p.hp === "number" ? Math.max(0.3, Math.min(6, p.hp)) : 1;
           const w = mat * hpW;
-          main += w * (pz + pzz);
-          rebel += w * pf;
-          if (pz + pzz >= 0.5) mainAlive++;
-          if (pf >= 0.5) rebelAlive++;
+          if (rp195 === "zhu" || rp195 === "zhong" || rp195 === "mingzhong") {
+            main += w;
+            mainAlive++;
+          } else if (rp195 === "fan") {
+            rebel += w;
+            rebelAlive++;
+          } else {
+            main += w * 0.5;
+            rebel += w * 0.5;
+          }
         }
       } catch (e) {
       }
@@ -13424,7 +13468,15 @@ ${str}`);
     if (keys[sig]) return;
     keys[sig] = 1;
     const arr = game._smartZhuHelp || (game._smartZhuHelp = []);
-    arr.push({ p: k, n: name, r: game.roundNumber || 0, w: weight || 1 });
+    // 修195：记下发生时的历史轮次与轮内用牌序号，身份状态机才能把“黄天给闪”按真实先后排到出杀之前。
+    let hist195 = 0, use195 = 0;
+    try {
+      const rds195 = _status.globalHistory || [];
+      hist195 = rds195.length;
+      const last195 = rds195.length ? rds195[rds195.length - 1] : null;
+      use195 = last195 && last195.useCard ? last195.useCard.length : 0;
+    } catch (e195h) { hist195 = 0; use195 = 0; }
+    arr.push({ p: k, n: name, r: game.roundNumber || 0, w: weight || 1, h: hist195, u: use195 });
     if (arr.length > 200) arr.splice(0, 60);
     game._smartZhuHelpRev = (game._smartZhuHelpRev || 0) + 1;
     try { get.smartBump("zhuSkillHelp"); } catch (e) { }
@@ -13584,9 +13636,10 @@ ${str}`);
   smartIdEngineBuild() {
     const all = (game.players || []).concat(game.dead || []);
     const keyOf = (p) => get.smartIdKey(p);
-    // 修194：缓存规则升级到194，必须先清旧行为缓存与旧身份引擎结论，不能先被 ver 缓存直接返回。
-    if (game && game._smartActDir194 !== 194) {
-      game._smartActDir194 = 194;
+    // 修195：缓存规则升级到195（黄天给闪入状态机、送闪配合认给闪者本人、去信念后验参与态度），
+    // 必须先清旧行为缓存与旧身份引擎结论，不能先被 ver 缓存直接返回。
+    if (game && game._smartActDir195 !== 195) {
+      game._smartActDir195 = 195;
       game._smartActDir151 = {};
       game._smartIdEng = null;
     }
@@ -13815,10 +13868,27 @@ ${str}`);
           for (const t of e.targets || []) {
             if (!t || t === e.player) continue;
             // 修133：这张杀是「送闪配合」吗？主公没被这张牌打掉血、且主公随即打了第三方（不是他本人）。
+            // 修195（给闪还是被电）：若是同轮刚通过【黄天】把闪交给主公的人对主公出杀，也算送闪配合——
+            // 此时张角正在选雷击目标，雷击伤害还没结算，不能等“打了第三方”才认；只要主公没掉血就先算配合，
+            // 若张角没闪真掉血，下一次重建时 dmgIn55 有记录会自动不成立。必须有同轮黄天给闪记录，反贼不能靠被杀洗白。
+            let gaveShan195 = false;
+            if (t === game.zhu) {
+              try {
+                for (const x195 of (game && game._smartZhuHelp) || []) {
+                  if (!x195 || x195.p !== s55) continue;
+                  if (!/黄天/.test(String(x195.n || ""))) continue;
+                  if (typeof x195.h === "number" && x195.h > 0) {
+                    if (x195.h === ri146 + 1) { gaveShan195 = true; break; }
+                  } else if (x195.r === (game.roundNumber || 0)) { gaveShan195 = true; break; }
+                }
+              } catch (e195c) { gaveShan195 = false; }
+            }
             if (t === game.zhu && (nm55 === "sha" || nm55 === "huosha" || nm55 === "leisha" || nm55 === "bingsha") &&
-              !dmgIn55[s55 + ">" + keyOf(t)] && (dmgTgt55[keyOf(t)] || []).some((x133) => x133 !== s55)) {
+              !dmgIn55[s55 + ">" + keyOf(t)] &&
+              ((dmgTgt55[keyOf(t)] || []).some((x133) => x133 !== s55) || gaveShan195)) {
               comboZhu55[s55] = (comboZhu55[s55] || 0) + 1;
               comboEvt55.add(e);
+              try { if (gaveShan195 && !((dmgTgt55[keyOf(t)] || []).some((x133) => x133 !== s55))) get.smartBump("giftComboSelf195"); } catch (e195b) { }
             }
             if (nm55 === "guohe" || nm55 === "shunshou") {
               const jk19 = s55 + ">" + keyOf(t);
@@ -14179,6 +14249,23 @@ ${str}`);
         }
       } catch (x193acts) {
       }
+      // 修195（用户口径）：黄天给闪直接记一条忠向行为（help 指向主公），状态机第一条即 pro，
+      // 身份引擎据此把给闪者归到张角一方，张角雷击目标评估自然拿到正态度，不再电刚送闪的人。
+      try {
+        const zhuLog195 = (game && game._smartZhuHelp) || [];
+        const zhuKey195 = keyOf(game.zhu);
+        for (const zh195 of zhuLog195) {
+          if (!zh195 || !zh195.p || zh195.p === zhuKey195) continue;
+          if (!/黄天/.test(String(zh195.n || ""))) continue;
+          const h195 = typeof zh195.h === "number" ? zh195.h : 0;
+          const u195 = typeof zh195.u === "number" ? zh195.u : 0;
+          const ord195 = h195 > 0
+            ? (h195 - 1) * 1000 + u195 - 0.5
+            : Math.max(0, (zh195.r || 1) - 1) * 1000 + 0.5;
+          acts151.push({ a: zh195.p, t: zhuKey195, k: "help", ord: ord195 });
+        }
+      } catch (x195acts) {
+      }
       // 修194c：把实时伤害日志里的技能/无原牌伤害按真实发生顺序并入行为序列；
       // 同一轮同一发起人用牌打过同一目标的伤害已由 useCard 记 harm（含 AOE），不重复入账。
       try {
@@ -14287,9 +14374,9 @@ ${str}`);
       game._smartActDir151 = {};
       game._smartIdEng = null;
     }
-    // 修194：黄天给闪帮主证据、骁果/技能控制与无原牌技能伤害入状态机，清一次旧行为缓存与旧引擎结论重算。
-    if (game && game._smartActDir194 !== 194) {
-      game._smartActDir194 = 194;
+    // 修195：黄天给闪入状态机、送闪配合认给闪者本人、去信念后验参与态度，清一次旧行为缓存与旧引擎结论重算。
+    if (game && game._smartActDir195 !== 195) {
+      game._smartActDir195 = 195;
       game._smartActDir151 = {};
       game._smartIdEng = null;
     }
@@ -15210,9 +15297,8 @@ ${str}`);
             if (revealed(t)) fanPro68 = 1;
             else {
               try {
-                const bf68 = get.smartBeliefFan(t, game.zhu);
-                if (bf68 >= 0.6) fanPro68 = bf68;
-              } catch (e) {
+                if (get.smartIdRoleOf && get.smartIdRoleOf(t) === "fan") fanPro68 = 1;
+              } catch (e195f) {
                 fanPro68 = 0;
               }
             }
@@ -15878,7 +15964,9 @@ ${str}`);
           } catch (e) {
             ln2 = 0;
           }
-          if (ln2 > 2 && (x.s || 0) < 2) susp140.push(x);
+          // 修195：原边界 s<2 漏掉 s=2 却内奸度已很高的（貂蝉 5.25 仍被当硬队友）；
+          // 现在 s<=2 且内奸倾向>2 的先挤出忠位候选。
+          if (ln2 > 2 && (x.s || 0) <= 2) susp140.push(x);
           else keep140.push(x);
         }
         if (susp140.length) {
@@ -16064,7 +16152,17 @@ ${str}`);
     if (!v) return false;
     const idx = v.mates.indexOf(target);
     if (idx < 0) return false;
-    return hardOnly ? !!v.mateConfirmed[idx] : true;
+    if (hardOnly) {
+      // 修195（用户口径）：硬队友 +4.00 保底必须与身份引擎统一口径。
+      // 旧排行 mateConfirmed（s>0）只是攻击分，不是身份结论；身份引擎没定死时不能直接给硬队友。
+      let rt195 = "";
+      try { rt195 = get.smartIdRoleOf(target) || ""; } catch (e195rm) { rt195 = ""; }
+      const sv195 = get.smartSideOf(viewer);
+      if (sv195 === "M") return rt195 === "zhu" || rt195 === "zhong" || rt195 === "mingzhong";
+      if (sv195 === "F") return rt195 === "fan";
+      return false;
+    }
+    return true;
   }
   /**
    * 修142：反清完后点名用的「对主忠侧敌意」——扫全局流水，数他对主公/已确认忠臣出过的攻击牌与控制牌。
@@ -16197,6 +16295,7 @@ ${str}`);
       // 主公身份全场公开，结构上不可能是反贼同伙
       if (target === game.zhu) return false;
       if (kid === "fan") return true;
+      if (kid === "zhong" || kid === "mingzhong" || kid === "nei") return false;
       // 修96：行为排行认队友（hardOnly 时只认已确认的）
       if (get.smartIsRankMate(viewer, target, hardOnly)) return true;
       // 硬证据兜底：真打疼主公（伤害/技能）本身就是"已确认的反"
@@ -16218,6 +16317,8 @@ ${str}`);
       return false;
     }
     if (kid === "zhu" || kid === "zhong" || kid === "mingzhong") return true;
+    // 修195：身份引擎已定性为反/内的人绝不能再当队友。
+    if (kid === "fan" || kid === "nei") return false;
     // 修122：配合过主公技（护驾出闪、激将出杀、颂威点头、暴虐陪判定、制霸主动拼点）＝表忠动作
     try {
       if ((get.smartZhuSkillHelpOf(target) || 0) > 0) return true;
@@ -16274,24 +16375,8 @@ ${str}`);
     const isM = forceCamp ? forceCamp === "M" : (kid === "zhu" || kid === "zhong" || kid === "mingzhong" || target === game.zhu);
     const isF = forceCamp ? forceCamp === "F" : kid === "fan";
     if (!isM && !isF) {
-      // 修134（用户口径）：目标身份没认出来时不要直接返回 0——那样内奸对反贼的收益恒为 0，
-      // 挨打也不还手（3.0.69 黄盖局：四个反围着打，内奸一次没打回去）。
-      // 这里用信念概率把「按主忠算」「按反贼算」两档收益加权，identity 不明也能算出正负。
-      let pM134 = 0, pF134 = 0;
-      try {
-        const bb134 = get.smartBelief(nei);
-        const pr134 = (bb134 && bb134.roles && bb134.roles[target.playerid || target.name]) || {};
-        pM134 = (pr134.zhu || 0) + (pr134.zhong || 0) + (pr134.mingzhong || 0);
-        pF134 = pr134.fan || 0;
-      } catch (e134) {
-        pM134 = 0;
-        pF134 = 0;
-      }
-      if (pM134 + pF134 < 0.05) return 0;
-      let pvM134 = 0, pvF134 = 0;
-      try { pvM134 = get.smartNeiProfit(nei, target, "M"); } catch (e134) { pvM134 = 0; }
-      try { pvF134 = get.smartNeiProfit(nei, target, "F"); } catch (e134) { pvF134 = 0; }
-      return (pvM134 * pM134 + pvF134 * pF134) / (pM134 + pF134);
+      // 修195（用户口径）：身份引擎没定性的目标按中性 0 处理，不再用 smartBelief 后验概率加权收益。
+      return 0;
     }
     if (!isM && !isF) return 0;
     const main = nb.main || 0, rebel = nb.rebel || 0;
@@ -16398,44 +16483,9 @@ ${str}`);
     }
     if (kid === "fan") return true;
     if (kid === "zhu" || kid === "zhong" || kid === "mingzhong") return false;
-    // 身份未明：在"身份还没定"的人里按反贼后验排第一的那位（并列也算）就是盾牌。
-    // 主忠侧另有 0.45 的后验门槛，避免把明显像忠臣的人一起护住、让内奸完全不敢动。
-    let pfT = 0, pmT = 0;
-    try {
-      const bb = get.smartBelief(viewer);
-      const pr = (bb && bb.roles && bb.roles[target.playerid || target.name]) || {};
-      pfT = pr.fan || 0;
-      pmT = (pr.zhu || 0) + (pr.zhong || 0) + (pr.mingzhong || 0);
-    } catch (e) {
-      pfT = 0;
-      pmT = 0;
-    }
-    if (pmT >= 0.45) return false;
-    try {
-      if (get.smartFanSeesLoyal(target)) return false; // 公开帮过主：已经是能打的敌人
-    } catch (e) {
-    }
-    let best = 0;
-    try {
-      const bb2 = get.smartBelief(viewer);
-      for (const p of game.players) {
-        if (!p || p === viewer || p === game.zhu || p === target) continue;
-        if (typeof p.isAlive === "function" && !p.isAlive()) continue;
-        let k2 = "";
-        try {
-          k2 = get.smartKnowId(viewer, p);
-        } catch (e) {
-          k2 = "";
-        }
-        if (k2) continue; // 身份已明的不用比
-        const pr2 = (bb2 && bb2.roles && bb2.roles[p.playerid || p.name]) || {};
-        const f2 = pr2.fan || 0;
-        if (f2 > best) best = f2;
-      }
-    } catch (e) {
-      best = 0;
-    }
-    return best >= 0.3 && pfT >= best - 0.08;
+    // 修195（用户口径）：身份未明的人不再按信念后验排“盾牌”；只有身份引擎已定性为 fan 的才当盾牌。
+    // 未定者按中性处理，不让后验概率参与内奸的敌我判断。
+    return false;
   }
   /**
    * 修85：反贼清空 + 排除法唯一 → 这人就是"明确的内奸"，可以收人。
@@ -16746,9 +16796,11 @@ ${str}`);
       if (!keepZhu) att = 0;
     }
     let key = "";
+    // 修195：态度缓存键改跟身份引擎版本与帮主记录走，不再调用 smartBeliefKey（信念引擎不参与敌我判断）。
     try {
-      key = get.smartBeliefKey(from);
-    } catch (e) {
+      const engA195 = get.smartIdEngine();
+      key = (from.playerid || from.name || "?") + "@" + ((engA195 && engA195.ver) || "") + "|" + ((game && game._smartZhuHelpRev) || 0);
+    } catch (e195a) {
       key = "";
     }
     const store = get._smartAttCache || (get._smartAttCache = { key: "", map: new Map() });
@@ -16817,18 +16869,8 @@ ${str}`);
     // 反却先按底牌"他是内"扣了立场分，再叠到 −1.9，然后被"缓手"卡住不敢收人。
     const pubZhu87 = !!(game && game.zhu && to === game.zhu);
     if (!idTo && !pubZhu87) att = 0;
-    // 修131（内奸）：身份未明、但后验高度偏反的目标给一点负分。原来内奸视角全场 att≈0，
-    // 「有敌人不打路人」那条闸门就把出杀全拦了，30 局长跑里内奸 22 局出现过"有杀不出"。
-    if (idFrom === "nei" && !idTo && !pubZhu87) {
-      try {
-        const bb131 = get.smartBelief(from);
-        const pr131 = (bb131 && bb131.roles && bb131.roles[to.playerid || to.name]) || {};
-        const pf131 = pr131.fan || 0;
-        if (pf131 >= 0.5) att -= 1.8;
-        else if (pf131 >= 0.35) att -= 0.9;
-      } catch (e) {
-      }
-    }
+    // 修195（用户口径）：身份未明的目标不再用信念引擎后验扣态度——未定按中性 0，
+    // 内奸视角的敌友只认身份引擎已定性结论（idTo 已由 smartKnowId→smartIdRoleOf 给出）。
     // 修96：阵营大于私仇。已确认的排行队友给正分保底，一次摩擦不能把他打成敌人；
     // 未确认的排行队友（攻击分还没攒够）只标记，最后把态度夹到 0，摩擦不能打穿同伙档。
     let rankSoftMate96 = false;
@@ -17284,29 +17326,25 @@ ${str}`);
           if (pfZ <= -0.2) get.smartBump("neiZhuHold");
           else if (pfZ >= 0.5) get.smartBump("neiZhu");
         } else {
-          let pM = 0, pF = 0;
+          let sideT195 = "";
           try {
-            const bb = get.smartBelief(from);
-            const pr = (bb && bb.roles && bb.roles[to.playerid || to.name]) || {};
-            pM = (pr.zhu || 0) + (pr.zhong || 0) + (pr.mingzhong || 0);
-            pF = pr.fan || 0;
-          } catch (e) { pM = 0; pF = 0; }
-          if (pM + pF < 0.2) {
-            // 一点底都没有的人：只按他当前行为倾向给个弱先验，绝不站队
-            pM = ev >= 0 ? 0.5 + Math.min(0.4, ev * 0.5) : 0.3;
-            pF = 1 - pM;
-          }
-          let pfM = 0, pfF = 0;
-          try { pfM = get.smartNeiProfit(from, to, "M"); } catch (e) { pfM = 0; }
-          try { pfF = get.smartNeiProfit(from, to, "F"); } catch (e) { pfF = 0; }
-          const pSum = Math.max(0.2, pM + pF);
-          const pf = (pfM * pM + pfF * pF) / pSum;
-          add = -pf * 2.2;
-          if (pf > 0.15) get.smartBump("neiProfitPush");
-          else if (pf < -0.15) {
-            get.smartBump("neiProfitHold");
-            neiSpare = true;
-            if (pf <= -0.3) shieldLoyalNow = true;
+            const r195 = get.smartIdRoleOf ? get.smartIdRoleOf(to) : "";
+            if (r195 === "fan") sideT195 = "F";
+            else if (r195 === "zhu" || r195 === "zhong" || r195 === "mingzhong") sideT195 = "M";
+          } catch (e195n) { sideT195 = ""; }
+          if (!sideT195) {
+            // 修195（用户口径）：身份引擎未定的目标按中性 0，不再用 smartBelief 后验概率加权收益。
+            add = 0;
+          } else {
+            let pf = 0;
+            try { pf = get.smartNeiProfit(from, to, sideT195); } catch (e195p) { pf = 0; }
+            add = -pf * 2.2;
+            if (pf > 0.15) get.smartBump("neiProfitPush");
+            else if (pf < -0.15) {
+              get.smartBump("neiProfitHold");
+              neiSpare = true;
+              if (pf <= -0.3) shieldLoyalNow = true;
+            }
           }
         }
       }
@@ -20486,6 +20524,11 @@ ${str}`);
   // 已定性/已公开目标保持原态度不变；未定目标置信度最多 0.5，伤害类原始收益即使被藤甲翻倍，
   // 期望贡献仍低于已确认敌人（±8），所以自然优先打敌人而不是带藤甲的未定目标。
   smartExpectedTargetAtt163(viewer, target, fallbackAtt, card) {
+    // 修195（用户口径）：身份引擎未定的目标按中性处理，信念引擎后验不再参与期望态度/出牌估值。
+    // 身份引擎已定性的目标本来就会由 smartIdAnchor 直接给正负锚点，这里不再二次放大或缩小。
+    return fallbackAtt;
+  }
+  smartExpectedTargetAtt163Legacy195(viewer, target, fallbackAtt, card) {
     if (lib.smartAI === false || !viewer || !target || target === viewer) return fallbackAtt;
     if (!game || !game.zhu || target === game.zhu) return fallbackAtt;
     // 修194d（用户口径）：青囊/结姻/桃是治疗辅助牌，目标本来就是正态度软友军时直接沿用原态度，

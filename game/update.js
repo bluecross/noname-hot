@@ -2,6 +2,11 @@ window.noname_update = {
 	version: "3.2.10",
 	update: "AI",
 	changeLog: [
+		"※ 3.2.10-hot（修195 黄天给闪记忠向行为、送闪配合认同轮给闪者、去信念引擎参与身份/敌我判断、硬队友与旧排行口径统一）※",
+		"修195a【黄天给闪记忠向行为】：smartRecordZhuSkillHelp 记录发生时的历史轮次与轮内用牌序号；身份引擎把【黄天】给闪按真实先后并入 acts151，作为指向主公的 help 行为（第一条即 pro，给闪者归到主忠一方）；不再只是旧账本 base.good 里的一条加分。",
+		"修195b【送闪配合认同轮给闪者】：身份引擎判定送闪配合时，除原来的“主公本轮雷击打第三方”，新增“同轮刚通过黄天给主公送闪的人对主公出杀、且主公没掉血也算配合”：张角选雷击目标时伤害尚未结算，不再因为雷击打到给闪者自己而把送闪者判成打主公；必须有同轮黄天给闪记录，反贼不能靠被杀洗白。",
+		"修195c【信念引擎退出身份与敌我判断】：smartHistoryCache 的 fanPro68 不再用 smartBeliefFan>=0.6 给攻击者加 pro，只认公开身份或身份引擎已定 fan；smartNeiBalance/smartNeiProfit/盾牌判断/内奸态度里的 smartBelief 全部改为只读身份引擎 smartIdRoleOf，未定按中性 0，不乘后验概率；态度与局势缓存键改跟身份引擎版本走。",
+		"修195d【硬队友、旧账本与修140口径统一】：smartIsRankMate 的 hardOnly 硬队友必须身份引擎已定性为同阵营才成立（未定死不再给 +4.00）；smartIsMate 拒绝身份引擎已定 fan/nei；smartHurtMain/smartAtkMain 只认主公本人或身份引擎已定忠臣，不再把打旧排行硬队友算成打主忠；修140 边界改为内奸倾向>2 且 s<=2 就挤出忠位候选。",
 		"※ 3.2.10-hot（修194 修复黄天给闪帮主证据、骁果与技能伤害入身份状态机、青囊治疗估值）※",
 		"修194a【黄天给闪记帮主证据】：在 noname/get/index.js 幂等包装 huangtian 系技能 content（不改原版 character/shenhua.js），给牌给主公时按实际给牌者记 smartRecordZhuSkillHelp 帮主证据；并补日志解析“张角从某人获得闪/某人将闪交给张角”的兜底，修复黄天给闪被记成张角自己发动、配合主公技与帮主明证为0。",
 		"修194b【骁果等技能控制入身份状态机】：smartRecordSkillHit 允许骁果在别人结束阶段发动时不被修165非自己回合守卫拦截，并记录发生顺序；身份引擎 acts151 合并 _smartSkillHits 作为 harmCtrl 行为（对主公/忠→anti、对已定反→pro），无伤害的骁果也能进身份账本。",
