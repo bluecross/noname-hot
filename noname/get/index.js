@@ -21,7 +21,7 @@ class Get {
   promises = new Promises();
   Audio = Audio;
   /** 修185：实际加载的 get/index.js 代码修订号；日志/热更面板直接显示，避免把版本号当代码指纹 */
-  smartAICodeRev = "192";
+  smartAICodeRev = "193";
   /**
    * 获取一张延时锦囊牌实际占用的延时栏
    *
@@ -7056,6 +7056,11 @@ ${str}`);
       get.smartInitZhuque180();
     } catch (e180l) {
     }
+    // 修193a：节命给牌记录依赖技能 content 包装，日志钩子最早在每局启动时调用，这里幂等安装。
+    try {
+      get.smartInitJieming193();
+    } catch (e193l) {
+    }
     const d = _status.smartDebug || (_status.smartDebug = { items: [], events: [] });
     if (!d.flow) d.flow = [];
     let text = "";
@@ -7290,7 +7295,17 @@ ${str}`);
   }
   /** 幂等安装 game.log 钩子（每局只装一次）。 */
   smartHookLog() {
-    if (!game || game._smartLogHooked) return;
+    if (!game || game._smartLogHooked) {
+      try {
+        get.smartInitJieming193();
+      } catch (e193h) {
+      }
+      return;
+    }
+    try {
+      get.smartInitJieming193();
+    } catch (e193h2) {
+    }
     game._smartLogHooked = true;
     const orig = game.log;
     game.log = function() {
@@ -7417,6 +7432,10 @@ ${str}`);
   smartHotNotes188() {
     return {
       "3.2.10": [
+        "※ 3.2.10-hot（修193 修复节命给牌未记帮主、送闪配合首次定性、朱雀羽扇打藤甲估值）※",
+        "修193a【节命给牌记友好行为】：在 noname/get/index.js 幂等包装 lib.skill.jieming.content（不改原版 character/shenhua.js）：节命给非自己目标实际摸到牌后，向身份引擎行为序列补一条 a=荀彧、t=受益者、k=\"help\" 的友好行为并写缓存版本193；目标为主/忠自动记 pro、为反记 anti，给自己不记，不再依赖旧 helpM 配对。",
+        "修193b【送闪配合首次入账归正】：身份引擎扫描 useCard 时，对“杀主公但主公没掉血、且主公本轮对第三方造成伤害”的送闪配合标记事件，首次写行为缓存时直接记为 help（目标主公→pro），不再先记 harm→anti 后再靠旧账本扣回；状态机 s.last/placed/rev 与内奸嫌疑计数逻辑不动。",
+        "修193c【朱雀羽扇打藤甲按火杀估价】：get.effect/effect_use 在目标带藤甲、攻击者有朱雀羽扇且使用的是无属性普通杀时，先复制成火属性同牌再走完整估值，绕过修184免疫归零与修180假0比较；raw check 比较加 _smartZhuqueFire193 守卫，zhuque_skill.check 原始普杀/火杀比较保持不变；smartImmuneCard 也识别朱雀羽扇，不再把可转火杀的普杀判成完全免疫。",
         "※ 3.2.10-hot（修192 修复1血弃桃留酒：桃自吃估值与弃牌优先级收口，弃桃快照前移）※",
         "修192a【1血自吃桃】：在 noname/get/index.js 的 get.result() 里给桃的 target_use 包一层窄兜底——原版判0、target=自己、1血受伤、出牌阶段且手牌溢出时恢复原版正常值2；不改 card/standard.js，不影响濒死/救别人/2血以上/未溢出的留桃救主。",
         "修192b【弃牌不弃桃】：在 get.unuseful() 修94块补充：1血受伤时把桃在弃牌排序里压到最低，弃牌阶段先弃酒/杀；只影响选哪张牌弃，不动 get.useful，避免波及其他技能估值。",
@@ -13509,6 +13528,8 @@ ${str}`);
     const AOE55 = ["nanman", "wanjian", "luanwu", "luanji", "wugu", "taoyuan"];
     const H55 = {};
     const comboZhu55 = {};
+    // 修193b：记录已经判定为“送闪配合”的那张杀事件，身份状态机首次入账时直接记友好行为 help。
+    const comboEvt55 = new Set();
     const T55 = {};
     const J55 = {};
     const put55 = (m, a, b, v) => {
@@ -13679,6 +13700,7 @@ ${str}`);
             if (t === game.zhu && (nm55 === "sha" || nm55 === "huosha" || nm55 === "leisha" || nm55 === "bingsha") &&
               !dmgIn55[s55 + ">" + keyOf(t)] && (dmgTgt55[keyOf(t)] || []).some((x133) => x133 !== s55)) {
               comboZhu55[s55] = (comboZhu55[s55] || 0) + 1;
+              comboEvt55.add(e);
             }
             if (nm55 === "guohe" || nm55 === "shunshou") {
               const jk19 = s55 + ">" + keyOf(t);
@@ -13962,7 +13984,14 @@ ${str}`);
                 acts151.push({ a: keyOf(e.player), t: keyOf(t151), k: gr181 === "help" ? "help" : "harmCtrl", ord: ri151 * 1000 + fi151 });
               }
             }
-            else if (ATTK55.indexOf(nm151) >= 0) acts151.push({ a: keyOf(e.player), t: keyOf(t151), k: "harm", ord: ri151 * 1000 + fi151, alt: alt151 });
+            else if (ATTK55.indexOf(nm151) >= 0) {
+              // 修193b：送闪配合的那张杀已经定性为帮主，首次入账直接记 help（主忠目标→pro），不再记 harm/anti。
+              if (comboEvt55.has(e) && t151 === game.zhu) {
+                acts151.push({ a: keyOf(e.player), t: keyOf(t151), k: "help", ord: ri151 * 1000 + fi151 });
+              } else {
+                acts151.push({ a: keyOf(e.player), t: keyOf(t151), k: "harm", ord: ri151 * 1000 + fi151, alt: alt151 });
+              }
+            }
             else if (CTRL55.indexOf(nm151) >= 0) acts151.push({ a: keyOf(e.player), t: keyOf(t151), k: "harmCtrl", ord: ri151 * 1000 + fi151 });
           }
         }
@@ -14002,6 +14031,17 @@ ${str}`);
             acts151.push({ a: keyOf(p152), t: tk152, k: "disc", g: gid152, ord: ord152 });
           }
         }
+      }
+      // 修193a：把运行时记下的节命给牌（help）并入同一行为序列；状态机按目标身份自动给 pro/anti。
+      try {
+        const jmLog193 = (game && game._smartJiemingHelp193) || [];
+        for (let ji193 = 0; ji193 < jmLog193.length; ji193++) {
+          const jh193 = jmLog193[ji193];
+          if (!jh193 || !jh193.a || !jh193.t || jh193.a === jh193.t) continue;
+          const ord193 = typeof jh193.ord === "number" ? jh193.ord : (Math.max(0, (jh193.h || 1) - 1) * 1000 + 900);
+          acts151.push({ a: jh193.a, t: jh193.t, k: "help", ord: ord193 });
+        }
+      } catch (x193acts) {
       }
       acts151.sort((x152, y152) => (x152.ord || 0) - (y152.ord || 0));
     } catch (x151) {
@@ -14045,6 +14085,12 @@ ${str}`);
     // 状态机改为首次定格；好施变体计入帮主证据。旧缓存清一次重算。
     if (game && game._smartActDir184 !== 184) {
       game._smartActDir184 = 184;
+      game._smartActDir151 = {};
+      game._smartIdEng = null;
+    }
+    // 修193：节命给牌入 help 行为、送闪配合首次定性 help，清一次旧行为缓存重算。
+    if (game && game._smartActDir193 !== 193) {
+      game._smartActDir193 = 193;
       game._smartActDir151 = {};
       game._smartIdEng = null;
     }
@@ -14644,7 +14690,17 @@ ${str}`);
     };
     if (name === "sha") {
       if (equip("renwang") && get.color(card) === "black") return true;
-      if (equip("tengjia") && !card.nature) return true;
+      if (equip("tengjia") && !card.nature) {
+        // 修193c：攻击者装备/拥有朱雀羽扇时，普通杀可被转成火杀，不再判成撞藤甲完全免疫。
+        let hasZhuque193 = false;
+        try {
+          hasZhuque193 = !!(player && ((typeof player.getEquip === "function" && player.getEquip("zhuque")) ||
+            (typeof player.hasSkill === "function" && (player.hasSkill("zhuque_skill") || player.hasSkill("zhuque_skill2")))));
+        } catch (e193z) {
+          hasZhuque193 = false;
+        }
+        if (!hasZhuque193) return true;
+      }
       return false;
     }
     if (name === "nanman" || name === "wanjian") {
@@ -19640,6 +19696,20 @@ ${str}`);
         }
       }
     }
+    // 修193c：普通杀+朱雀羽扇打藤甲，按火杀同一张牌完整估价（不改原版 card/extra.js）。
+    try {
+      const fireCard193u = get.smartZhuqueFireCopy193(target, card, player, player2);
+      if (fireCard193u) {
+        const prevFire193u = get._smartZhuqueFire193;
+        get._smartZhuqueFire193 = true;
+        try {
+          return get.effect_use(target, fireCard193u, player, player2, linking);
+        } finally {
+          get._smartZhuqueFire193 = prevFire193u;
+        }
+      }
+    } catch (e193eu) {
+    }
     const cardInfo = get.info(card);
     if (typeof card === "object" && cardInfo && cardInfo.changeTarget) {
       const targets = [target];
@@ -20310,6 +20380,74 @@ ${str}`);
     }
     return out175;
   }
+  // 修193a（用户口径）：节命给牌直接记一条友好行为（help），不补 lose/gain 配对。
+  // 只改运行时的 lib.skill.jieming.content 包装，不改原版 character/shenhua.js；给牌后按实际手牌增长确认真的摸到牌。
+  smartInitJieming193() {
+    try {
+      if (get._smartPatchJieming193) return;
+      if (typeof lib === "undefined" || !lib || !lib.skill) return;
+      const jm193 = lib.skill.jieming;
+      if (!jm193 || typeof jm193.content !== "function") return;
+      if (jm193.content._smartHelp193) {
+        get._smartPatchJieming193 = true;
+        return;
+      }
+      const orig193 = jm193.content;
+      const wrapped193 = async function (event, trigger, player) {
+        const targets193 = event && event.targets ? Array.from(event.targets) : [];
+        const before193 = targets193.map((t193) => {
+          try {
+            return t193 && typeof t193.countCards === "function" ? t193.countCards("h") : 0;
+          } catch (e) {
+            return 0;
+          }
+        });
+        const ret193 = await orig193.call(this, event, trigger, player);
+        try {
+          for (let i193 = 0; i193 < targets193.length; i193++) {
+            const t193 = targets193[i193];
+            if (!t193 || t193 === player) continue;
+            let after193 = 0;
+            try {
+              after193 = typeof t193.countCards === "function" ? t193.countCards("h") : 0;
+            } catch (e2) {
+              after193 = 0;
+            }
+            if (after193 > before193[i193]) get.smartRecordJiemingHelp193(player, t193);
+          }
+        } catch (x193r) {
+        }
+        return ret193;
+      };
+      wrapped193._smartHelp193 = true;
+      wrapped193._smartOrigContent193 = orig193;
+      jm193.content = wrapped193;
+      get._smartPatchJieming193 = true;
+    } catch (e193p) {
+    }
+  }
+  smartRecordJiemingHelp193(player, target) {
+    try {
+      if (!game || !player || !target || player === target) return;
+      const a193 = get.smartIdKey(player);
+      const t193 = get.smartIdKey(target);
+      if (!a193 || !t193 || a193 === t193) return;
+      const h193 = ((typeof _status !== "undefined" && _status.globalHistory) || []).length;
+      const arr193 = game._smartJiemingHelp193 || (game._smartJiemingHelp193 = []);
+      let same193 = 0;
+      for (let i193 = 0; i193 < arr193.length; i193++) {
+        if (arr193[i193] && arr193[i193].h === h193) same193++;
+      }
+      const ord193 = Math.max(0, h193 - 1) * 1000 + 900 + Math.min(same193 + 1, 40) * 0.01;
+      arr193.push({ a: a193, t: t193, k: "help", h: h193, ord: ord193 });
+      if (arr193.length > 500) arr193.shift();
+      try {
+        get.smartBump("jiemingHelp193");
+      } catch (x193b) {
+      }
+    } catch (e193) {
+    }
+  }
   // 修180：朱雀羽扇的 check 自己用两次 get.effect 比"火杀收益 - 普杀收益"。
   // 修175 的档位分+tanh+两位小数会把这两次估值压成同分（尤其残血+藤甲饱和时 eff=0 不发动），
   // 所以技能内部做方案比较时必须走原始 final；只在 skill.check 外层包一层开关，不改 extra.js。
@@ -20361,6 +20499,27 @@ ${str}`);
     } catch (e180z) {
     }
     return false;
+  }
+  // 修193c：普通杀打藤甲、攻击者有朱雀羽扇时，出牌估值直接复制成火属性同牌再走完整估价。
+  // 这样会绕过修184免疫归零与修180的原始互比（互比仍在 zhuque_skill.check 内保留），
+  // 修复黄月英刚装备朱雀羽扇仍把普通杀对藤甲主公估成 0 而弃杀的问题。
+  smartZhuqueFireCopy193(target, card, player, player2) {
+    try {
+      if (lib.smartAI === false) return null;
+      if (get._smartRawEffect180 === true || get._smartZhuqueEval180 === true || get._smartZhuqueFire193 === true) return null;
+      if (!target || !player || target === player) return null;
+      if (player2 && player2 !== player) return null;
+      if (!card || typeof card !== "object" || card.name !== "sha") return null;
+      if (game.hasNature(card)) return null;
+      if (!get.smartTargetHasTengjia180(target)) return null;
+      if (!get.smartHasZhuque180(player)) return null;
+      const fireCard193 = new lib.element.VCard(card);
+      fireCard193.name = "sha";
+      fireCard193.nature = "fire";
+      return fireCard193;
+    } catch (e193zc) {
+      return null;
+    }
   }
   // 普通杀打藤甲、攻击者又有朱雀羽扇：若原始收益比较里火杀并不比普杀赚，
   // zhuque_skill.check 到 useCard1 时会拒绝改属性，这张普杀就会被藤甲取消。
@@ -20436,6 +20595,20 @@ ${str}`);
           eventskill = event.skill;
         }
       }
+    }
+    // 修193c：普通杀+朱雀羽扇打藤甲，按火杀同一张牌完整估价（不改原版 card/extra.js）。
+    try {
+      const fireCard193e = get.smartZhuqueFireCopy193(target, card, player, player2);
+      if (fireCard193e) {
+        const prevFire193e = get._smartZhuqueFire193;
+        get._smartZhuqueFire193 = true;
+        try {
+          return get.effect(target, fireCard193e, player, player2, linking);
+        } finally {
+          get._smartZhuqueFire193 = prevFire193e;
+        }
+      }
+    } catch (e193ee) {
     }
     const result = get.result(card, eventskill);
     let result1 = result.player;

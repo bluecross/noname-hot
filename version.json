@@ -1,20 +1,20 @@
 {
   "ver": "3.2.10",
-  "aiRev": "192",
-  "note": "3.2.10 热更（修192 修复1血弃桃留酒：桃自吃估值与弃牌优先级收口，弃桃快照前移；累计包含修191 回溯封堵）",
-  "built": "2026-12-21 22:58:45",
+  "aiRev": "193",
+  "note": "3.2.10 热更（修193 节命给牌记友好行为、送闪配合首次入账归正、朱雀羽扇打藤甲按火杀估价；累计包含修192/191）",
+  "built": "2026-12-30 15:33:21",
   "files": {
     "noname/get/index.js": {
-      "sha256": "c7074844adeda7fece99468208b6a14e9a312aff517c98362b7793285df24252",
-      "size": 942223
+      "sha256": "ccfdd16db4910f1604e48eeb8a5851ed2bc3c2c29134441acfa50e37a3477611",
+      "size": 951014
     },
     "noname/get/audio.js": {
       "sha256": "915f03c5943631a9945f1f8a2b9af536f9f3caa8ed339782e5aadb1e4a0f9fa9",
       "size": 13239
     },
     "game/update.js": {
-      "sha256": "db568751db0d82c121779cdb9b0b7898d4d336b97b073e7164c2e349034531f3",
-      "size": 42766
+      "sha256": "70845012df11d4e3cf615c4f67cfd16afdbee75b9fa5c16fa8445813337de66c",
+      "size": 44131
     },
     "card/standard.js": {
       "sha256": "7cfde460c20db0dfe88e6753af72bd84afad5cf22b1a99eaff02b50cd795a9f8",

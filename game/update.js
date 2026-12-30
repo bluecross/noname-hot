@@ -2,6 +2,10 @@ window.noname_update = {
 	version: "3.2.10",
 	update: "AI",
 	changeLog: [
+		"※ 3.2.10-hot（修193 修复节命给牌未记帮主、送闪配合首次定性、朱雀羽扇打藤甲估值）※",
+		"修193a【节命给牌记友好行为】：在 noname/get/index.js 幂等包装 lib.skill.jieming.content（不改原版 character/shenhua.js）：节命给非自己目标实际摸到牌后，向身份引擎行为序列补一条 a=荀彧、t=受益者、k=\"help\" 的友好行为并写缓存版本193；目标为主/忠自动记 pro、为反记 anti，给自己不记，不再依赖旧 helpM 配对。",
+		"修193b【送闪配合首次入账归正】：身份引擎扫描 useCard 时，对“杀主公但主公没掉血、且主公本轮对第三方造成伤害”的送闪配合标记事件，首次写行为缓存时直接记为 help（目标主公→pro），不再先记 harm→anti 后再靠旧账本扣回；状态机 s.last/placed/rev 与内奸嫌疑计数逻辑不动。",
+		"修193c【朱雀羽扇打藤甲按火杀估价】：get.effect/effect_use 在目标带藤甲、攻击者有朱雀羽扇且使用的是无属性普通杀时，先复制成火属性同牌再走完整估值，绕过修184免疫归零与修180假0比较；raw check 比较加 _smartZhuqueFire193 守卫，zhuque_skill.check 原始普杀/火杀比较保持不变；smartImmuneCard 也识别朱雀羽扇，不再把可转火杀的普杀判成完全免疫。",
 		"※ 3.2.10-hot（修192 修复1血弃桃留酒：桃自吃估值与弃牌优先级收口，弃桃快照前移）※",
 		"修192a【1血自吃桃】：在 noname/get/index.js 的 get.result() 里给桃的 target_use 包一层窄兜底——原版判0、target=自己、1血受伤、出牌阶段且手牌溢出时恢复原版正常值2；不改 card/standard.js，不影响濒死/救别人/2血以上/未溢出的留桃救主。",
 		"修192b【弃牌不弃桃】：在 get.unuseful() 修94块补充：1血受伤时把桃在弃牌排序里压到最低，弃牌阶段先弃酒/杀；只影响选哪张牌弃，不动 get.useful，避免波及其他技能估值。",
