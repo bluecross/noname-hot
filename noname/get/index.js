@@ -21,7 +21,7 @@ class Get {
   promises = new Promises();
   Audio = Audio;
   /** 修185：实际加载的 get/index.js 代码修订号；日志/热更面板直接显示，避免把版本号当代码指纹 */
-  smartAICodeRev = "209";
+  smartAICodeRev = "210";
   /**
    * 获取一张延时锦囊牌实际占用的延时栏
    *
@@ -6248,6 +6248,10 @@ ${str}`);
     if (!from || !to) {
       return 0;
     }
+    // 修210（用户口径）：局外公共刻度的取数不依赖某个真实反贼玩家，按当前公开身份自己给刻度（见 smartPubAtt210）。
+    if (get._smartPubScale210 === true) {
+      return get.smartPubAtt210(from, to);
+    }
     from = from._trueMe || from;
     arguments[0] = from;
     var att = CacheContext.requireCacheContext().get.rawAttitude.apply(this, arguments);
@@ -7328,9 +7332,9 @@ ${str}`);
         // 修207（用户口径）：修205「打未定默认记忠」要加前提——只有当时「打主公的效益 > 打未定目标的效益」才记忠向。
         // 在出牌瞬间用 get.effect 记下：这张牌打主公的效益（effZhu，当时打不到为 null）、
         // 打各个目标的效益（effTgt），身份状态机据此决定「打未定」算不算立场。
-        // 修209（用户口径）：行为记录是给所有人看的，一律站「局外视角」——用公共刻度（已定反玩家的态度表：
-        // 主公/已定忠＝敌方，已定反＝友方，已定内/未定＝0），不再用出牌者本人的态度表与修175 的个人档位；
-        // 没有已定反在场时才退回归档（出牌者本人视角）。只有个人出牌算局势得失才用本人视角。
+        // 修209/210（用户口径）：行为记录是给所有人看的，一律站「局外视角」——自己按当前公开身份给公共刻度
+        // （主/已定忠＝敌方 −8，已定反＝友方 +4.5，已定内/未定＝0），不用出牌者本人的态度表与修175 的个人档位；
+        // 也不再借某个真实反贼玩家来套刻度（修210），场上没有已定反时照样有刻度。只有个人出牌算局势得失才用本人视角。
         try {
           const sn207 = us165[us165.length - 1];
           const effNames207 = ["sha", "huosha", "leisha", "bingsha", "juedou", "huogong", "qizha", "jinglei", "tiaoxin", "guohe", "shunshou", "lebu", "bingliang"];
@@ -7342,21 +7346,44 @@ ${str}`);
               if (tk207 && tk207 !== zk207 && want207.indexOf(tk207) < 0) want207.push(tk207);
             }
             const eff207 = {};
-            let ov209 = null;
-            try {
-              for (const q209 of (game.players || [])) {
-                if (!q209 || q209 === actor) continue;
-                if (typeof q209.isAlive === "function" && !q209.isAlive()) continue;
-                if (get.smartIdRoleOf(q209) === "fan") { ov209 = q209; break; }
-              }
-            } catch (x209o) { ov209 = null; }
-            const vw209 = ov209 || actor;
+            // 修210（用户口径）：局外公共刻度不再借某个真实反贼玩家来套，直接按当前公开信息自己给刻度
+            // （主/已定忠 −8、已定反 +4.5、已定内/未定 0）：测量窗口内临时打开 _smartPubScale210 让 get.attitude
+            // 返回公共刻度，同时用 _smartRawEffect180 跳过修175 个人档位、临时关掉修148 那批个人硬闸门，
+            // 得到的就是「反方旁观者眼里这张牌打目标的收益」（目标技能/血量/手牌修正照常生效，无出牌者个人滤镜）。
             const prevCtx207 = (typeof CacheContext !== "undefined" && CacheContext.getCacheContext) ? CacheContext.getCacheContext() : null;
             const prevNoTrace207 = get._smartNoTrace207;
+            const prevRaw207 = get._smartRawEffect180;
+            const prevPub207 = get._smartPubScale210;
+            const prevPubRoles207 = get._smartPubRoles210;
+            const prevGate207 = lib.smartHardGateOff148;
+            // 测量前先把每个存活者的公开身份（身份引擎当时的定性：忠/反/内/未定）拍成快照，刻度只读这份公开信息。
+            try {
+              const roles207 = {};
+              for (const q207r of (game.players || [])) {
+                if (!q207r) continue;
+                let r207 = null;
+                try { r207 = get.smartIdRoleOf(q207r); } catch (x207rr) { r207 = null; }
+                roles207[get.smartIdKey(q207r)] = r207 || "";
+              }
+              for (const q207d of (game.dead || [])) {
+                if (!q207d) continue;
+                const kd207 = get.smartIdKey(q207d);
+                if (Object.prototype.hasOwnProperty.call(roles207, kd207)) continue;
+                let rd207 = null;
+                try { rd207 = get.smartIdRoleOf(q207d); } catch (x207rd) { rd207 = null; }
+                roles207[kd207] = rd207 || "";
+              }
+              get._smartPubRoles210 = roles207;
+            } catch (x207pr) {
+              get._smartPubRoles210 = null;
+            }
             try {
               if (typeof CacheContext !== "undefined" && CacheContext.setCacheContext) CacheContext.setCacheContext(new CacheContext());
             } catch (x207c) { }
             get._smartNoTrace207 = true;
+            get._smartRawEffect180 = true;
+            get._smartPubScale210 = true;
+            lib.smartHardGateOff148 = true;
             try {
               for (const wk207 of want207) {
                 let pp207 = null;
@@ -7365,18 +7392,22 @@ ${str}`);
                 }
                 if (!pp207) continue;
                 let ev207 = 0;
-                try { ev207 = get.effect(pp207, { name: cardName }, actor, vw209) || 0; } catch (x207e) { ev207 = 0; }
+                try { ev207 = get.effect(pp207, { name: cardName }, actor, actor) || 0; } catch (x207e) { ev207 = 0; }
                 if (typeof ev207 === "number" && isFinite(ev207)) eff207[wk207] = Math.round(ev207 * 100) / 100;
               }
             } finally {
               get._smartNoTrace207 = prevNoTrace207;
+              get._smartRawEffect180 = prevRaw207;
+              get._smartPubScale210 = prevPub207;
+              get._smartPubRoles210 = prevPubRoles207;
+              lib.smartHardGateOff148 = prevGate207;
               try {
                 if (typeof CacheContext !== "undefined" && CacheContext.setCacheContext) CacheContext.setCacheContext(prevCtx207);
               } catch (x207r) { }
             }
             sn207.effZhu = Object.prototype.hasOwnProperty.call(eff207, zk207) ? eff207[zk207] : null;
             sn207.effTgt = eff207;
-            sn207.effView209 = ov209 ? get.smartIdKey(ov209) : "";
+            sn207.effView210 = "pub";
           }
         } catch (x207s) { }
       }
@@ -7726,8 +7757,8 @@ ${str}`);
   smartHotNotes188() {
     return {
       "3.2.10": [
-        "※ 3.2.10-hot（修209 行为记录改局外刻度：打未定前提取公共账本；无懈挡掉打主公/已定忠的负面锦囊记一条帮主）※",
-        "修209【刘禅顺手/兵粮打曹丕、曹丕帮主无懈却没定性】：①修207「打主效益＞打未定效益才记忠」的两个效益值不再用出牌者本人态度表，改为局外视角的公共刻度——出牌瞬间用当时已定反玩家的态度表算（主/已定忠＝敌方、已定反＝友方、已定内/未定＝0，且不吃修175个人档位与个人闸门），没有已定反在场才退回归档；这样“别人觉得你是因为打主不划算（如主公是曹丕，打他收益低）才去打的未定”→判中性不记方向；②身份行为采集新增【无懈可击】：无懈的触发源确实是打主公/已定忠的单体负面锦囊（决斗/火攻/过河/顺手/乐/兵）时，给无懈者记一条 help（指向被保护目标，主/已定忠→pro，已定反→anti，未定不记）；AOE/五谷桃园/判定阶段的无懈不记。行为缓存升到209，旧缓存清一次按新口径重放定格。",
+        "※ 3.2.10-hot（修210 行为记录改局外公共刻度：按当前公开身份自己估算刻度（不借真实反贼玩家），打未定前提取公共账本；无懈挡掉打主公/已定忠的负面锦囊记一条帮主）※",
+        "修210【刘禅顺手/兵粮打曹丕、曹丕帮主无懈却没定性】：①修207「打主效益＞打未定效益才记忠」的两个效益值不再用出牌者本人态度表，也不用临时借某个已定反玩家来套，改为出牌瞬间在测量窗口内把 get.attitude 换成局外公共刻度自己估算（主/已定忠＝敌方 −8、已定反＝友方 +4.5、已定内/未定＝0），并跳过修175 个人档位、临时关掉修148 那批个人硬闸门，只保留目标技能/血量/手牌修正（如曹丕放逐）；这样“别人觉得你是因为打主不划算才去打的未定”（如主公是曹丕）→判中性不记方向，场上还没有已定反时同样有刻度、不再退回归档；②身份行为采集新增【无懈可击】：无懈的触发源确实是打主公/已定忠的单体负面锦囊（决斗/火攻/过河/顺手/乐/兵）时，给无懈者记一条 help（指向被保护目标，主/已定忠→pro，已定反→anti，未定不记）；AOE/五谷桃园/判定阶段的无懈不记。行为缓存升到210，旧缓存清一次按新口径重放定格。",
         "※ 3.2.10-hot（修208 国色/断粮 check 溢出放宽：手牌溢出时，反正要弃的牌转乐/兵贴敌有正收益就用，不再因无懈值6得0分被留住）※",
         "修208【大乔弃方片不用来乐敌人】：【国色】（以及断粮系 olduanliang / duanliang1 / sgduanliang）原版 check(card)=6−get.value(card)，无懈可击基准值 6 正好得 0 被当成不划算，1 血手牌溢出的角色宁可取消国色、把 ♦Q 无懈留到弃牌阶段扔掉。现在在 get.order 首次遇到这 4 个技能名时惰性包一层 check（幂等，只改运行时 lib.skill[x].check，不动 character/*.js 等热更清单外文件），只在同时满足以下条件才放宽：①出牌阶段手牌溢出 player.needsToDiscard()>0；②用弃牌阶段同一把尺 get.useful 排序，这张牌排不进能留下的前 N 张（N=getHandcardLimit，即本来就要被弃掉的那批；无懈♦Q 排第2、上限1 → 符合；桃♦排第1 → 不符合，不放宽）；③有能贴的敌人：player.canUse(vcard,p)（自带判定区/兵粮距离限制）且态度 < −0.5，并且 smartDelayLethalTarget 不让位（这回合能直接打死可贴目标就不贴）。满足时只要这张牌转成乐/兵对某个可贴敌人的 get.effect 有正收益，就返回 6（在多张同花色牌里优先被用掉）；试算期间静音 smartBump 与 trace 记录，其它任何情况原样返回原版 check 结果。",
         "※ 3.2.10-hot（修207 打未定记忠加前提：打主公的效益高过打未定目标才算忠向，反贼打曹丕这类低收益主公不再被误判成忠）※",
@@ -13919,9 +13950,9 @@ ${str}`);
       }
       return rs;
     };
-    // 修195/197/199/200/201/205/206/207/208/209：缓存规则升级；修209升到209（打未定前提改局外刻度 + 无懈保主记 help）清一次旧缓存。
-    if (game && game._smartActDir195 !== 209) {
-      game._smartActDir195 = 209;
+    // 修195/197/199/200/201/205/206/207/208/209/210：缓存规则升级；修210升到210（打未定前提的公共刻度改自己按公开身份估算，不借真实反贼玩家；含修209无懈保主记 help）清一次旧缓存。
+    if (game && game._smartActDir195 !== 210) {
+      game._smartActDir195 = 210;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
@@ -14764,9 +14795,9 @@ ${str}`);
       game._smartActDir151 = {};
       game._smartIdEng = null;
     }
-    // 修195/200/201/205/206/207/208/209：身份简化后同步守卫到209（修209：打未定前提改局外刻度 + 无懈保主/已定忠记 help），旧缓存清一次按新口径重放并定格。
-    if (game && game._smartActDir195 !== 209) {
-      game._smartActDir195 = 209;
+    // 修195/200/201/205/206/207/208/209/210：身份简化后同步守卫到210（修210：打未定前提的公共刻度改自己按公开身份估算；含修209无懈保主/已定忠记 help），旧缓存清一次按新口径重放并定格。
+    if (game && game._smartActDir195 !== 210) {
+      game._smartActDir195 = 210;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
@@ -14884,8 +14915,9 @@ ${str}`);
               // 修207（用户口径）：打未定记忠加前提——当时「打主公的效益」要高于「打这个未定目标的效益」，
               // 才说明他是放着更赚的主公不打、转去打未定＝忠向；反过来（如主公是曹丕，反贼打他收益低过打未知）
               // 或当时根本打不到主公，这一手说明不了立场，不记方向（中性）。
-              // 修209（用户口径）：上面两个效益值一律按局外视角的公共刻度算（effZhu/effTgt 在出牌瞬间由已定反玩家
-              // 的态度表记账，不是出牌者本人态度表）：别人觉得「你是因为打主不划算才去打的未定」→ 不记忠向。
+              // 修209/210（用户口径）：上面两个效益值一律按局外视角的公共刻度算（effZhu/effTgt 在出牌瞬间由
+              // get.smartPubAtt210 按当前公开身份给刻度：主/已定忠 −8、已定反 +4.5、已定内/未定 0，
+              // 不借真实反贼玩家、也不用出牌者本人态度表）：别人觉得「你是因为打主不划算才去打的未定」→ 不记忠向。
               let proOk207 = true;
               if (typeof a.ez207 === "number") {
                 proOk207 = (typeof a.et207 === "number") && (a.ez207 > a.et207);
@@ -15216,6 +15248,27 @@ ${str}`);
     } catch (x) {
       return null;
     }
+  }
+  /**
+   * 修210（用户口径）：身份行为记录用的「局外公共刻度」——不需要找一个真实的反贼玩家来套，直接按当前公开信息给刻度：
+   * 反方视角下，主公 / 已定忠＝敌方（−8），已定反＝友方（+4.5），已定内 / 未定＝中性（0）；自己对自己＝1。
+   * 只在 get._smartPubScale210 === true 的测量窗口内由 get.attitude 调用，其它任何地方不生效。
+   */
+  smartPubAtt210(from, to) {
+    if (!to) return 0;
+    if (from === to) return 1;
+    try {
+      if (game && game.zhu && to === game.zhu) return -8;
+      // 优先读测量前拍好的公开身份快照，避免测量窗口内再回头去算身份引擎（防止重入）。
+      const snap = get._smartPubRoles210;
+      let r = null;
+      if (snap) r = snap[get.smartIdKey(to)] || null;
+      else r = get.smartIdRoleOf(to);
+      if (r === "zhong" || r === "mingzhong") return -8;
+      if (r === "fan") return 4.5;
+    } catch (e210) {
+    }
+    return 0;
   }
   /** 新引擎的态度锚点：主忠视角 fan −8 / zhong +4.5 / nei −3.2，反贼视角翻转。 */
   smartIdAnchor(from, to) {
