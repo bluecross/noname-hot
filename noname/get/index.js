@@ -21,7 +21,7 @@ class Get {
   promises = new Promises();
   Audio = Audio;
   /** 修185：实际加载的 get/index.js 代码修订号；日志/热更面板直接显示，避免把版本号当代码指纹 */
-  smartAICodeRev = "206";
+  smartAICodeRev = "207";
   /**
    * 获取一张延时锦囊牌实际占用的延时栏
    *
@@ -7325,6 +7325,47 @@ ${str}`);
           return tgtSnap165 || [];
         })() });
         if (us165.length > 1200) us165.shift();
+        // 修207（用户口径）：修205「打未定默认记忠」要加前提——只有当时「打主公的效益 > 打未定目标的效益」才记忠向。
+        // 在出牌瞬间用 AI 自己的 get.effect 记下：这张牌打主公的效益（effZhu，当时打不到为 null）、
+        // 打各个目标的效益（effTgt），身份状态机据此决定「打未定」算不算立场。
+        try {
+          const sn207 = us165[us165.length - 1];
+          const effNames207 = ["sha", "huosha", "leisha", "bingsha", "juedou", "huogong", "qizha", "jinglei", "tiaoxin", "guohe", "shunshou", "lebu", "bingliang"];
+          if (sn207 && actor && game.zhu && actor !== game.zhu && lib.smartAI !== false && effNames207.indexOf(cardName) >= 0) {
+            const zk207 = get.smartIdKey(game.zhu);
+            const want207 = [];
+            if (reach165.indexOf(zk207) >= 0) want207.push(zk207);
+            for (const tk207 of (sn207.targets || [])) {
+              if (tk207 && tk207 !== zk207 && want207.indexOf(tk207) < 0) want207.push(tk207);
+            }
+            const eff207 = {};
+            const prevCtx207 = (typeof CacheContext !== "undefined" && CacheContext.getCacheContext) ? CacheContext.getCacheContext() : null;
+            const prevNoTrace207 = get._smartNoTrace207;
+            try {
+              if (typeof CacheContext !== "undefined" && CacheContext.setCacheContext) CacheContext.setCacheContext(new CacheContext());
+            } catch (x207c) { }
+            get._smartNoTrace207 = true;
+            try {
+              for (const wk207 of want207) {
+                let pp207 = null;
+                for (const q207 of (game.players || []).concat(game.dead || [])) {
+                  if (q207 && get.smartIdKey(q207) === wk207) { pp207 = q207; break; }
+                }
+                if (!pp207) continue;
+                let ev207 = 0;
+                try { ev207 = get.effect(pp207, { name: cardName }, actor, actor) || 0; } catch (x207e) { ev207 = 0; }
+                if (typeof ev207 === "number" && isFinite(ev207)) eff207[wk207] = Math.round(ev207 * 100) / 100;
+              }
+            } finally {
+              get._smartNoTrace207 = prevNoTrace207;
+              try {
+                if (typeof CacheContext !== "undefined" && CacheContext.setCacheContext) CacheContext.setCacheContext(prevCtx207);
+              } catch (x207r) { }
+            }
+            sn207.effZhu = Object.prototype.hasOwnProperty.call(eff207, zk207) ? eff207[zk207] : null;
+            sn207.effTgt = eff207;
+          }
+        } catch (x207s) { }
       }
       if (game && text.indexOf("发动了【流离】") >= 0) {
         const lm165 = text.match(/^(.+?)对(.+?)发动了【流离】/);
@@ -7672,6 +7713,8 @@ ${str}`);
   smartHotNotes188() {
     return {
       "3.2.10": [
+        "※ 3.2.10-hot（修207 打未定记忠加前提：打主公的效益高过打未定目标才算忠向，反贼打曹丕这类低收益主公不再被误判成忠）※",
+        "修207【郭嘉打孙权被误判成忠、袁绍被误认内奸】：修205「打未定默认记忠」加前提——出牌瞬间用 AI 自己的 get.effect 记下“这张牌打主公的效益”与“打该未定目标的效益”，只有打主效益＞打未定效益（＝放着更赚的主公不打、转打未定）才记忠向；打主效益不高于打未定、或当时根本打不到主公，这一手说明不了立场，不记方向（中性，不触发逆转计数）。修复曹丕当主公（反贼打他收益低过打未知）时郭嘉第1轮火攻/连拆孙权被记成忠向、全桌把他当忠队友，孙坚与郭嘉互殴、孙权被打还把他当队友的问题；袁绍顺手牵羊未定孙权也不再被记成忠向，杀主就是纯反贼，不会被任命成“当前内奸”；徐晃贴未定董卓的兵粮同样不再凭空得忠向。",
         "※ 3.2.10-hot（修206 换武器看射程收益：该换长武器时先装再出杀，连弩不再被0态度路人撑虚高）※",
         "修206【董卓弃青龙偃月刀不装上打人】：①get.equipResult 新增“换武器解锁射程”修正（smartWeaponRangeGain206）：武器牌换装时若新攻击范围更大、手牌有杀、当前射程内没有任何态度≤-0.5且杀收益>0的敌人（本回合杀本来就出不去）、而换上后射程内多了这样的敌人，就按这些新够到敌人的收益正数装武器，不再因为静态 equipValue 差（青龙偃月刀4 − 诸葛连弩9）被判 0 或走 value2>0 的提前返回；现有武器已够得着敌人时不插手（连弩能连杀近身敌人时不会被长武器换掉）；②诸葛连弩 equipValue 的“距离≤1 有可杀且估值>0 的人”门槛改为要求真敌人（态度≤-0.5），荀彧这种态度0.00的未定目标不再让连弩拿到 9 分虚高（返回1），青龙在手牌里的价值恢复为 max(0.1, 4−1)=3，弃牌阶段不再当废牌扔掉。",
         "※ 3.2.10-hot（修205 删内奸嫌疑与回溯、打未定默认记忠，主忠不再误杀未定忠臣）※",
@@ -13859,9 +13902,9 @@ ${str}`);
       }
       return rs;
     };
-    // 修195/197/199/200/201/205/206：缓存规则升级；修206升到206（换武器射程估值改动）清一次旧缓存。
-    if (game && game._smartActDir195 !== 206) {
-      game._smartActDir195 = 206;
+    // 修195/197/199/200/201/205/206/207：缓存规则升级；修207升到207（打未定记忠加“打主效益更高”前提）清一次旧缓存。
+    if (game && game._smartActDir195 !== 207) {
+      game._smartActDir195 = 207;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
@@ -14420,6 +14463,9 @@ ${str}`);
             }
           } catch (x165e) { alt151 = null; }
           const tList151 = snapTk151 || e.targets || [];
+          // 修207：出牌瞬间记下的「打主效益 / 打目标效益」；undefined=无快照（沿用旧口径），null=当时打不到主公。
+          const ez207 = sn151 ? (typeof sn151.effZhu === "number" ? sn151.effZhu : null) : undefined;
+          const et207Of = (tk) => (sn151 && sn151.effTgt && typeof sn151.effTgt[tk] === "number") ? sn151.effTgt[tk] : undefined;
           for (const tRaw151 of tList151) {
             const t151 = tRaw151 && typeof tRaw151 === "object" ? tRaw151 : null;
             const tKey151 = t151 ? keyOf(t151) : tRaw151;
@@ -14447,7 +14493,7 @@ ${str}`);
               let gr181 = "none";
               try { gr181 = get.smartGuoheShunResult181(e, e.player, t151, r); } catch (x181g) { gr181 = "none"; }
               if (gr181 === "help" || gr181 === "harm") {
-                acts151.push({ a: keyOf(e.player), t: tKey151, k: gr181 === "help" ? "help" : "harmCtrl", ord: ri151 * 1000 + fi151 });
+                acts151.push({ a: keyOf(e.player), t: tKey151, k: gr181 === "help" ? "help" : "harmCtrl", ord: ri151 * 1000 + fi151, ez207: ez207, et207: et207Of(tKey151) });
               }
             }
             else if (ATTK55.indexOf(nm151) >= 0) {
@@ -14455,10 +14501,10 @@ ${str}`);
               if (comboEvt55.has(e) && tKey151 === zk151) {
                 acts151.push({ a: keyOf(e.player), t: tKey151, k: "help", ord: ri151 * 1000 + fi151 });
               } else {
-                acts151.push({ a: keyOf(e.player), t: tKey151, k: "harm", ord: ri151 * 1000 + fi151, alt: alt151 });
+                acts151.push({ a: keyOf(e.player), t: tKey151, k: "harm", ord: ri151 * 1000 + fi151, alt: alt151, ez207: ez207, et207: et207Of(tKey151) });
               }
             }
-            else if (CTRL55.indexOf(nm151) >= 0) acts151.push({ a: keyOf(e.player), t: tKey151, k: "harmCtrl", ord: ri151 * 1000 + fi151 });
+            else if (CTRL55.indexOf(nm151) >= 0) acts151.push({ a: keyOf(e.player), t: tKey151, k: "harmCtrl", ord: ri151 * 1000 + fi151, ez207: ez207, et207: et207Of(tKey151) });
           }
         }
         for (const e of r.damage || []) {
@@ -14602,6 +14648,23 @@ ${str}`);
         }
       } catch (x194sh) {
       }
+      // 修207：同一轮同一行动者打同一目标的伤害事件（ord＝轮*1000+900）没有出牌快照，
+      // 沿用同轮那张牌的「打主效益 / 打目标效益」，避免伤害副本绕过修207 的前提又记成忠向。
+      try {
+        const snapByRound207 = {};
+        for (const a207 of acts151) {
+          if (!a207 || typeof a207.ez207 === "undefined") continue;
+          if (a207.k !== "harm" && a207.k !== "harmCtrl") continue;
+          snapByRound207[a207.a + "|" + a207.t + "|" + Math.floor((a207.ord || 0) / 1000)] = a207;
+        }
+        for (const a207 of acts151) {
+          if (!a207 || typeof a207.ez207 !== "undefined") continue;
+          if (a207.k !== "harm" && a207.k !== "harmCtrl") continue;
+          const m207 = snapByRound207[a207.a + "|" + a207.t + "|" + Math.floor((a207.ord || 0) / 1000)];
+          if (m207) { a207.ez207 = m207.ez207; a207.et207 = m207.et207; }
+        }
+      } catch (x207p) {
+      }
       acts151.sort((x152, y152) => (x152.ord || 0) - (y152.ord || 0));
     } catch (x151) {
     }
@@ -14653,9 +14716,9 @@ ${str}`);
       game._smartActDir151 = {};
       game._smartIdEng = null;
     }
-    // 修195/200/201/205/206：身份简化后同步守卫到206，旧缓存清一次按新口径重放并定格。
-    if (game && game._smartActDir195 !== 206) {
-      game._smartActDir195 = 206;
+    // 修195/200/201/205/206/207：身份简化后同步守卫到207，旧缓存清一次按新口径重放并定格。
+    if (game && game._smartActDir195 !== 207) {
+      game._smartActDir195 = 207;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
@@ -14770,8 +14833,22 @@ ${str}`);
               cls = "anti";
               try { get.smartBump("hitUnknownAnti165"); } catch (x165g) { }
             } else {
-              cls = "pro";
-              try { get.smartBump("hitUnknownPro158"); } catch (x158p) { }
+              // 修207（用户口径）：打未定记忠加前提——当时「打主公的效益」要高于「打这个未定目标的效益」，
+              // 才说明他是放着更赚的主公不打、转去打未定＝忠向；反过来（如主公是曹丕，反贼打他收益低过打未知）
+              // 或当时根本打不到主公，这一手说明不了立场，不记方向（中性）。
+              let proOk207 = true;
+              if (typeof a.ez207 === "number") {
+                proOk207 = (typeof a.et207 === "number") && (a.ez207 > a.et207);
+              } else if (a.ez207 === null) {
+                proOk207 = false;
+              }
+              if (proOk207) {
+                cls = "pro";
+                try { get.smartBump("hitUnknownPro158"); } catch (x158p) { }
+              } else {
+                cls = null;
+                try { get.smartBump("hitUnknownNeutral207"); } catch (x158n) { }
+              }
             }
           }
         } else if (a.k === "tao" || a.k === "help" || a.k === "tieUnlock") {
@@ -21667,7 +21744,7 @@ ${str}`);
     }
     // 修55：把"这张牌打谁"的候选评估记下来，一局里只留最近 6 组、每组最多 12 个候选。
     // 目的：以后有人问「为什么打他」，日志里能直接看到当时每个候选的 态度 / 估值。
-    if (lib.smartAI !== false && get._smartZhuqueEval180 !== true && !linking && target && target !== player && typeof card === "object" && player) {
+    if (lib.smartAI !== false && get._smartNoTrace207 !== true && get._smartZhuqueEval180 !== true && !linking && target && target !== player && typeof card === "object" && player) {
       try {
         const trNames = get._smartTrNames || (get._smartTrNames = ["sha", "huosha", "leisha", "bingsha", "juedou", "huogong", "jiedao", "qizha", "jinglei", "tiaoxin"]);
         if (trNames.indexOf(card.name) >= 0) {
