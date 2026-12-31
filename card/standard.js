@@ -820,7 +820,15 @@ const standard = {
           }
           player._zhuge_temp = true;
           const result = (() => {
-            if (!game.hasPlayer((current) => get.distance(player, current) <= 1 && player.canUse("sha", current) && get.effect(current, { name: "sha" }, player, player) > 0)) {
+            // 修206：距离≤1 的“可杀且估值>0”目标必须是真敌人（态度≤-0.5）；态度 0.00 的未定/路人不再撑起连弩高分
+            const isFoe206 = (p2) => {
+              try {
+                return get.attitude(player, p2) <= -0.5;
+              } catch (e206a) {
+                return true;
+              }
+            };
+            if (!game.hasPlayer((current) => get.distance(player, current) <= 1 && isFoe206(current) && player.canUse("sha", current) && get.effect(current, { name: "sha" }, player, player) > 0)) {
               return 1;
             }
             if (player.hasSha() && _status.currentPhase === player) {

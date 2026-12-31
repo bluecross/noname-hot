@@ -1,24 +1,24 @@
 {
   "ver": "3.2.10",
-  "aiRev": "205",
-  "note": "3.2.10 热更（修205 删内奸嫌疑与回溯、打未定默认记忠；累计包含修204/203/202/201/200/199/198/197/196/195/194/193/192/191）",
-  "built": "2026-12-31 16:39:26",
+  "aiRev": "206",
+  "note": "3.2.10 热更（修206 换武器看射程收益，该换长武器时先装再出杀；累计包含修205/204/203/202/201/200/199/198/197/196/195/194/193/192/191）",
+  "built": "2026-12-31 18:56:24",
   "files": {
     "noname/get/index.js": {
-      "sha256": "7f28d74f9f03a638e84f6ffd11638d4adf9f0808ecc7553faf9a369bb6789e9b",
-      "size": 985556
+      "sha256": "029945ddbe7635522414a013673ca0e8538fca0ba1f549f629e6f0578e192d19",
+      "size": 989554
     },
     "noname/get/audio.js": {
       "sha256": "915f03c5943631a9945f1f8a2b9af536f9f3caa8ed339782e5aadb1e4a0f9fa9",
       "size": 13239
     },
     "game/update.js": {
-      "sha256": "c51aab42c6acf551129aec54a7c10d8792f2ab00752ccfdba1b747460c496d0a",
-      "size": 55652
+      "sha256": "cc078be279442a601006dd7c80d1f78e19e0031f4622e359ba96e08d6bb36c95",
+      "size": 56720
     },
     "card/standard.js": {
-      "sha256": "7cfde460c20db0dfe88e6753af72bd84afad5cf22b1a99eaff02b50cd795a9f8",
-      "size": 163828
+      "sha256": "3c25198833006619efd6db276d83b085241ce267cfb92107a819a79c9c3419ec",
+      "size": 164217
     },
     "card/jiubian.js": {
       "sha256": "46b681dc2aefdda788f3ffafdfad2faec6690f7e58ce7ebe8e78f0e4753afb8c",

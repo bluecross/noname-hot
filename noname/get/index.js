@@ -21,7 +21,7 @@ class Get {
   promises = new Promises();
   Audio = Audio;
   /** 修185：实际加载的 get/index.js 代码修订号；日志/热更面板直接显示，避免把版本号当代码指纹 */
-  smartAICodeRev = "205";
+  smartAICodeRev = "206";
   /**
    * 获取一张延时锦囊牌实际占用的延时栏
    *
@@ -6415,6 +6415,73 @@ ${str}`);
     result = game.checkMod(player, card, result, "aiValue", player);
     return result;
   }
+  /**
+   * 修206：换上这把武器后攻击范围变大、手里有【杀】，并且
+   *   “现在射程内没有任何 态度≤-0.5 且杀收益>0 的敌人（也就是本回合杀本来出不去）”
+   *   “换上后射程内多了这样的敌人”
+   * 时，返回这些新够到敌人的总收益（否则 0）。现有武器已经够得着敌人时不插手，交回原静态 equipValue 比较
+   * （避免连弩能连杀近身敌人时被一把长武器换掉）。
+   */
+  smartWeaponRangeGain206(player, card) {
+    if (lib.smartAI === false || !player || !card || typeof card !== "object" || !game || !game.players) return 0;
+    try {
+      if (typeof _status !== "undefined" && _status.currentPhase && _status.currentPhase !== player) return 0;
+      const info = get.info(card, false);
+      if (!info || info.type !== "equip") return 0;
+      let sub = info.subtype;
+      try {
+        sub = get.subtype(card, player) || sub;
+      } catch (e206s) {
+      }
+      if (sub !== "equip1") return 0;
+      if (typeof player.getAttackRange !== "function" || typeof player.getEquipRange !== "function") return 0;
+      if (!player.countCards("h", (c) => c && c.name === "sha")) return 0;
+      const curR = player.getAttackRange();
+      const newR = curR - player.getEquipRange() + player.getEquipRange([card]);
+      if (!(newR > curR) || !isFinite(newR)) return 0;
+      let curHits = 0, gain = 0;
+      const oldQuiet = _status.smartLogQuiet;
+      _status.smartLogQuiet = true;
+      try {
+        for (const p of game.players) {
+          if (!p || p === player) continue;
+          if (typeof p.isAlive === "function" && !p.isAlive()) continue;
+          let d = 99;
+          try {
+            d = get.distance(player, p);
+          } catch (e206d) {
+            continue;
+          }
+          if (d > newR) continue;
+          let foe = false;
+          try {
+            foe = get.attitude(player, p) <= -0.5;
+          } catch (e206f) {
+            foe = false;
+          }
+          if (!foe) continue;
+          let eff = 0;
+          try {
+            eff = get.effect(p, { name: "sha" }, player, player);
+          } catch (e206e) {
+            eff = 0;
+          }
+          if (!(eff > 0)) continue;
+          if (d <= curR) {
+            curHits++;
+            continue;
+          }
+          gain += eff;
+        }
+      } finally {
+        _status.smartLogQuiet = oldQuiet;
+      }
+      if (curHits > 0) return 0;
+      return gain;
+    } catch (e206) {
+      return 0;
+    }
+  }
   equipResult(player, target, name) {
     let card = name;
     if (typeof name === "string") {
@@ -6426,6 +6493,13 @@ ${str}`);
       }
     }
     let value1 = get.equipValue(card, target), value2 = 0;
+    // 修206：换武器还看「换上后手里的杀能不能真的够到敌人」，够得到正收益目标就不再判亏
+    let gain206 = 0;
+    try {
+      gain206 = get.smartWeaponRangeGain206(target, card);
+    } catch (e206r) {
+      gain206 = 0;
+    }
     if (!target.canEquip(card)) {
       if (!target.canEquip(card, true)) {
         return 0;
@@ -6434,11 +6508,13 @@ ${str}`);
       if (current && current != card) {
         value2 = get.equipValue(current, target);
         if (value2 > 0 && !target.needsToDiscard() && !get.tag(card, "valueswap")) {
-          return 0;
+          if (gain206 <= 0) return 0;
         }
       }
     }
-    return Math.max(0, value1 - value2) / 5;
+    let res206 = Math.max(0, value1 - value2) / 5;
+    if (gain206 > 0) res206 = Math.max(res206, Math.min(6, 0.8 + gain206 / 8));
+    return res206;
   }
   equipValue(card, player) {
     player = player ?? get.owner(card) ?? get.player();
@@ -7596,6 +7672,8 @@ ${str}`);
   smartHotNotes188() {
     return {
       "3.2.10": [
+        "※ 3.2.10-hot（修206 换武器看射程收益：该换长武器时先装再出杀，连弩不再被0态度路人撑虚高）※",
+        "修206【董卓弃青龙偃月刀不装上打人】：①get.equipResult 新增“换武器解锁射程”修正（smartWeaponRangeGain206）：武器牌换装时若新攻击范围更大、手牌有杀、当前射程内没有任何态度≤-0.5且杀收益>0的敌人（本回合杀本来就出不去）、而换上后射程内多了这样的敌人，就按这些新够到敌人的收益正数装武器，不再因为静态 equipValue 差（青龙偃月刀4 − 诸葛连弩9）被判 0 或走 value2>0 的提前返回；现有武器已够得着敌人时不插手（连弩能连杀近身敌人时不会被长武器换掉）；②诸葛连弩 equipValue 的“距离≤1 有可杀且估值>0 的人”门槛改为要求真敌人（态度≤-0.5），荀彧这种态度0.00的未定目标不再让连弩拿到 9 分虚高（返回1），青龙在手牌里的价值恢复为 max(0.1, 4−1)=3，弃牌阶段不再当废牌扔掉。",
         "※ 3.2.10-hot（修205 删内奸嫌疑与回溯、打未定默认记忠，主忠不再误杀未定忠臣）※",
         "修205【未定忠臣被当内奸误杀】：①删除态度调整里的旧内奸嫌疑支路（smartTraitorScoreExcluding 嫌疑分 / smartNeiSuspect 弃牌共识 / smartTraitorParts.giftF 帮反送牌 / smartNeiEvidence 证据扣分），主忠对未定目标不再被嫌疑分压负；②主忠侧未定目标态度不再按旧账本 smartStance 回溯立场分压负（add=ev*4 改为 add=0），只保留打主/打我方的硬证据；③身份状态机打未定（harm/harmCtrl）默认记忠，只有当时只能打到已知反才记反，孙尚香这类全程打未定目标的忠不再落到身份未定。",
         "※ 3.2.10-hot（修204 主内单挑公开内奸不再误判阵亡，修复主公态度归0乱弃杀/AOE/兵粮）※",
@@ -13781,9 +13859,9 @@ ${str}`);
       }
       return rs;
     };
-    // 修195/197/199/200/201/205：缓存规则升级；修205打未定默认记忠、删内奸嫌疑/回溯，清一次旧缓存。
-    if (game && game._smartActDir195 !== 205) {
-      game._smartActDir195 = 205;
+    // 修195/197/199/200/201/205/206：缓存规则升级；修206升到206（换武器射程估值改动）清一次旧缓存。
+    if (game && game._smartActDir195 !== 206) {
+      game._smartActDir195 = 206;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
@@ -14575,9 +14653,9 @@ ${str}`);
       game._smartActDir151 = {};
       game._smartIdEng = null;
     }
-    // 修195/200/201/205：身份简化后同步守卫到205，旧缓存清一次按新口径重放并定格。
-    if (game && game._smartActDir195 !== 205) {
-      game._smartActDir195 = 205;
+    // 修195/200/201/205/206：身份简化后同步守卫到206，旧缓存清一次按新口径重放并定格。
+    if (game && game._smartActDir195 !== 206) {
+      game._smartActDir195 = 206;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
