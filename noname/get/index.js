@@ -21,7 +21,7 @@ class Get {
   promises = new Promises();
   Audio = Audio;
   /** 修185：实际加载的 get/index.js 代码修订号；日志/热更面板直接显示，避免把版本号当代码指纹 */
-  smartAICodeRev = "201";
+  smartAICodeRev = "202";
   /**
    * 获取一张延时锦囊牌实际占用的延时栏
    *
@@ -7190,7 +7190,64 @@ ${str}`);
           } catch (x165l) {
           }
         }
-        us165.push({ h: (_status.globalHistory || []).length, r: round, a: get.smartIdKey(actor), card: cardName, reach: reach165, linked: linked165, own: game._smartTurnCur || "" });
+        us165.push({ h: (_status.globalHistory || []).length, r: round, a: get.smartIdKey(actor), card: cardName, reach: reach165, linked: linked165, own: game._smartTurnCur || "", targets: (() => {
+          // 修202（同疾改目标）：身份引擎要按出牌声明时的原始目标记账，不能用被同疾/流离等改过后的 targets。
+          let tgtSnap165 = null;
+          try {
+            let cardObj165 = null;
+            for (const v165 of args || []) {
+              if (v165 && typeof v165 === "object" && typeof v165.name === "string" && typeof v165.identity !== "string") {
+                cardObj165 = v165;
+                break;
+              }
+            }
+            let ev165 = (typeof _status !== "undefined") ? _status.event : null;
+            for (let dep165 = 0; ev165 && dep165 < 12; dep165++) {
+              if (ev165.name === "useCard" && ev165.player === actor && Array.isArray(ev165.targets)) {
+                if (!cardObj165 || ev165.card === cardObj165 || (ev165.card && ev165.card.name === cardName)) {
+                  tgtSnap165 = ev165.targets.filter(Boolean).map((q165) => get.smartIdKey(q165));
+                  break;
+                }
+              }
+              if (typeof ev165.getParent === "function") ev165 = ev165.getParent();
+              else ev165 = ev165.parent || null;
+            }
+          } catch (x165t) {
+            tgtSnap165 = null;
+          }
+          if (!tgtSnap165) {
+            try {
+              const raw165 = text.replace(/<[^>]+>/g, "");
+              const mm165 = raw165.match(/^(.+?)对(.+?)使用了/);
+              if (mm165) {
+                const arr165 = [];
+                for (const seg165 of String(mm165[2]).split(/[、,，]/)) {
+                  const clean165 = seg165.trim();
+                  if (!clean165) continue;
+                  if (clean165 === "#b自己" || clean165 === "自己") {
+                    arr165.push(get.smartIdKey(actor));
+                    continue;
+                  }
+                  let found165 = null;
+                  for (const q165 of (game.players || []).concat(game.dead || [])) {
+                    if (!q165) continue;
+                    let tr165 = "";
+                    try { tr165 = String(get.translation(q165) || "").replace(/<[^>]+>/g, "").trim(); } catch (x165n) { tr165 = ""; }
+                    if (tr165 === clean165 || q165.name === clean165) {
+                      found165 = q165;
+                      break;
+                    }
+                  }
+                  if (found165) arr165.push(get.smartIdKey(found165));
+                }
+                if (arr165.length) tgtSnap165 = arr165;
+              }
+            } catch (x165p) {
+              tgtSnap165 = null;
+            }
+          }
+          return tgtSnap165 || [];
+        })() });
         if (us165.length > 1200) us165.shift();
       }
       if (game && text.indexOf("发动了【流离】") >= 0) {
@@ -7530,7 +7587,8 @@ ${str}`);
       "character/tw.js",
       "character/xianding.js",
       "mode/guozhan.js",
-      "mode/boss.js"
+      "mode/boss.js",
+      "mode/identity.js"
     ];
   }
   /** 修188：安卓 APK 内置的 game/update.js 不随热更换，lib.changeLog 里没有热更版说明；
@@ -7538,6 +7596,8 @@ ${str}`);
   smartHotNotes188() {
     return {
       "3.2.10": [
+        "※ 3.2.10-hot（修202 身份记账按出牌原目标、军师观星判定牌优先、五谷嵌套无懈按单目标得失）※",
+        "修202【同疾改目标/军师观星/五谷嵌套无懈】：①同疾、流离等改目标不再污染身份引擎：记录出牌声明时原始目标快照，同疾改目标后按原目标记行为，被转移目标的伤害不重复反向记账，修复邓艾杀郭嘉被袁术同疾改成杀袁术而误判忠。②特殊身份主公技【军师】观星 AI：按判定区解决顺序逐张给剩余牌堆选最佳判定牌放牌堆顶，价值>5 的牌用 push 排在判定牌之后，不再 unshift 到判定牌前面，修复孙亮闪电被♠2八卦阵顶掉判定牌劈死。③五谷/桃园嵌套无懈按“这一次被无懈目标”的原效果得失计算（get.effect 含态度），不再拿整张五谷全部目标净值，也不写“目标是己方就不出无懈”硬编码；smartWuxieGroup 五谷排位加成与修112统一为仅掉血敌人生效，修复孙策反无懈自家荀彧五谷。",
         "※ 3.2.10-hot（修201 身份认定简化：忠反只看最后一次行为，唯一当前内奸按逆转次数换位）※",
         "修201【身份认定简化与三处日志修复】：①忠/反只看最后一次有效方向行为（pro→忠，anti→反），取消双面、内奸嫌疑候选排行榜、倾向提前点名和名额补位；行为与本人上一条方向不同才 rev++，rev 严格高于当前内奸才接任，前内奸立即按自己的最后一条行为重定公开身份，并列不换人；公开内奸死亡/亮明后清空当前内奸且不再指定。②黄月英式摆烂误记：反贼本人弃攻击牌按真实身份直接豁免，不再依赖“已公开打主”的立场推断；可达敌人判断只认身份引擎/已亮明身份，去掉公开立场 fallback。③曹丕放逐：明确排除【放逐】链路的摸牌/翻面，不记作给反送牌或伤害，不再因此被判内奸。④内奸卢植死亡后主公仍铁索严颜：删除双面/neiSuspects 强制内奸锚点，旧排行点内全部停用，严颜只按最后一条行为定格，不再添加“跳过打已公开内奸旧行为”的例外。",
         "※ 3.2.10-hot（修200 恢复行为首次评估定格：删除 tao none 在目标翻牌后的事后重评）※",
@@ -13711,8 +13771,8 @@ ${str}`);
       return rs;
     };
     // 修195/197/199/200/201：缓存规则升级；修201身份只看最后一条行为、rev只用于唯一内奸换位，清一次旧缓存。
-    if (game && game._smartActDir195 !== 201) {
-      game._smartActDir195 = 201;
+    if (game && game._smartActDir195 !== 202) {
+      game._smartActDir195 = 202;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
@@ -13816,6 +13876,15 @@ ${str}`);
       }
     } catch (e165pre) {
     }
+    // 修202（同疾改目标）：优先取出牌声明时记录的原始目标键；缺快照时才退回结算后的 e.targets。
+    const snapTgtKeys165 = (ev) => {
+      try {
+        const sn = snapByEvt165.get(ev);
+        if (sn && Array.isArray(sn.targets) && sn.targets.length) return sn.targets.slice();
+      } catch (x165s) {
+      }
+      return null;
+    };
     try {
       // 修146：修133 的「主本轮对第三方造成伤害」一直算不出来——它读 r.damage，而回合记录里没有这个键。
       // 用户实测（郭嘉火杀张角换雷击，被标乐进当反骁果）：自检明明标了「配合」，送技能豁免却恒 0，
@@ -13939,14 +14008,16 @@ ${str}`);
             }
             continue;
           }
-          for (const t of e.targets || []) {
-            if (!t || t === e.player) continue;
+          const snapTk55 = ATTK55.indexOf(nm55) >= 0 ? snapTgtKeys165(e) : null;
+          const loopKeys55 = snapTk55 || (e.targets || []).filter(Boolean).map((t) => keyOf(t));
+          for (const tkey55 of loopKeys55) {
+            if (!tkey55 || tkey55 === s55) continue;
             // 修133：这张杀是「送闪配合」吗？主公没被这张牌打掉血、且主公随即打了第三方（不是他本人）。
             // 修195（给闪还是被电）：若是同轮刚通过【黄天】把闪交给主公的人对主公出杀，也算送闪配合——
             // 此时张角正在选雷击目标，雷击伤害还没结算，不能等“打了第三方”才认；只要主公没掉血就先算配合，
             // 若张角没闪真掉血，下一次重建时 dmgIn55 有记录会自动不成立。必须有同轮黄天给闪记录，反贼不能靠被杀洗白。
             let gaveShan195 = false;
-            if (t === game.zhu) {
+            if (tkey55 === keyOf(game.zhu)) {
               try {
                 const turnRound195 = (r && typeof r._smartRoundNo === "number" && r._smartRoundNo > 0) ? r._smartRoundNo : -1;
                 for (const x195 of (game && game._smartZhuHelp) || []) {
@@ -13960,21 +14031,21 @@ ${str}`);
                 }
               } catch (e195c) { gaveShan195 = false; }
             }
-            if (t === game.zhu && (nm55 === "sha" || nm55 === "huosha" || nm55 === "leisha" || nm55 === "bingsha") &&
-              !dmgIn55[s55 + ">" + keyOf(t)] &&
-              ((dmgTgt55[keyOf(t)] || []).some((x133) => x133 !== s55) || gaveShan195)) {
+            if (tkey55 === keyOf(game.zhu) && (nm55 === "sha" || nm55 === "huosha" || nm55 === "leisha" || nm55 === "bingsha") &&
+              !dmgIn55[s55 + ">" + tkey55] &&
+              ((dmgTgt55[tkey55] || []).some((x133) => x133 !== s55) || gaveShan195)) {
               comboZhu55[s55] = (comboZhu55[s55] || 0) + 1;
               comboEvt55.add(e);
-              try { if (gaveShan195 && !((dmgTgt55[keyOf(t)] || []).some((x133) => x133 !== s55))) get.smartBump("giftComboSelf195"); } catch (e195b) { }
+              try { if (gaveShan195 && !((dmgTgt55[tkey55] || []).some((x133) => x133 !== s55))) get.smartBump("giftComboSelf195"); } catch (e195b) { }
             }
             if (nm55 === "guohe" || nm55 === "shunshou") {
-              const jk19 = s55 + ">" + keyOf(t);
+              const jk19 = s55 + ">" + tkey55;
               if ((jgLeft19[jk19] || 0) > 0) {
                 jgLeft19[jk19]--;
                 continue;
               }
             }
-            put55(H55, s55, keyOf(t), 1);
+            put55(H55, s55, tkey55, 1);
           }
         }
         // 修145：影子打点——真实伤害事件取一遍并计数（不改判定）
@@ -14038,6 +14109,24 @@ ${str}`);
             try { get.smartBump("aoeNoEvi148"); } catch (x148) {
             }
             continue;
+          }
+          // 修202（同疾改目标）：被同疾/流离改到其他目标造成的伤害，方向已按出牌声明时的原目标记过，不按被转目标重复记账。
+          if (e.card && ATTK55.indexOf(e.card.name) >= 0) {
+            let redirected55 = false;
+            const dtk55 = keyOf(e.player);
+            for (const u55 of r.useCard || []) {
+              if (!u55 || u55.player !== e.source || !u55.card || u55.card.name !== e.card.name) continue;
+              const sk55 = snapTgtKeys165(u55);
+              if (!sk55 || sk55.indexOf(dtk55) >= 0) continue;
+              if ((u55.targets || []).some((q55) => q55 && keyOf(q55) === dtk55)) {
+                redirected55 = true;
+                break;
+              }
+            }
+            if (redirected55) {
+              try { get.smartBump("redirectDmg202"); } catch (x202d) { }
+              continue;
+            }
           }
           put55(H55, keyOf(e.source), keyOf(e.player), (e.num || 1));
           // 修142：被借刀逼出来的伤害，主意是借刀的人出的（凶手是被逼的，记半权给发动者）。
@@ -14231,30 +14320,35 @@ ${str}`);
           try { forced151 = !!get.smartForceSrc(e); } catch (x151) { forced151 = false; }
           if (forced151) continue;
           fi151++;
+          const snapTk151 = nm151 && ATTK55.indexOf(nm151) >= 0 ? snapTgtKeys165(e) : null;
           let alt151 = null;
           try {
             if (sn151 && sn151.reach) {
               const sel151 = {};
-              for (const st151 of e.targets || []) if (st151 && st151 !== e.player) sel151[keyOf(st151)] = 1;
+              const selList151 = snapTk151 || (e.targets || []).filter(Boolean).map((q) => keyOf(q));
+              for (const st151 of selList151) if (st151 && st151 !== keyOf(e.player)) sel151[st151] = 1;
               alt151 = sn151.reach.filter((kk151) => kk151 !== keyOf(e.player) && !sel151[kk151]);
             }
           } catch (x165e) { alt151 = null; }
-          for (const t151 of e.targets || []) {
-            if (!t151 || t151 === e.player) continue;
-            if (nm151 === "tao") acts151.push({ a: keyOf(e.player), t: keyOf(t151), k: "tao", ord: ri151 * 1000 + fi151 });
+          const tList151 = snapTk151 || e.targets || [];
+          for (const tRaw151 of tList151) {
+            const t151 = tRaw151 && typeof tRaw151 === "object" ? tRaw151 : null;
+            const tKey151 = t151 ? keyOf(t151) : tRaw151;
+            if (!tKey151 || tKey151 === keyOf(e.player)) continue;
+            if (nm151 === "tao") acts151.push({ a: keyOf(e.player), t: tKey151, k: "tao", ord: ri151 * 1000 + fi151 });
             else if (nm151 === "tiesuo") {
               // 修181（用户口径）：铁索只看使用瞬间对象的连环状态判断意图——
               // 本来已连环＝想帮他解锁（友好），本来没连环＝想锁上；不管最后解没解开都按意图记。
               let unlock181 = false;
               try {
-                const tk181 = keyOf(t151);
+                const tk181 = tKey151;
                 if (sn151 && sn151.linked && Object.prototype.hasOwnProperty.call(sn151.linked, tk181)) {
                   unlock181 = !!sn151.linked[tk181];
                 } else {
                   unlock181 = tieUnlock154(ri151, tk181);
                 }
               } catch (x181t) { unlock181 = false; }
-              acts151.push({ a: keyOf(e.player), t: keyOf(t151), k: unlock181 ? "tieUnlock" : "tieLock", ord: ri151 * 1000 + fi151 });
+              acts151.push({ a: keyOf(e.player), t: tKey151, k: unlock181 ? "tieUnlock" : "tieLock", ord: ri151 * 1000 + fi151 });
               try { get.smartBump(unlock181 ? "tieUnlock154" : "tieLock154"); } catch (x154) {
               }
             }
@@ -14264,18 +14358,18 @@ ${str}`);
               let gr181 = "none";
               try { gr181 = get.smartGuoheShunResult181(e, e.player, t151, r); } catch (x181g) { gr181 = "none"; }
               if (gr181 === "help" || gr181 === "harm") {
-                acts151.push({ a: keyOf(e.player), t: keyOf(t151), k: gr181 === "help" ? "help" : "harmCtrl", ord: ri151 * 1000 + fi151 });
+                acts151.push({ a: keyOf(e.player), t: tKey151, k: gr181 === "help" ? "help" : "harmCtrl", ord: ri151 * 1000 + fi151 });
               }
             }
             else if (ATTK55.indexOf(nm151) >= 0) {
               // 修193b：送闪配合的那张杀已经定性为帮主，首次入账直接记 help（主忠目标→pro），不再记 harm/anti。
-              if (comboEvt55.has(e) && t151 === game.zhu) {
-                acts151.push({ a: keyOf(e.player), t: keyOf(t151), k: "help", ord: ri151 * 1000 + fi151 });
+              if (comboEvt55.has(e) && tKey151 === zk151) {
+                acts151.push({ a: keyOf(e.player), t: tKey151, k: "help", ord: ri151 * 1000 + fi151 });
               } else {
-                acts151.push({ a: keyOf(e.player), t: keyOf(t151), k: "harm", ord: ri151 * 1000 + fi151, alt: alt151 });
+                acts151.push({ a: keyOf(e.player), t: tKey151, k: "harm", ord: ri151 * 1000 + fi151, alt: alt151 });
               }
             }
-            else if (CTRL55.indexOf(nm151) >= 0) acts151.push({ a: keyOf(e.player), t: keyOf(t151), k: "harmCtrl", ord: ri151 * 1000 + fi151 });
+            else if (CTRL55.indexOf(nm151) >= 0) acts151.push({ a: keyOf(e.player), t: tKey151, k: "harmCtrl", ord: ri151 * 1000 + fi151 });
           }
         }
         for (const e of r.damage || []) {
@@ -14296,6 +14390,24 @@ ${str}`);
             if ((u.targets || []).indexOf(e.player) >= 0) { aoe151 = true; break; }
           }
           if (aoe151) continue;
+          // 修202（同疾改目标）：被转移目标后的伤害不按被转目标重复记 harm；原目标方向已由 useCard 快照入账。
+          if (e.card && ATTK55.indexOf(e.card.name) >= 0) {
+            let redirected151 = false;
+            const dtk151 = keyOf(e.player);
+            for (const u151 of r.useCard || []) {
+              if (!u151 || u151.player !== e.source || !u151.card || u151.card.name !== e.card.name) continue;
+              const sk151 = snapTgtKeys165(u151);
+              if (!sk151 || sk151.indexOf(dtk151) >= 0) continue;
+              if ((u151.targets || []).some((q151) => q151 && keyOf(q151) === dtk151)) {
+                redirected151 = true;
+                break;
+              }
+            }
+            if (redirected151) {
+              try { get.smartBump("redirectDmg202"); } catch (x202a) { }
+              continue;
+            }
+          }
           acts151.push({ a: keyOf(e.source), t: keyOf(e.player), k: "harm", ord: ri151 * 1000 + 900 });
         }
       }
@@ -14453,8 +14565,8 @@ ${str}`);
       game._smartIdEng = null;
     }
     // 修195/200/201：身份简化后同步守卫到201，旧缓存清一次按新口径重放并定格。
-    if (game && game._smartActDir195 !== 201) {
-      game._smartActDir195 = 201;
+    if (game && game._smartActDir195 !== 202) {
+      game._smartActDir195 = 202;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
@@ -17766,8 +17878,11 @@ ${str}`);
           att = 0;
         }
         if (att >= 0) continue;
-        if (idx <= 2) earlyFoe++;
-        if ((t.hp || 0) <= 1) lowFoe++;
+        // 修202：和修112的 smartWuxieVeto 口径统一——排位加成只算已经在掉血的敌人，满血敌人不因站前两位就被当威胁。
+        const thp = typeof t.hp === "number" ? t.hp : 99;
+        const tmax = typeof t.maxHp === "number" ? t.maxHp : thp;
+        if (idx <= 2 && thp < tmax) earlyFoe++;
+        if (thp <= 1) lowFoe++;
       }
       return earlyFoe >= 1 || lowFoe >= 1 ? -2 : 3;
     }
@@ -17848,6 +17963,20 @@ ${str}`);
       if (!viewer) return null;
       const sv = get.smartSideOf(viewer);
       if (!sv || sv === "N") return null;
+      // 修202（五谷嵌套无懈）：响应别人的无懈时，map.card 是 wuxie，真正被反复无懈的是 _source 里的原牌。
+      // 这里只按原牌当前这一个人目标（_source.target）的得失算，不拿整张五谷的全部目标净值，
+      // 也不写“目标是己方就不无懈”的硬编码：原效果正收益时，反无懈让它失效＝负收益；原效果负收益时再反过来。
+      const srcMap202 = map._source;
+      if (map.card && map.card.name === "wuxie" && srcMap202 && srcMap202.card &&
+        (srcMap202.card.name === "wugu" || srcMap202.card.name === "taoyuan") && srcMap202.target) {
+        let val202 = 0;
+        try {
+          val202 = get.effect(srcMap202.target, srcMap202.card, srcMap202.player, viewer) || 0;
+        } catch (e202w) {
+          val202 = 0;
+        }
+        return -val202 * state;
+      }
       if (map.isJudge) return null;
       if (state === -1) return null;
       const source = map.player;

@@ -1,20 +1,20 @@
 {
   "ver": "3.2.10",
-  "aiRev": "201",
-  "note": "3.2.10 热更（修201 身份只看最后行为/唯一当前内奸；累计包含修200/199/198/197/196/195/194/193/192/191）",
-  "built": "2026-12-31 11:04:18",
+  "aiRev": "202",
+  "note": "3.2.10 热更（修202 同疾改目标按原目标记账/军师观星判定牌优先/五谷嵌套无懈按单目标得失；累计包含修201/200/199/198/197/196/195/194/193/192/191）",
+  "built": "2026-12-31 12:02:27",
   "files": {
     "noname/get/index.js": {
-      "sha256": "ea572ae3d718c7c6e76f6c7f3e7e5b6f356f22673f6fb0a77cab9d87df7d4501",
-      "size": 975218
+      "sha256": "b220cd4c27f9564cb13e40b7769be3a1339cbc9e6a1698481ade93b8f5e2c1d1",
+      "size": 982902
     },
     "noname/get/audio.js": {
       "sha256": "915f03c5943631a9945f1f8a2b9af536f9f3caa8ed339782e5aadb1e4a0f9fa9",
       "size": 13239
     },
     "game/update.js": {
-      "sha256": "a4988223bc87a50e15bc784c689d6318cd76402f9139c5bdb1f3ffa5359d4cf9",
-      "size": 52195
+      "sha256": "169bdba61614854d038cdd6b205fce1776c927fa679d8d545f884f28e3015b3d",
+      "size": 53252
     },
     "card/standard.js": {
       "sha256": "7cfde460c20db0dfe88e6753af72bd84afad5cf22b1a99eaff02b50cd795a9f8",
@@ -43,6 +43,10 @@
     "mode/boss.js": {
       "sha256": "753327260e3f846a4d6adaa712246bfa3c3cbda639086b6b43dc7507fa2a0de1",
       "size": 384545
+    },
+    "mode/identity.js": {
+      "sha256": "c283dfd139c3b25a286307a5c31854986f01247d8038074ff84318fc72588567",
+      "size": 195773
     }
   }
 }
