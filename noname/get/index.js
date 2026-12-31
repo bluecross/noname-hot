@@ -21,7 +21,7 @@ class Get {
   promises = new Promises();
   Audio = Audio;
   /** 修185：实际加载的 get/index.js 代码修订号；日志/热更面板直接显示，避免把版本号当代码指纹 */
-  smartAICodeRev = "200";
+  smartAICodeRev = "201";
   /**
    * 获取一张延时锦囊牌实际占用的延时栏
    *
@@ -7538,6 +7538,8 @@ ${str}`);
   smartHotNotes188() {
     return {
       "3.2.10": [
+        "※ 3.2.10-hot（修201 身份认定简化：忠反只看最后一次行为，唯一当前内奸按逆转次数换位）※",
+        "修201【身份认定简化与三处日志修复】：①忠/反只看最后一次有效方向行为（pro→忠，anti→反），取消双面、内奸嫌疑候选排行榜、倾向提前点名和名额补位；行为与本人上一条方向不同才 rev++，rev 严格高于当前内奸才接任，前内奸立即按自己的最后一条行为重定公开身份，并列不换人；公开内奸死亡/亮明后清空当前内奸且不再指定。②黄月英式摆烂误记：反贼本人弃攻击牌按真实身份直接豁免，不再依赖“已公开打主”的立场推断；可达敌人判断只认身份引擎/已亮明身份，去掉公开立场 fallback。③曹丕放逐：明确排除【放逐】链路的摸牌/翻面，不记作给反送牌或伤害，不再因此被判内奸。④内奸卢植死亡后主公仍铁索严颜：删除双面/neiSuspects 强制内奸锚点，旧排行点内全部停用，严颜只按最后一条行为定格，不再添加“跳过打已公开内奸旧行为”的例外。",
         "※ 3.2.10-hot（修200 恢复行为首次评估定格：删除 tao none 在目标翻牌后的事后重评）※",
         "修200【禁止事后重算/恢复首次评估定格】：修199允许“行动时目标未翻牌、后来翻牌为反/忠”的 tao 行为从 none 重新评估，属于按后来公开的身份回溯改判旧行为，违背首次评估即定格的口径。现已删除该分支：缓存的 none 保持 none，旧行为不再被后来的翻牌重判；同时行为缓存标记升到200清一次旧缓存。修199其余修复（缓存守卫统一、送闪同轮配合、内奸嫌疑按逆转计数优先、刚烈弃牌选择）保留。",
         "※ 3.2.10-hot（修199 修内奸逆转计数器与送闪配合，刚烈不再先扣血再弃两张）※",
@@ -8986,43 +8988,20 @@ ${str}`);
         wipedWho = null;
       }
       lines.push("");
-      // 修169：日志的“内奸嫌疑排行”必须与态度层实际生效的 engine.neiSuspects 同源，
-      // 不能只列弃牌取证 smartToss 而漏掉已被态度锚点按 −3.20 处理的双面/内奸嫌疑者。
-      let anchorRows = [];
+      // 修201（用户口径）：取消内奸嫌疑排行榜/双面候选，只输出身份引擎维护的唯一当前内奸。
       try {
         const engLog = (typeof get.smartIdEngine === "function" ? get.smartIdEngine() : null) || game._smartIdEng || null;
-        const susKeys = (engLog && engLog.neiSuspects) || [];
-        const seenAnchor = {};
-        const allLogP = (game.players || []).concat(game.dead || []);
-        for (const sKey of susKeys) {
-          if (!sKey || seenAnchor[sKey]) continue;
-          let sp = null;
-          try { sp = allLogP.find((q) => q && get.smartIdKey(q) === sKey) || null; } catch (eA) { sp = null; }
-          if (!sp) continue;
-          if (typeof sp.isAlive === "function" && !sp.isAlive()) continue;
-          seenAnchor[sKey] = 1;
-          const revA = (engLog && engLog.rev166 && engLog.rev166[sKey]) || (game._smartAttRev166 && game._smartAttRev166[sKey]) || 0;
-          anchorRows.push({ who: (get.translation(sp) || sp.name || "").replace(/<[^>]+>/g, ""), rev: revA, key: sKey });
+        const neiLog = engLog && engLog.nei ? engLog.nei : null;
+        if (neiLog) {
+          const nKeyLog = get.smartIdKey(neiLog);
+          const nRevLog = (engLog && engLog.rev166 && engLog.rev166[nKeyLog]) || 0;
+          const nNameLog = (get.translation(neiLog) || neiLog.name || "").replace(/<[^>]+>/g, "");
+          lines.push(`【当前内奸】${nNameLog}${nRevLog ? "（逆转" + nRevLog + "次）" : ""}`);
+        } else {
+          lines.push("【当前内奸】暂无");
         }
-      } catch (eA) {
-        anchorRows = [];
-      }
-      const hasRank169 = rows.length || anchorRows.length;
-      lines.push(`【内奸嫌疑排行】${hasRank169 ? "" : "暂无（局面未明朗或没人弃过关键牌）"}`);
-      if (wipedOn) {
-        const wname = wipedWho ? (get.translation(wipedWho) || wipedWho.name || "").replace(/<[^>]+>/g, "") : "";
-        lines.push("  反贼已清：" + (wname ? "直接认定 " + wname : "暂无人可定（并列或无嫌疑）"));
-      }
-      for (const r of rows.slice(0, 6)) lines.push(`  ${r.who}：${r.pts} 分（${r.reason}）`);
-      if (anchorRows.length) {
-        lines.push(`  态度锚点 −3.20（与引擎 neiSuspects 同源）：` + anchorRows.map((x) => x.who + (x.rev ? "（逆转" + x.rev + "次）" : "")).join("、"));
-      }
-      if (rows.length) {
-        const top = rows[0];
-        const tie = rows.length > 1 && rows[1].pts === top.pts;
-        lines.push(`  认定：${top.pts > 0 && !tie ? top.who + "（" + top.pts + " 分，分最高）" : "并列最高，暂不认定"}`);
-      } else if (anchorRows.length) {
-        lines.push("  认定：以上为引擎内奸嫌疑锚点（双面证据）；弃牌取证暂无人入榜");
+      } catch (eLog201) {
+        lines.push("【当前内奸】暂无");
       }
       // 修140 打点：把"点名"用的三个量摊开——s（打反攻击分）、倾向分、忠位/硬队友状态。
       // 只读，不改变任何判定。长跑里看这一行就能判断阈值要不要再调。
@@ -9072,7 +9051,7 @@ ${str}`);
           }
           lines.push("  点名打点（" + tag148 + (isZhu148 ? "视角" : "") + "）：" + seg148.join("｜"));
           const nm148 = rv148.nei ? ((get.translation(rv148.nei) || rv148.nei.name || "").replace(/<[^>]+>/g, "")) : "";
-          lines.push("  点名结果" + (isZhu148 ? "：" : "（" + tag148 + "）：") + (rv148.nei ? nm148 + (rv148.neiEarly ? "（提前点名）" : "（反清后点名）") : "未点名") +
+          lines.push("  身份点名结果" + (isZhu148 ? "：" : "（" + tag148 + "）：") + (rv148.nei ? nm148 + "（当前内奸）" : "暂无当前内奸") +
             "、反存活 " + (rv148.fanAlive != null ? rv148.fanAlive : "?") + "、need=" + (rv148.need != null ? rv148.need : "?"));
         };
         const vw140 = game.zhu || (game.players || [])[0];
@@ -10639,17 +10618,10 @@ ${str}`);
         } catch (e) {
           id = "";
         }
-        // 身份没亮就看公开行为立场（救主/打明反＝像主忠，打主公＝像反贼）；
-        // 还是判不出立场的，不能算"明确的敌人"，也就不能据此说谁摆烂。
+        // 修201（用户口径）：只认身份引擎当前定性/已亮明身份；取消公开立场 fallback，
+        // 避免公开帮主但引擎尚未认作忠/反的人被另算成“明确敌人”。
         let side = "";
         if (id) side = id === "fan" ? "F" : id === "zhu" || id === "zhong" || id === "mingzhong" ? "M" : "";
-        if (!side) {
-          try {
-            side = get.smartEvidenceSide(other) || "";
-          } catch (e) {
-            side = "";
-          }
-        }
         if (side !== (self === "M" ? "F" : "M")) continue;
         let inRange = true;
         try {
@@ -10865,6 +10837,17 @@ ${str}`);
     if (lib.smartAI === false || !game) return null;
     viewer = viewer || game.me || null;
     if (!viewer) return null;
+    // 修201（用户口径）：取消旧弃牌/嫌疑排行点名，内奸只认身份引擎的唯一当前内奸；反侧不点名。
+    try {
+      const side201s = get.smartSideOf(viewer);
+      if (side201s === "M") {
+        const eng201s = get.smartIdEngine();
+        if (eng201s && eng201s.nei && eng201s.nei !== viewer) return eng201s.nei;
+      }
+    } catch (e201s) {
+    }
+    return null;
+    // 以下旧实现保留但不再执行（修201只走上方唯一当前内奸）。
     // 这个方法会被 get.attitude 成百上千次调用，必须缓存 + 防递归
     if (_status._smartNeiSuspectCalc) return null;
     let ver = "";
@@ -11107,9 +11090,12 @@ ${str}`);
     if (!clear) { tick("unclear"); return; }
     // 修38：已经有明确反贼行为的人（打过主公、或被公开成反）——他惜杀是战术，不是内奸装忠。
     // 内奸伪装的典型特征是"一直不出手"，跟明反"打不动/没闪就先不打"完全是两回事。
+    // 修201（用户口径）：反贼本人弃攻击牌不算摆烂/内奸证据；按本人真实身份豁免，不再依赖“已公开打主”的立场推断。
     try {
-      if (get.smartEvidenceSide && get.smartEvidenceSide(player) === "F") { tick("fan"); return; }
-    } catch (e) {
+      let ownSide201 = "";
+      try { ownSide201 = get.smartSideOf(player) || ""; } catch (e201o) { ownSide201 = ""; }
+      if (ownSide201 === "F" || player.identity === "fan" || player.identity === "mingfan") { tick("fan"); return; }
+    } catch (e201f) {
     }
     // 修34：必须是"明确知道是敌人、而且够得着"，按态度猜出来的敌人不算。
     let foe = false;
@@ -12445,10 +12431,14 @@ ${str}`);
   // 修166（用户口径）：读取全局记忆里的「态度逆转次数」（pro↔anti 切换累计）。
   smartAttRev166(player) {
     if (!player || !game) return 0;
-    const k = player.playerid || player.name || "";
     try {
       const m = game._smartAttRev166;
-      if (m && typeof m[k] === "number") return m[k];
+      if (m) {
+        const k201 = get.smartIdKey(player);
+        if (typeof m[k201] === "number") return m[k201];
+        const k = player.playerid || player.name || "";
+        if (typeof m[k] === "number") return m[k];
+      }
     } catch (e166) { }
     return 0;
   }
@@ -13109,6 +13099,7 @@ ${str}`);
         const loseBy = new Map();
         const loseEv = new Map();
         const gainBy = new Map();
+        const gainEv = new Map();
         for (const mv of round.cardMove) {
           if (!mv || !mv.cards || !mv.player) continue;
           if (mv.name === "lose") {
@@ -13117,14 +13108,24 @@ ${str}`);
               if (!loseBy.has(c)) { loseBy.set(c, mv.player); loseEv.set(c, mv); }
             }
           } else if (mv.name === "gain") {
-            for (const c of mv.cards) if (c && !gainBy.has(c)) gainBy.set(c, mv.player);
+            for (const c of mv.cards) if (c && !gainBy.has(c)) { gainBy.set(c, mv.player); gainEv.set(c, mv); }
           }
         }
+        // 修201（用户口径）：【放逐】本质是摸牌+翻面控制，不是把曹丕的牌送给反贼；任何放逐链路的摸牌/翻面都不记 anti/资敌。
+        const isFangzhu201 = (evFz) => {
+          for (let dep = 0; dep < 8 && evFz; dep++) {
+            const nmFz = String(evFz.skill || evFz.name || "");
+            if (nmFz.indexOf("fangzhu") >= 0 || nmFz.indexOf("放逐") >= 0) return true;
+            evFz = evFz.parent || evFz._parent || null;
+          }
+          return false;
+        };
         if (gainBy.size) {
           const seen = new Set();
           gainBy.forEach((gainer, card) => {
             if (gainer !== player) {
               const loser0 = loseBy.get(card);
+              if (isFangzhu201(loseEv.get(card)) || isFangzhu201(gainEv.get(card))) return;
               // 修97c：只有"主动把牌送给反贼"才算帮反。原来只比 lose/gain 的牌面对象，
               // 摸牌阶段摸到别人刚弃进牌堆的同一张牌也会命中——华佗三次青囊弃牌（弃置不是送人），
               // 被算成 helpF=2，主公据此把他判成内奸，第 4 轮拆掉了他的绝影（r22:53）。
@@ -13460,6 +13461,8 @@ ${str}`);
    */
   smartRecordSkillHit(src, tgt, name, weight) {
     if (!src || !tgt || src === tgt || !game) return;
+    // 修201（用户口径）：放逐是摸牌+翻面控制，不是伤害/资敌行为，永不记入身份方向账本。
+    if (name && (String(name).indexOf("fangzhu") >= 0 || String(name).indexOf("放逐") >= 0)) return;
     // 修165（用户口径）：非自己回合对别人造成的伤害不记录为身份行为。
     // 修194b：骁果按设计就是别人结束阶段发动，不能被非自己回合守卫永久拦掉。
     try {
@@ -13707,11 +13710,12 @@ ${str}`);
       }
       return rs;
     };
-    // 修195/197/199/200：缓存规则升级；修200恢复严格首次评估定格（删除 tao none 翻牌后重评），清一次旧缓存。
-    if (game && game._smartActDir195 !== 200) {
-      game._smartActDir195 = 200;
+    // 修195/197/199/200/201：缓存规则升级；修201身份只看最后一条行为、rev只用于唯一内奸换位，清一次旧缓存。
+    if (game && game._smartActDir195 !== 201) {
+      game._smartActDir195 = 201;
       game._smartActDir151 = {};
       game._smartIdEng = null;
+      game._smartCurrentNei201 = null;
     }
     let ver = "";
     try {
@@ -14448,11 +14452,12 @@ ${str}`);
       game._smartActDir151 = {};
       game._smartIdEng = null;
     }
-    // 修195/200：黄天给闪入状态机、送闪配合认给闪者本人、去信念后验参与态度；修200同步守卫到200，保持缓存持久不回溯重算。
-    if (game && game._smartActDir195 !== 200) {
-      game._smartActDir195 = 200;
+    // 修195/200/201：身份简化后同步守卫到201，旧缓存清一次按新口径重放并定格。
+    if (game && game._smartActDir195 !== 201) {
+      game._smartActDir195 = 201;
       game._smartActDir151 = {};
       game._smartIdEng = null;
+      game._smartCurrentNei201 = null;
     }
     const turnQuota177 = (game && game._smartTurnQuotaSnap) || {};
     const quotaSnapOfOrd177 = (ord) => {
@@ -14584,15 +14589,16 @@ ${str}`);
         if (!cached158 && cache158) cache158[actKey158] = cls || "none";
         if (!cls) continue;
         const s = st[a.a] || (st[a.a] = { last: null, placed: "", rev: 0 });
+        // 修201（用户口径）：忠/反只看最后一条有效方向行为；与上一条方向不同才 rev++，不再产生永久双面。
         if (!s.last) { s.last = cls; s.placed = cls; }
-        else if (cls === s.last) { s.selected = 1; s.placed = cls; s.last = cls; }
         else {
-          // 修166（用户口径）：态度逆转次数（pro↔anti 每次切换 +1）写入全局记忆，
-          // 排位作为内奸嫌疑排位（序：pro→anti＝1，再回 pro＝2，同性质重复不增加）。
-          s.rev = (s.rev || 0) + 1;
-          s.placed = "dual";
+          if (cls !== s.last) {
+            s.rev = (s.rev || 0) + 1;
+            try { get.smartBump("attRev166"); } catch (x166) { }
+          }
+          s.selected = 1;
+          s.placed = cls;
           s.last = cls;
-          try { get.smartBump("attRev166"); } catch (x166) { }
         }
       }
       return st;
@@ -14778,104 +14784,67 @@ ${str}`);
       lab = nl;
     }
     const plan = get.smartIdPlan();
-    const set = { fan: [], zhong: [], dual: [], unknown: [] };
-    const revOfP199 = (pz199) => {
-      try { return (game && game._smartAttRev166 && game._smartAttRev166[keyOf(pz199)]) || 0; } catch (e199v) { return 0; }
-    };
-    for (const p of all) {
-      if (!p) continue;
-      if (role[keyOf(p)]) continue;
-      const e = ev[keyOf(p)] || { good: 0, bad: 0 };
-      const mixDual171 = !!(placedFinal151[keyOf(p)] && placedFinal151[keyOf(p)].mixedDual);
-      // 修199（用户口径）：是否内奸嫌疑主要看内奸嫌疑计数器（逆转次数），
-      // 当前行为倾向只是 placed，不能因为最后一次行为回到单侧就把逆转>0的人洗成纯忠/纯反。
-      const revP199 = revOfP199(p);
-      if (revP199 > 0 || (e.good >= 1 && e.bad >= 1)) set.dual.push(p);
-      else if (e.good >= 1) set.zhong.push(p);
-      else if (e.bad >= 1) set.fan.push(p);
-      else if (mixDual171) set.dual.push(p);
-      else set.unknown.push(p);
-    }
-    const dualKeys199 = {};
-    for (const pz199 of set.dual) dualKeys199[keyOf(pz199)] = 1;
-    // 规则4：既有忠的行动又有反的行动＝内奸嫌疑，取反复次数最多的那个
-    // 修166（用户口径）：内奸嫌疑排位按「态度逆转次数」优先；次数相同再看双面证据总量。
-    const revOf166 = (p) => {
-      const k166 = p && (p.playerid || p.name) || "";
-      return (game && game._smartAttRev166 && game._smartAttRev166[k166]) || 0;
-    };
-    set.dual.sort((a, b) => {
-      const ea = ev[keyOf(a)] || { good: 0, bad: 0 };
-      const eb = ev[keyOf(b)] || { good: 0, bad: 0 };
-      return (revOf166(b) - revOf166(a)) || ((eb.bad + eb.good) - (ea.bad + ea.good)) || (eb.bad - ea.bad);
-    });
+    const st201 = placedFinal151 || {};
     let nei = null;
-    if (plan.nei > preNei) {
-      for (const p of set.dual) {
-        const e = ev[keyOf(p)];
-        if (revOfP199(p) > 0 || (e.good >= 1 && e.bad >= 1)) {
-          nei = p;
-          break;
-        }
-      }
+    let neiDeadPublic201 = false;
+    try {
+      neiDeadPublic201 = typeof get.smartNeiDeadPublic151 === "function" ? !!get.smartNeiDeadPublic151() : (preNei > 0);
+    } catch (e201d) {
+      neiDeadPublic201 = preNei > 0;
     }
-    // 双面人没抢到内奸位的，一律先放待定——绝不能回头被当成「反」去压自己人
-    for (const p of set.dual) if (p !== nei) set.unknown.push(p);
-    // 修174（用户口径）：去掉第七条——人数超出也不用管，不再按配额裁剪/把溢出者改判对面。
-    // 有单向证据的人直接按证据归入对应阵营；多余的人保持该阵营，不翻转。
-    for (const p of set.fan) role[keyOf(p)] = "fan";
-    for (const p of set.zhong) role[keyOf(p)] = "zhong";
-    if (nei) role[keyOf(nei)] = "nei";
-    // 规则5：反贼点清以后，剩下的人只能是忠或内——有打我方证据的判内，其余判忠
-    const fanNow = all.filter((p) => role[keyOf(p)] === "fan").length;
-    let neiNow = all.filter((p) => role[keyOf(p)] === "nei").length;
-    if (plan.fan > 0 && fanNow >= plan.fan) {
-      if (neiNow < plan.nei) {
-        let cand = null;
-        let cs = -1;
-        for (const p of set.unknown) {
-          if (role[keyOf(p)] || dualKeys199[keyOf(p)]) continue;
-          const e = ev[keyOf(p)] || { good: 0, bad: 0 };
-          if (e.bad < 1) continue;
-          const s = e.bad * 2 + e.good;
-          if (s > cs) {
-            cs = s;
-            cand = p;
-          }
-        }
-        if (cand) {
-          nei = cand;
-          role[keyOf(cand)] = "nei";
-          neiNow = 1;
-        }
+    if (!neiDeadPublic201 && plan.nei > 0) {
+      const rev201Of = (kk) => (st201[kk] && st201[kk].rev) || 0;
+      const find201 = (kk) => {
+        for (const pp of all) if (pp && keyOf(pp) === kk) return pp;
+        return null;
+      };
+      let cur = null;
+      try { cur = game._smartCurrentNei201 || null; } catch (e201c) { cur = null; }
+      if (cur && cur.key) {
+        const cp = find201(cur.key);
+        const curAlive = !!(cp && (typeof cp.isAlive !== "function" || cp.isAlive()));
+        if (!cp || !curAlive || role[cur.key]) cur = null;
       }
-      if (neiNow) {
-        let zRoom = Math.max(0, Math.max(0, plan.zhong) - all.filter((p) => role[keyOf(p)] === "zhong").length);
-        for (const p of set.unknown) {
-          if (zRoom <= 0) break;
-          if (role[keyOf(p)] || dualKeys199[keyOf(p)]) continue;
-          role[keyOf(p)] = "zhong";
-          zRoom--;
-          get.smartBump("idFanFull");
+      if (!cur) {
+        let best = null, bestRev = 0;
+        for (const pp of all) {
+          if (!pp || pp === game.zhu || pp.identity === "zhu") continue;
+          if (typeof pp.isAlive === "function" && !pp.isAlive()) continue;
+          const kk = keyOf(pp);
+          if (role[kk] && role[kk] !== "nei") continue;
+          const rv = rev201Of(kk);
+          if (rv >= 1 && rv > bestRev) { best = pp; bestRev = rv; }
         }
+        if (best) cur = { key: keyOf(best), rev: bestRev };
       }
-    } else if (plan.fan + plan.nei > 0 && fanNow + neiNow >= plan.fan + plan.nei) {
-      for (const p of set.unknown) {
-        if (role[keyOf(p)] || dualKeys199[keyOf(p)]) continue;
-        role[keyOf(p)] = "fan";
-        get.smartBump("idFanNeiFull");
+      if (cur && cur.key) {
+        let curRev = rev201Of(cur.key);
+        let cand = null, candRev = curRev;
+        for (const pp of all) {
+          if (!pp || pp === game.zhu || pp.identity === "zhu") continue;
+          if (typeof pp.isAlive === "function" && !pp.isAlive()) continue;
+          const kk = keyOf(pp);
+          if (role[kk] && role[kk] !== "nei") continue;
+          if (kk === cur.key) continue;
+          const rv = rev201Of(kk);
+          if (rv >= 1 && rv > candRev) { cand = pp; candRev = rv; }
+        }
+        if (cand) cur = { key: keyOf(cand), rev: candRev };
+        const cpNow = find201(cur.key);
+        if (cpNow) {
+          cur.rev = rev201Of(cur.key);
+          nei = cpNow;
+          game._smartCurrentNei201 = { key: keyOf(cpNow), rev: cur.rev };
+        } else {
+          game._smartCurrentNei201 = null;
+        }
+      } else {
+        game._smartCurrentNei201 = null;
       }
+    } else {
+      try { game._smartCurrentNei201 = null; } catch (e201n) { }
+      nei = null;
     }
-    // 修151a：把「内奸嫌疑（双面）」名单和每人最新一条行为的性质留给态度层用。
-    // 修166：名单本身也按态度逆转次数降序排列（与内奸嫌疑排位一致）。
-    const neiSuspects151 = [];
-    for (const p151 of set.dual) if (p151 && p151 !== nei) neiSuspects151.push(keyOf(p151));
-    if (nei) neiSuspects151.push(keyOf(nei));
-    neiSuspects151.sort((x166, y166) => {
-      const rx = (game._smartAttRev166 && game._smartAttRev166[x166]) || 0;
-      const ry = (game._smartAttRev166 && game._smartAttRev166[y166]) || 0;
-      return (ry - rx) || String(x166).localeCompare(String(y166));
-    });
     const last151 = {};
     for (const kk151 in placedFinal151) {
       if (placedFinal151[kk151] && placedFinal151[kk151].last) last151[kk151] = placedFinal151[kk151].last;
@@ -14884,6 +14853,20 @@ ${str}`);
     for (const kk166 in placedFinal151) {
       if (placedFinal151[kk166]) rev166[kk166] = placedFinal151[kk166].rev || 0;
     }
+    // 修201（用户口径）：任何可见角色都只看最后一条有效方向行为——pro=忠，anti=反；
+    // 当前唯一内奸独立占位，前内奸被换下后立即按自己的最后一条行为重定公开身份。取消双面/候选排行/配额补位。
+    for (const pp of all) {
+      if (!pp) continue;
+      const kk = keyOf(pp);
+      if (role[kk]) continue;
+      if (nei && pp === nei) { role[kk] = "nei"; continue; }
+      const s201 = st201[kk];
+      const lastDir201 = (s201 && s201.last) || last151[kk] || "";
+      if (lastDir201 === "pro") role[kk] = "zhong";
+      else if (lastDir201 === "anti") role[kk] = "fan";
+      else delete role[kk];
+    }
+    const neiSuspects151 = nei ? [keyOf(nei)] : [];
     const out = { ver, role, ev, nei, plan, neiSuspects: neiSuspects151, last151, rev166 };
 
     game._smartIdEng = out;
@@ -14906,19 +14889,8 @@ ${str}`);
     if (to === game.zhu) return null;
     const side = get.smartSideOf(from);
     if (side !== "M" && side !== "F") return null;
-    let role = get.smartIdRoleOf(to);
-    // 修199：内奸嫌疑计数器优先。逆转>0 且在嫌疑名单里的人，哪怕被名额补成 zhong/fan，也不能按忠/反锚点给正保底；
-    // 统一按内奸嫌疑处理（主忠侧用内奸均衡态度，不再让跳内者吃到 +2.50）。
-    try {
-      const eng151 = get.smartIdEngine();
-      const susList151 = eng151 && eng151.neiSuspects;
-      const kk199 = get.smartIdKey(to);
-      if (susList151 && susList151.indexOf(kk199) >= 0) {
-        const rev199 = (eng151 && eng151.rev166 && eng151.rev166[kk199]) || 0;
-        if (rev199 > 0 || !role) role = "nei";
-      }
-    } catch (x151s) {
-    }
+    const role = get.smartIdRoleOf(to);
+    // 修201（用户口径）：取消双面/内奸嫌疑名单强制锚点，role 只认引擎按最后一条行为 + 唯一当前内奸给出的结果。
     if (role !== "fan" && role !== "zhong" && role !== "nei") return null;
     get.smartBump("idEngine");
     // 修147：送闪配合豁免过的伤害，不能反过来定成「反」。
@@ -14951,7 +14923,7 @@ ${str}`);
     // 定成中立 0，让「有敌人不打路人」那条闸门替他挡刀；反清完后没有敌人，0 分目标才会被小打。
     // 例外：他正在实打实地打我方，那就按敌人还手（「当前内是打己方的就可以打内」）。
     if (role === "nei") {
-      // 修165（用户口径）：最后一次行为只用于把同侧翻成双面/进内奸嫌疑，不再二次拿来定主忠/反贼的态度方向。
+      // 修201：角色已经按最后一条行为与唯一当前内奸定性，这里只按当前 role 给态度，不再做双面/嫌疑判断。
       // 修171f（用户口径）：主忠对内奸/内奸嫌疑的态度加入局势因素——反占优时内是暂时盟友（拉正），
       // 均势轻度提防，主忠明显占优才按威胁压制（−3.2）。反贼视角仍为 0。
       if (side === "F") return 0;
@@ -15521,6 +15493,7 @@ ${str}`);
           const lev = loseEv.get(card2);
           if (!lev || !gainer || lev.player === gainer) return;
           const sk = moveSkill(lev);
+          if (String(sk).indexOf("fangzhu") >= 0 || String(sk).indexOf("放逐") >= 0) return;
           if (THEFT.indexOf(sk) < 0) return;
           // 修129（口径修正）：只有"对身份不明的人试探"才减半，身份明确（主公／已亮明／已阵亡公开）
           // 的照旧整条算。12-14 那局张辽(反) 突袭同时抽了大乔(未亮明)和主公，大乔当场把他从
@@ -15574,6 +15547,7 @@ ${str}`);
           const lev = loseEv.get(card2);
           if (!lev || !gainer || lev.player === gainer) return;
           const sk = moveSkill(lev);
+          if (String(sk).indexOf("fangzhu") >= 0 || String(sk).indexOf("放逐") >= 0) return;
           if (!isGiveSkill191(sk)) return;
           const gs = get.smartEvidenceSide(gainer);
           if (!(gainer === game.zhu || gs === "M")) return;
@@ -16065,170 +16039,23 @@ ${str}`);
     const mateConfirmed = mateRows.map((x) => x.s > 0);
     const allConfirmed = needV > 0 && mateRows.length >= needV && mateConfirmed.every(Boolean);
     let nei = null;
-    // 修97c：反贼没清完之前不许认定内奸。用户口径是「反清完后只有两种情况」——
-    // 反还在的时候，主忠的活是打反，不是找内。原来第 need+1 个"打反最凶的人"就被判成内：
-    // r22:53 黄忠(主) 视角里赵云、郭嘉占了两个忠位，第三个打反最凶的华佗就被锁成内奸（−2.50），
-    // 第 4 轮把忠臣华佗的绝影拆了——华佗那三轮一直在给主公青囊回血。
+    // 修201（用户口径）：取消内奸候选排行榜、倾向提前点名和名额补位；内奸只认身份引擎维护的唯一当前内奸。
     let fanAlive97 = 1;
     try {
       fanAlive97 = Math.max(0, (get.smartFanQuota() || 0) - (get.smartFanDeadTally(viewer) || 0));
-    } catch (e) {
+    } catch (e97) {
       fanAlive97 = 1;
     }
-    // 修140：删掉旧的 allConfirmed 分支——它是"从尾巴里取打反最凶的人当内"，方向正好相反，
-    // 打反最凶的恰恰是最像忠的人。反清完的点名统一交给下面的倾向分分支。
-    // 修130（用户口径）：反一清完就把"内奸嫌疑最高的那个"定成内，然后放开杀。
-    // 原来还要求 allConfirmed（所有忠位都有攻击分才认），rpc0xxx 那局主刘备两个忠位没确认，
-    // 4 反全死、内 黄月英 嫌疑 7.5、主公 5/5 满血拿桃拿无懈，整局不再对内出手。
-    // 没有嫌疑、或者最高分不明显（并列、只领先不到 1 分）时不定内，
-    // 主忠走平衡策略（对内一律 0 分不动手，尽量替主公攒最大优势），内奸自己按收益出手。
-    const neiCands140 = [];
-    // 修140：点名只在主忠侧做。反贼侧如果也跑这套，`内奸嫌疑分` 里的"打主忠"会把最能打的反
-    // 顶成第一（越是主力反越像内），反贼就会互砍——所以反侧一律不点名。
-    if (side === "M") for (const x of rest) {
-      const q = x.p;
-      if (!q || q === viewer) continue;
-      let kid140 = "";
+    if (side === "M") {
       try {
-        kid140 = get.smartKnowId(viewer, q) || "";
-      } catch (e) {
-        kid140 = "";
-      }
-      if (kid140 === "fan" || kid140 === "zhu" || kid140 === "zhong" || kid140 === "mingzhong") continue;
-      let lf140 = 0, hm140 = 0, zs140 = 0, ln140 = 0;
-      try {
-        lf140 = get.smartLoyalFight(q) || 0;
-      } catch (e) {
-        lf140 = 0;
-      }
-      try {
-        hm140 = get.smartHelpMain(q) || 0;
-      } catch (e) {
-        hm140 = 0;
-      }
-      try {
-        zs140 = get.smartZhuSkillHelpOf(q) || 0;
-      } catch (e) {
-        zs140 = 0;
-      }
-      try {
-        ln140 = get.smartNeiLean(q, viewer);
-      } catch (e) {
-        ln140 = 0;
-      }
-      // 修97c 护栏：真打过亮明反、配合过主公技的，不是内。
-      if (lf140 > 0 || zs140 > 0) continue;
-      // 一直在给主忠送牌、又没有资敌账的，也不是内（避免把装忠的忠臣当内）。
-      if (hm140 >= 3 && ln140 < 3) continue;
-      // 实打反的人不像内。
-      if ((x.s || 0) >= 2) continue;
-      neiCands140.push({ p: q, s: x.s || 0, lean: ln140, rev: get.smartAttRev166(q) || 0 });
-    }
-    // 修166（用户口径）：内奸嫌疑排位第一排序键＝态度逆转次数。
-    neiCands140.sort((a, b) => {
-      const rv166 = (b.rev || 0) - (a.rev || 0);
-      if (rv166) return rv166;
-      return (b.lean !== a.lean ? b.lean - a.lean : a.s - b.s);
-    });
-    const lean0_140 = neiCands140.length ? neiCands140[0].lean : 0;
-    const lean1_140 = neiCands140.length > 1 ? neiCands140[1].lean : 0;
-    let neiClear130 = false;
-    // 修141（用户口径⑤⑨ 排除法）：反清完之后，忠位名额一填满，多出来的那个人只能是内，
-    // 不用等他攒嫌疑分。3.0.73 首局暴露的僵持就是这么来的：文钦(内) 一路跟着打反
-    // （s=3.4、弃牌 0、送牌 0），倾向分 0，修130 永远点不到他，主忠三人满血对耗到第 17 轮不结束。
-    // 只在"内确实还活着"时开口子：存活非主人数 > 忠位名额（need），多出来才点名；名额刚好填满就不动
-    // （内已经死了或只剩忠臣时不会误杀）。多出来的人里若有人倾向分明显更高，优先点他。
-    if (fanAlive97 <= 0 && !nei && rest.length > needV && needV >= 0) {
-      // 修142：名额法只保留「内确实还活着」这一层判断，选谁不再看打反分 s 的顺序。
-      // 装忠的内打反比忠还凶（颜良文丑 s=6 > 真忠左慈 5.6），按 s 排他永远占忠位、真忠被挤进尾巴点名。
-      // 现在在全部剩余候选里按「内奸度」选：倾向分×3 ＋ 对主忠侧敌意×1.5；
-      // 都并列时打反越少越像内（内奸通常保留实力），和修141 的旧行为保持一致。
-      const pick142 = [];
-      for (const x142 of rest) {
-        if (!x142 || !x142.p) continue;
-        let ln142 = 0;
-        let hit142 = 0;
-        try {
-          ln142 = get.smartNeiLean(x142.p, viewer) || 0;
-        } catch (e142) {
-          ln142 = 0;
-        }
-        try {
-          hit142 = get.smartHitMainSide142(x142.p, viewer) || 0;
-        } catch (e142) {
-          hit142 = 0;
-        }
-        pick142.push({ p: x142.p, s: x142.s || 0, lean: ln142, hit: hit142, rev: get.smartAttRev166(x142.p) || 0,
-          score: Math.round((ln142 * 3 + hit142 * 1.5) * 100) / 100 });
-      }
-      // 修166（用户口径）：排位第一排序键＝态度逆转次数。
-      pick142.sort((a, b) => (b.rev - a.rev) || (b.score !== a.score ? b.score - a.score
-        : (b.lean !== a.lean ? b.lean - a.lean : a.s - b.s)));
-      const best142 = pick142[0];
-      if (best142 && best142.p) {
-        nei = best142.p;
-        neiClear130 = true;
-        try {
-          get.smartBump("neiElim141");
-        } catch (e) {
-        }
-        if (best142.hit > 0) {
-          try {
-            get.smartBump("neiElim142");
-          } catch (e) {
-          }
-        }
+        const eng201r = get.smartIdEngine();
+        if (eng201r && eng201r.nei && eng201r.nei !== viewer) nei = eng201r.nei;
+      } catch (e201r) {
+        nei = null;
       }
     }
-    if (fanAlive97 <= 0 && !nei && neiCands140.length && lean0_140 >= 3 && lean0_140 - lean1_140 >= 1) {
-      nei = neiCands140[0].p;
-      neiClear130 = true;
-      try {
-        get.smartBump("neiLean130");
-      } catch (e) {
-      }
-    }
-    // 修138（用户口径）：反还没清完，残局里也要能点名内奸。
-    // 「忠不打内」的根：nei 只在反清完（fanAlive<=0）才点名。剩一个反时主忠整局不出手，
-    // 而那个内正在帮反——关羽手里两杀不打蔡琰，主和李典对他都回到 0.00，打内奸拦截 87 次。
-    // 口子收得很紧：反剩 1~2、嫌疑分 s0>=3 且领先 >=1.5、他一再不打看得见的反（toss>=2）、
-    // 且没有任何正面账（帮过主、给主送过桃）。避免修97c 那种把忠臣华佗锁成内奸的回潮。
-    let neiEarly138 = false;
-    if (!nei && fanAlive97 > 0 && fanAlive97 <= 2) {
-      if (neiCands140.length) {
-        const s0 = lean0_140;
-        const s1 = lean1_140;
-        const cand = neiCands140[0].p;
-        let toss138 = 0;
-        try {
-          const tt = cand.storage && cand.storage.smartToss;
-          if (tt && /弃攻击牌不打人|有杀不出/.test(tt.reason || "")) toss138 = tt.pts || 0;
-        } catch (e) {
-          toss138 = 0;
-        }
-        let helpM138 = 0;
-        try {
-          helpM138 = get.smartHelpMain(cand) || 0;
-        } catch (e) {
-          helpM138 = 0;
-        }
-        let taoM138 = 0;
-        try {
-          for (const r2 of _status.globalHistory || []) {
-            for (const e of (r2 && r2.useCard) || []) {
-              if (!e || e.player !== cand || !e.card || e.card.name !== "tao") continue;
-              if ((e.targets || []).indexOf(game.zhu) >= 0) taoM138++;
-            }
-          }
-        } catch (e) {
-          taoM138 = 0;
-        }
-        if (s0 >= 4 && s0 - s1 >= 1.5 && toss138 >= 2 && helpM138 < 2 && taoM138 < 1) {
-          nei = cand;
-          neiEarly138 = true;
-        }
-      }
-    }
+    const neiClear130 = false;
+    const neiEarly138 = false;
     return { quota: r.quota, need: needV, mates, mateConfirmed, allConfirmed, nei, neiClear: neiClear130, neiEarly: neiEarly138, fanAlive: fanAlive97 };
   }
   // 修96：target 是不是 viewer 的排行队友。hardOnly 时只认"已确认"（攻击分>0）的队友。
