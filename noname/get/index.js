@@ -21,7 +21,7 @@ class Get {
   promises = new Promises();
   Audio = Audio;
   /** 修185：实际加载的 get/index.js 代码修订号；日志/热更面板直接显示，避免把版本号当代码指纹 */
-  smartAICodeRev = "203";
+  smartAICodeRev = "204";
   /**
    * 获取一张延时锦囊牌实际占用的延时栏
    *
@@ -7596,6 +7596,8 @@ ${str}`);
   smartHotNotes188() {
     return {
       "3.2.10": [
+        "※ 3.2.10-hot（修204 主内单挑公开内奸不再误判阵亡，修复主公态度归0乱弃杀/AOE/兵粮）※",
+        "修204【主内单挑乱弃牌】：①smartNeiDeadPublic151 只认已阵亡的内奸，存活且 identityShown 的公开内奸不再被当成内奸位定死；②smartIdEngineBuild 对存活且已公开身份的内奸直接设为当前内奸，不再要求逆转次数≥1，role 中已有的 nei 也不再清空当前内奸；③修复反清完后 engine.nei 被清空导致 smartIdAnchor 落进内奸平衡返回 0：刘禅→标潘凤恢复 -5，主公【杀】不再因 smartFoeLevel 不认敌而吃 −6 排序、南蛮不再敌方收益0、兵粮不再无可贴目标。",
         "※ 3.2.10-hot（修203 技能基准排序不吃手牌阶段惩罚、残局 AOE 命中门槛按敌人数封顶）※",
         "修203【太史慈天义/张角残局万箭】：①get.smartOrderBonus/smartOrderMemoryBonus 只对真实手牌 Card 生效，技能 ai.order 用 {name:\"sha\"} 这类虚拟牌查基准排序时不再叠加本回合“够不着敌人就 −6”等加减分，太史慈无敌人可杀时【天义】恢复 2.2 正常发动拼点消耗敌手牌；②smartFoeLevel 判断【杀】是否够得着时改按具体牌 lib.filter.targetInRange 判断，识别天义2等无距离限制修正，拼赢后能正常出杀；③smartAoeNet 的命中人数门槛从固定 1.5 改为按非友方存活目标数封顶（1 个敌人要求无懈前原始命中≥1，2 个及以上仍 1.5），净收益仍乘无懈因子并保留原己方损失/主公危险/收益≥6 条件，修复张角残局单挑曹丕时万箭净收益 +130 仍被拦。",
         "※ 3.2.10-hot（修202 身份记账按出牌原目标、军师观星判定牌优先、五谷嵌套无懈按单目标得失）※",
@@ -13778,8 +13780,8 @@ ${str}`);
       return rs;
     };
     // 修195/197/199/200/201：缓存规则升级；修201身份只看最后一条行为、rev只用于唯一内奸换位，清一次旧缓存。
-    if (game && game._smartActDir195 !== 203) {
-      game._smartActDir195 = 203;
+    if (game && game._smartActDir195 !== 204) {
+      game._smartActDir195 = 204;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
@@ -14572,8 +14574,8 @@ ${str}`);
       game._smartIdEng = null;
     }
     // 修195/200/201：身份简化后同步守卫到201，旧缓存清一次按新口径重放并定格。
-    if (game && game._smartActDir195 !== 203) {
-      game._smartActDir195 = 203;
+    if (game && game._smartActDir195 !== 204) {
+      game._smartActDir195 = 204;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
@@ -14922,7 +14924,18 @@ ${str}`);
       if (cur && cur.key) {
         const cp = find201(cur.key);
         const curAlive = !!(cp && (typeof cp.isAlive !== "function" || cp.isAlive()));
-        if (!cp || !curAlive || role[cur.key]) cur = null;
+        // 修204：role 里已有的 "nei"（公开身份）不算冲突，不能把当前内奸清空。
+        if (!cp || !curAlive || (role[cur.key] && role[cur.key] !== "nei")) cur = null;
+      }
+      if (!cur) {
+        // 修204：存活且已公开身份的内奸直接作为当前内奸，不要求逆转次数 >=1。
+        for (const pp of all) {
+          if (!pp || pp === game.zhu || pp.identity === "zhu" || pp.identity !== "nei") continue;
+          if (typeof pp.isAlive === "function" && !pp.isAlive()) continue;
+          let shown204 = false;
+          try { shown204 = !!pp.identityShown; } catch (e204s) { shown204 = false; }
+          if (shown204) { cur = { key: keyOf(pp), rev: rev201Of(keyOf(pp)) }; break; }
+        }
       }
       if (!cur) {
         let best = null, bestRev = 0;
@@ -16243,15 +16256,22 @@ ${str}`);
    * 这里换成和"内"正相关的三项：内奸嫌疑分（打主忠/弃攻击牌/闪电，已含弃牌 pts）
    * ＋ 主动资敌 giftF（送牌给反、桃救反）；再用"实打反"的 s 作反向扣减，打反越凶越不像内。
    */
-  /** 修151d：内奸已经公开阵亡（翻出 nei）＝内奸位已定死，不再算任何人的内奸嫌疑分。 */
+  /** 修151d：内奸已经公开阵亡（翻出 nei）＝内奸位已定死，不再算任何人的内奸嫌疑分。
+   * 修204：只认“已阵亡”的内奸。存活且 identityShown 的内奸是主内单挑等场景下的公开身份，
+   * 不是内奸位定死；旧实现把 identityShown 一并当成已死，清空 engine.nei，导致主公→内奸态度归 0、
+   * 【杀】排序被 −6 压负后整手弃掉，AOE/兵粮也把唯一对手当无敌意目标。 */
   smartNeiDeadPublic151() {
     if (!game) return false;
     const lists151 = (game.players || []).concat(game.dead || []);
     for (const p151 of lists151) {
       if (!p151 || p151.identity !== "nei") continue;
-      let shown151 = false;
-      try { shown151 = !!(p151.identityShown || (typeof p151.isAlive === "function" && !p151.isAlive())); } catch (e151) { shown151 = false; }
-      if (shown151) return true;
+      let alive151 = false;
+      try {
+        alive151 = typeof p151.isAlive === "function" ? !!p151.isAlive() : (game.players || []).indexOf(p151) >= 0;
+      } catch (e151) {
+        alive151 = false;
+      }
+      if (!alive151) return true;
     }
     return false;
   }

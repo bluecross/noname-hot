@@ -1,20 +1,20 @@
 {
   "ver": "3.2.10",
-  "aiRev": "203",
-  "note": "3.2.10 热更（修203 技能基准排序不吃手牌阶段惩罚/按具体牌判断杀距离/残局AOE命中门槛按敌人数封顶；累计包含修202/201/200/199/198/197/196/195/194/193/192/191）",
-  "built": "2026-12-31 14:55:58",
+  "aiRev": "204",
+  "note": "3.2.10 热更（修204 主内单挑公开内奸不再误判阵亡/修复主公态度归0乱弃杀AOE兵粮；累计包含修203/202/201/200/199/198/197/196/195/194/193/192/191）",
+  "built": "2026-12-31 15:22:57",
   "files": {
     "noname/get/index.js": {
-      "sha256": "4b5af44bb1958e928bd3a8ab8c3bcfec711c654fb1f8ee9aca2b71d7b1d8d758",
-      "size": 985419
+      "sha256": "8072aa7a97316ceda656a0307b7be9cb759a7603d26df30b863807526910b152",
+      "size": 987232
     },
     "noname/get/audio.js": {
       "sha256": "915f03c5943631a9945f1f8a2b9af536f9f3caa8ed339782e5aadb1e4a0f9fa9",
       "size": 13239
     },
     "game/update.js": {
-      "sha256": "c30ddce4eed6b929aa4925abb7b5dc573a8ccede5e9daaf4973e596db36eaeb3",
-      "size": 54208
+      "sha256": "156cfa37ca2181a41249ff386847e39a15942c005fdc8074066af026e6e62bea",
+      "size": 54914
     },
     "card/standard.js": {
       "sha256": "7cfde460c20db0dfe88e6753af72bd84afad5cf22b1a99eaff02b50cd795a9f8",
