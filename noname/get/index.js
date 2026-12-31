@@ -21,7 +21,7 @@ class Get {
   promises = new Promises();
   Audio = Audio;
   /** 修185：实际加载的 get/index.js 代码修订号；日志/热更面板直接显示，避免把版本号当代码指纹 */
-  smartAICodeRev = "204";
+  smartAICodeRev = "205";
   /**
    * 获取一张延时锦囊牌实际占用的延时栏
    *
@@ -7596,6 +7596,8 @@ ${str}`);
   smartHotNotes188() {
     return {
       "3.2.10": [
+        "※ 3.2.10-hot（修205 删内奸嫌疑与回溯、打未定默认记忠，主忠不再误杀未定忠臣）※",
+        "修205【未定忠臣被当内奸误杀】：①删除态度调整里的旧内奸嫌疑支路（smartTraitorScoreExcluding 嫌疑分 / smartNeiSuspect 弃牌共识 / smartTraitorParts.giftF 帮反送牌 / smartNeiEvidence 证据扣分），主忠对未定目标不再被嫌疑分压负；②主忠侧未定目标态度不再按旧账本 smartStance 回溯立场分压负（add=ev*4 改为 add=0），只保留打主/打我方的硬证据；③身份状态机打未定（harm/harmCtrl）默认记忠，只有当时只能打到已知反才记反，孙尚香这类全程打未定目标的忠不再落到身份未定。",
         "※ 3.2.10-hot（修204 主内单挑公开内奸不再误判阵亡，修复主公态度归0乱弃杀/AOE/兵粮）※",
         "修204【主内单挑乱弃牌】：①smartNeiDeadPublic151 只认已阵亡的内奸，存活且 identityShown 的公开内奸不再被当成内奸位定死；②smartIdEngineBuild 对存活且已公开身份的内奸直接设为当前内奸，不再要求逆转次数≥1，role 中已有的 nei 也不再清空当前内奸；③修复反清完后 engine.nei 被清空导致 smartIdAnchor 落进内奸平衡返回 0：刘禅→标潘凤恢复 -5，主公【杀】不再因 smartFoeLevel 不认敌而吃 −6 排序、南蛮不再敌方收益0、兵粮不再无可贴目标。",
         "※ 3.2.10-hot（修203 技能基准排序不吃手牌阶段惩罚、残局 AOE 命中门槛按敌人数封顶）※",
@@ -13779,9 +13781,9 @@ ${str}`);
       }
       return rs;
     };
-    // 修195/197/199/200/201：缓存规则升级；修201身份只看最后一条行为、rev只用于唯一内奸换位，清一次旧缓存。
-    if (game && game._smartActDir195 !== 204) {
-      game._smartActDir195 = 204;
+    // 修195/197/199/200/201/205：缓存规则升级；修205打未定默认记忠、删内奸嫌疑/回溯，清一次旧缓存。
+    if (game && game._smartActDir195 !== 205) {
+      game._smartActDir195 = 205;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
@@ -14573,9 +14575,9 @@ ${str}`);
       game._smartActDir151 = {};
       game._smartIdEng = null;
     }
-    // 修195/200/201：身份简化后同步守卫到201，旧缓存清一次按新口径重放并定格。
-    if (game && game._smartActDir195 !== 204) {
-      game._smartActDir195 = 204;
+    // 修195/200/201/205：身份简化后同步守卫到205，旧缓存清一次按新口径重放并定格。
+    if (game && game._smartActDir195 !== 205) {
+      game._smartActDir195 = 205;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
@@ -14674,29 +14676,24 @@ ${str}`);
         } else if (a.k === "harm" || a.k === "harmCtrl" || a.k === "tieLock") {
           if (lt === "zhu" || lt === "zhong") cls = "anti";
           else if (lt === "fan") cls = "pro";
-          else if (lt === "" && a.k === "harm") {
-            // 修165（用户口径）：打未定记忠必须有前提——当时能打忠/主却改打未定才记忠；
-            // 能打反却改打未定记反；两边都打不到（或两边都能打但选未定）不记行为。
-            // 修183：没有可达目标快照时无法证明能打主/忠，不再默认记忠。
-            if (!a.alt) {
-              cls = null;
-            } else {
-              let canM165 = false, canF165 = false;
+          else if (lt === "" && (a.k === "harm" || a.k === "harmCtrl")) {
+            // 修205（用户口径）：打未定默认记忠（没打主、打未定＝忠向），不再要求"必须能打主忠"，
+            // 也不再因没有可达快照就整条 none——否则孙尚香这类"全程打未定"的忠会永远落在未定。
+            // 只有当时"只能打到已知反、打不到主忠"才记反。
+            let canM165 = false, canF165 = false;
+            if (a.alt) {
               for (const ak165 of a.alt) {
                 const lk165 = ak165 === zk151 ? "zhu" : (labNow[ak165] || "");
                 if (lk165 === "zhu" || lk165 === "zhong") canM165 = true;
                 else if (lk165 === "fan") canF165 = true;
               }
-              if (canM165 && !canF165) {
-                cls = "pro";
-                try { get.smartBump("hitUnknownPro158"); } catch (x158p) { }
-              } else if (canF165 && !canM165) {
-                cls = "anti";
-                try { get.smartBump("hitUnknownAnti165"); } catch (x165g) { }
-              } else {
-                cls = null;
-                try { get.smartBump("hitUnknownSkip165"); } catch (x165h) { }
-              }
+            }
+            if (canF165 && !canM165) {
+              cls = "anti";
+              try { get.smartBump("hitUnknownAnti165"); } catch (x165g) { }
+            } else {
+              cls = "pro";
+              try { get.smartBump("hitUnknownPro158"); } catch (x158p) { }
             }
           }
         } else if (a.k === "tao" || a.k === "help" || a.k === "tieUnlock") {
@@ -17169,7 +17166,7 @@ ${str}`);
       const neiFrom = idFrom === "nei";
       let neiSpare = false;
       if (isMainId(idFrom)) {
-        add = ev * 4;
+        add = 0; // 修205：未定目标不再按回溯立场分压负，只保留打主/打我方的硬证据扣分
         // 修100：反贼没清完时，主忠的第一任务是打反，不是"清理可疑的内奸"。
         // r0805 实测：孙策(主) 第4轮对孙尚香(内) 给出 −6.70，就是 ev(−1.675)×4 打出来的；
         // 同一局主公还按 −3.20 去砍忠臣刘备（刘备只跟袁术互殴过）。现在只有"真掉过血"的
@@ -17443,59 +17440,9 @@ ${str}`);
         if (neiFrom) add -= 0.4;
         else add -= back ? 0.6 : 3;
       }
-      if (isMainId(idFrom) && to !== game.zhu) {
-        let susp = 0;
-        try {
-          susp = get.smartTraitorScoreExcluding(to, from);
-        } catch (e) {
-          susp = 0;
-        }
-        if (susp >= 2) {
-          const fanAlive2 = get.smartFansLeft(from);
-          const sitNow = get.smartSituation(from);
-          const sev = Math.min(2.5, susp) / 2.5;
-          if (fanAlive2 <= 0) add -= 1 + sev * 2.5;
-          else if (sitNow >= 0.15) add -= sev * 1.5;
-          else if (sitNow > -0.25) add -= sev * 0.8;
-        }
-        try {
-          // 修31：全场对一个"弃牌定案"的人形成共识时，主忠不必再等嫌疑分慢慢涨
-          if (get.smartNeiSuspect(from) === to) susp += 2;
-        } catch (e) {
-        }
-        const evd = evd0;
-        // 修101：主动给反贼送过牌（仁德/好施/遗计/节命把牌塞给反）＝公开表了内。
-        // 只认"主动送牌"，五谷/桃园这种全场发牌发血不算（修101b）。
-        let helpF100 = 0;
-        try {
-          helpF100 = (get.smartTraitorParts(to) || {}).giftF || 0;
-        } catch (e) {
-          helpF100 = 0;
-        }
-        if (helpF100 >= 1) {
-          // 修111：主动把牌送进反贼手里、或者用桃/急救把反贼从濒死拉回来，一次就已经公开表内。
-          // 原来只压到 −2.2，比「身份未明缓手 −2.5」还高，主忠看得见却不敢打；
-          // 现在一次就压过缓手线，送得越多越接近死敌档。五谷/桃园这种全场发牌仍然不算（giftF 里已剔除）。
-          add = Math.min(add, -2.9 - Math.min(1.2, (helpF100 - 1) * 0.6));
-          get.smartBump("helpFan");
-          try {
-            get.smartLogEvent("帮反送牌", from, "对 " + (get.translation(to) || to.name) + " 降为敌档：主动给反贼送牌 " + helpF100 + " 次");
-          } catch (e) {
-          }
-        }
-        if (evd && evd.score >= 2) {
-          if (evd.helpF > 0 || evd.idle >= 2) add -= 1.5;
-          try {
-            const key = "e|" + (to.playerid || to.name) + "|" + evd.reasons.join(",");
-            game._smartNeiEvd = game._smartNeiEvd || {};
-            if (!game._smartNeiEvd[key]) {
-              game._smartNeiEvd[key] = 1;
-              get.smartLogEvent("内奸证据", from, "对 " + (get.translation(to) || to.name) + " 起疑：" + evd.reasons.join("/") + "（分 " + evd.score + "）");
-            }
-          } catch (e) {
-          }
-        }
-      }
+      // 修205（用户口径）：删除旧内奸嫌疑/旧账本回溯支路（smartTraitorScoreExcluding /
+      // smartNeiSuspect / smartTraitorParts.giftF / smartNeiEvidence 的"未定"兜底扣分）。
+      // 主忠对未定目标只按硬证据（打主/打我方）与收益估值决定，不再被嫌疑分压负。
       // 修58：反贼领先时"留盾牌"只管主忠那一侧；这时候 1 血的反贼正是该收的人，
       // 不能被这条守卫反过来保下来（否则内奸在反贼满编时反而一个都不敢动）。
       if (neiFrom && neiSpare && !(shieldLoyalNow && ev <= -0.25) && typeof to.hp === "number" && to.hp <= 1 && ev < 0.25 && ev >= -0.4) {
@@ -17522,10 +17469,8 @@ ${str}`);
         // 修100：反贼没清完时，只有"真掉血"的硬账（打主掉血 / 打我方掉血）允许把人压进敌档；
         // 仅"对主出过攻击牌被闪""一次拆顺"这类擦边证据，加上内奸嫌疑分，最多压到 −1.6——
         // 达不到 −2.5 的缓手线，主公就不会在反还在时转头打压内奸/忠臣。
-        let helpFC134 = 0;
-        try { helpFC134 = (get.smartTraitorParts(to) || {}).giftF || 0; } catch (e134) { helpFC134 = 0; }
         try {
-          if (get.smartFansLeft(from) > 0 && !hardMain95 && !hitOurHard100 && helpFC134 < 1) {
+          if (get.smartFansLeft(from) > 0 && !hardMain95 && !hitOurHard100) {
             if (add < -1.6) {
               add = -1.6;
               get.smartBump("preClearHold");
@@ -17533,7 +17478,7 @@ ${str}`);
           }
         } catch (e) {
         }
-        if (hardMain95 || atkMain97 >= 1 || ctrlMain95 || hitOur97 || helpFC134 >= 1) {
+        if (hardMain95 || atkMain97 >= 1 || ctrlMain95 || hitOur97) {
           get.smartBump("mainEviHold97");
           return att + add;
         }

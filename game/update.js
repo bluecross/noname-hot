@@ -2,6 +2,8 @@ window.noname_update = {
 	version: "3.2.10",
 	update: "AI",
 	changeLog: [
+		"※ 3.2.10-hot（修205 删内奸嫌疑与回溯、打未定默认记忠，主忠不再误杀未定忠臣）※",
+		"修205【未定忠臣被当内奸误杀】：①删除态度调整里的旧内奸嫌疑支路（smartTraitorScoreExcluding 嫌疑分 / smartNeiSuspect 弃牌共识 / smartTraitorParts.giftF 帮反送牌 / smartNeiEvidence 证据扣分），主忠对未定目标不再被嫌疑分压负；②主忠侧未定目标态度不再按旧账本 smartStance 回溯立场分压负（add=ev*4 改为 add=0），只保留打主/打我方的硬证据；③身份状态机打未定（harm/harmCtrl）默认记忠，只有当时只能打到已知反才记反，孙尚香这类全程打未定目标的忠不再落到身份未定。",
 		"※ 3.2.10-hot（修204 主内单挑公开内奸不再误判阵亡，修复主公态度归0乱弃杀/AOE/兵粮）※",
 		"修204【主内单挑乱弃牌】：①smartNeiDeadPublic151 只认已阵亡的内奸，存活且 identityShown 的公开内奸不再被当成内奸位定死；②smartIdEngineBuild 对存活且已公开身份的内奸直接设为当前内奸，不再要求逆转次数≥1，role 中已有的 nei 也不再清空当前内奸；③修复反清完后 engine.nei 被清空导致 smartIdAnchor 落进内奸平衡返回 0：刘禅→标潘凤恢复 -5，主公【杀】不再因 smartFoeLevel 不认敌而吃 −6 排序、南蛮不再敌方收益0、兵粮不再无可贴目标。",
 		"※ 3.2.10-hot（修203 技能基准排序不吃手牌阶段惩罚、残局 AOE 命中门槛按敌人数封顶）※",
