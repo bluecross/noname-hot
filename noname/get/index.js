@@ -21,7 +21,7 @@ class Get {
   promises = new Promises();
   Audio = Audio;
   /** 修185：实际加载的 get/index.js 代码修订号；日志/热更面板直接显示，避免把版本号当代码指纹 */
-  smartAICodeRev = "207";
+  smartAICodeRev = "208";
   /**
    * 获取一张延时锦囊牌实际占用的延时栏
    *
@@ -7713,6 +7713,8 @@ ${str}`);
   smartHotNotes188() {
     return {
       "3.2.10": [
+        "※ 3.2.10-hot（修208 国色/断粮 check 溢出放宽：手牌溢出时，反正要弃的牌转乐/兵贴敌有正收益就用，不再因无懈值6得0分被留住）※",
+        "修208【大乔弃方片不用来乐敌人】：【国色】（以及断粮系 olduanliang / duanliang1 / sgduanliang）原版 check(card)=6−get.value(card)，无懈可击基准值 6 正好得 0 被当成不划算，1 血手牌溢出的角色宁可取消国色、把 ♦Q 无懈留到弃牌阶段扔掉。现在在 get.order 首次遇到这 4 个技能名时惰性包一层 check（幂等，只改运行时 lib.skill[x].check，不动 character/*.js 等热更清单外文件），只在同时满足以下条件才放宽：①出牌阶段手牌溢出 player.needsToDiscard()>0；②用弃牌阶段同一把尺 get.useful 排序，这张牌排不进能留下的前 N 张（N=getHandcardLimit，即本来就要被弃掉的那批；无懈♦Q 排第2、上限1 → 符合；桃♦排第1 → 不符合，不放宽）；③有能贴的敌人：player.canUse(vcard,p)（自带判定区/兵粮距离限制）且态度 < −0.5，并且 smartDelayLethalTarget 不让位（这回合能直接打死可贴目标就不贴）。满足时只要这张牌转成乐/兵对某个可贴敌人的 get.effect 有正收益，就返回 6（在多张同花色牌里优先被用掉）；试算期间静音 smartBump 与 trace 记录，其它任何情况原样返回原版 check 结果。",
         "※ 3.2.10-hot（修207 打未定记忠加前提：打主公的效益高过打未定目标才算忠向，反贼打曹丕这类低收益主公不再被误判成忠）※",
         "修207【郭嘉打孙权被误判成忠、袁绍被误认内奸】：修205「打未定默认记忠」加前提——出牌瞬间用 AI 自己的 get.effect 记下“这张牌打主公的效益”与“打该未定目标的效益”，只有打主效益＞打未定效益（＝放着更赚的主公不打、转打未定）才记忠向；打主效益不高于打未定、或当时根本打不到主公，这一手说明不了立场，不记方向（中性，不触发逆转计数）。修复曹丕当主公（反贼打他收益低过打未知）时郭嘉第1轮火攻/连拆孙权被记成忠向、全桌把他当忠队友，孙坚与郭嘉互殴、孙权被打还把他当队友的问题；袁绍顺手牵羊未定孙权也不再被记成忠向，杀主就是纯反贼，不会被任命成“当前内奸”；徐晃贴未定董卓的兵粮同样不再凭空得忠向。",
         "※ 3.2.10-hot（修206 换武器看射程收益：该换长武器时先装再出杀，连弩不再被0态度路人撑虚高）※",
@@ -13902,9 +13904,9 @@ ${str}`);
       }
       return rs;
     };
-    // 修195/197/199/200/201/205/206/207：缓存规则升级；修207升到207（打未定记忠加“打主效益更高”前提）清一次旧缓存。
-    if (game && game._smartActDir195 !== 207) {
-      game._smartActDir195 = 207;
+    // 修195/197/199/200/201/205/206/207/208：缓存规则升级；修208升到208（国色/断粮 check 溢出放宽）清一次旧缓存。
+    if (game && game._smartActDir195 !== 208) {
+      game._smartActDir195 = 208;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
@@ -14716,9 +14718,9 @@ ${str}`);
       game._smartActDir151 = {};
       game._smartIdEng = null;
     }
-    // 修195/200/201/205/206/207：身份简化后同步守卫到207，旧缓存清一次按新口径重放并定格。
-    if (game && game._smartActDir195 !== 207) {
-      game._smartActDir195 = 207;
+    // 修195/200/201/205/206/207/208：身份简化后同步守卫到208，旧缓存清一次按新口径重放并定格。
+    if (game && game._smartActDir195 !== 208) {
+      game._smartActDir195 = 208;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
@@ -17805,6 +17807,7 @@ ${str}`);
    */
   /** 规则触发计数：每局挂在 game 上，换局自动清零，导出日志时汇总 */
   smartBump(key) {
+    if (get._smartNoBump208 === true) return;
     if (typeof game === "undefined" || !game) return;
     if (!game._smartGuardCount) game._smartGuardCount = {};
     game._smartGuardCount[key] = (game._smartGuardCount[key] || 0) + 1;
@@ -19488,7 +19491,143 @@ ${str}`);
     if (ok) game._smartUndoHooked = true;
     return ok;
   }
+  /**
+   * 修208（用户口径）：【国色】【断粮】这类「把牌当乐不思蜀 / 兵粮寸断」的转化技能，原版挑牌门槛是
+   * check(card) = 6 − get.value(card)，无懈可击基准值 6 正好得 0 → 被当成不划算，1 血手牌溢出的黄月英
+   * 于是把 无懈♦Q 留住、国色被取消，最后弃牌阶段把 ♦Q 无懈弃掉。
+   * 只在这张牌「反正要弃」时按收益放宽：
+   *   ① 出牌阶段手牌溢出：player.needsToDiscard() > 0；
+   *   ② 用弃牌阶段同一把尺 get.useful 排序，这张牌排不进能留下的前 N 张（N = getHandcardLimit）；
+   *   ③ 有能贴的敌人（player.canUse(vcard,p) 自带判定区 / 兵粮距离限制、态度 < −0.5），
+   *      且 smartDelayLethalTarget 不让位（这回合能直接打死可贴目标就不贴）；
+   *   满足且转成乐 / 兵对某个可贴敌人的 get.effect > 0 → 返回 6（在多张同花色牌里优先被用掉）。
+   * 其它任何情况原样返回原版结果。只包运行时 lib.skill[x].check，不改 character/*.js。
+   * 幂等：首次在 get.order 遇到该技能名时惰性包一层，已包过（_smart208）直接跳过。
+   */
+  smartEnsureDelayViewAsCheck208(skill) {
+    try {
+      if (typeof skill !== "string" || !skill) return;
+      const info = lib.skill && lib.skill[skill];
+      if (!info || typeof info.check !== "function" || info.check._smart208) return;
+      const va = info.viewAs;
+      if (!va || typeof va !== "object" || (va.name !== "lebu" && va.name !== "bingliang")) return;
+      if (info.trigger || info.filterTarget) return;
+      const orig = info.check;
+      const wrapped = function (card) {
+        let base;
+        try {
+          base = orig.apply(this, arguments);
+        } catch (e208a) {
+          base = 0;
+        }
+        try {
+          if (lib.smartAI === false) return base;
+          if (get._smartDelayCheck208 === true) return base;
+          if (!card || typeof card !== "object" || !card.name) return base;
+          const player = (_status.event && _status.event.player) || get.player();
+          if (!player || typeof player.needsToDiscard !== "function") return base;
+          if (!(player.needsToDiscard() > 0)) return base;
+          if (get.position(card) !== "h") return base;
+          let limit = 0;
+          try {
+            limit = typeof player.getHandcardLimit === "function" ? player.getHandcardLimit() : player.hp;
+          } catch (e208b) {
+            limit = player.hp;
+          }
+          limit = Math.max(0, (limit || 0) + 0);
+          const hand = (player.getCards && player.getCards("h")) || [];
+          const rows = [];
+          const cardid = card.cardid;
+          for (const c208 of hand) {
+            let u208 = 0;
+            try {
+              u208 = get.useful(c208, player);
+              if (typeof u208 !== "number") u208 = 0;
+            } catch (e208c) {
+              try {
+                u208 = get.useful_raw(c208, player) || 0;
+              } catch (e208c2) {
+                u208 = 0;
+              }
+            }
+            rows.push({ c: c208, u: u208, hit: c208 === card || (c208 && cardid != null && c208.cardid === cardid) });
+          }
+          rows.sort((a, b) => b.u - a.u);
+          let idx208 = -1;
+          for (let i208 = 0; i208 < rows.length; i208++) {
+            if (rows[i208].hit) {
+              idx208 = i208;
+              break;
+            }
+          }
+          // 排进能留下的前 limit 张（或没找到这张牌）→ 不是“反正要弃”的那批 → 原版
+          if (idx208 < 0 || idx208 < limit) return base;
+          const vcard = get.autoViewAs({ name: va.name }, [card]);
+          const oldBump208 = get._smartNoBump208;
+          const oldTrace208 = get._smartNoTrace207;
+          const oldChk208 = get._smartDelayCheck208;
+          let best = 0;
+          try {
+            get._smartNoBump208 = true;
+            get._smartNoTrace207 = true;
+            get._smartDelayCheck208 = true;
+            // 这回合能直接打死可贴目标 → 让位，原版
+            let lethal = false;
+            try {
+              lethal = typeof get.smartDelayLethalTarget === "function" && get.smartDelayLethalTarget(player, vcard);
+            } catch (e208l) {
+              lethal = false;
+            }
+            if (lethal) return base;
+            for (const p208 of (game && game.players) || []) {
+              if (!p208 || p208 === player) continue;
+              if (typeof p208.isAlive === "function" && !p208.isAlive()) continue;
+              let att = 0;
+              try {
+                att = get.attitude(player, p208) || 0;
+              } catch (e208d) {
+                att = 0;
+              }
+              if (!(att < -0.5)) continue;
+              let can = false;
+              try {
+                can = !!player.canUse(vcard, p208);
+              } catch (e208e) {
+                can = false;
+              }
+              if (!can) continue;
+              let eff = 0;
+              try {
+                eff = get.effect(p208, vcard, player, player) || 0;
+              } catch (e208f) {
+                eff = 0;
+              }
+              if (eff > best) best = eff;
+            }
+          } finally {
+            get._smartNoBump208 = oldBump208;
+            get._smartNoTrace207 = oldTrace208;
+            get._smartDelayCheck208 = oldChk208;
+          }
+          if (best > 0) {
+            try {
+              get.smartBump("delayViewAsGo208");
+            } catch (e208g) {
+            }
+            return 6;
+          }
+        } catch (e208z) {
+        }
+        return base;
+      };
+      wrapped._smart208 = true;
+      wrapped._smartOrig208 = orig;
+      info.check = wrapped;
+    } catch (e208) {
+    }
+  }
   order(item, player = get.player() || game.me) {
+    if (typeof item === "string") get.smartEnsureDelayViewAsCheck208(item);
     let cache = CacheContext.requireCacheContext();
     var info = get.info(item);
     if (!info) {
@@ -22243,4 +22382,3 @@ try {
     }
   }
 } catch (e) {}
-
