@@ -1,20 +1,20 @@
 {
   "ver": "3.2.10",
-  "aiRev": "202",
-  "note": "3.2.10 热更（修202 同疾改目标按原目标记账/军师观星判定牌优先/五谷嵌套无懈按单目标得失；累计包含修201/200/199/198/197/196/195/194/193/192/191）",
-  "built": "2026-12-31 12:02:27",
+  "aiRev": "203",
+  "note": "3.2.10 热更（修203 技能基准排序不吃手牌阶段惩罚/按具体牌判断杀距离/残局AOE命中门槛按敌人数封顶；累计包含修202/201/200/199/198/197/196/195/194/193/192/191）",
+  "built": "2026-12-31 14:55:58",
   "files": {
     "noname/get/index.js": {
-      "sha256": "b220cd4c27f9564cb13e40b7769be3a1339cbc9e6a1698481ade93b8f5e2c1d1",
-      "size": 982902
+      "sha256": "4b5af44bb1958e928bd3a8ab8c3bcfec711c654fb1f8ee9aca2b71d7b1d8d758",
+      "size": 985419
     },
     "noname/get/audio.js": {
       "sha256": "915f03c5943631a9945f1f8a2b9af536f9f3caa8ed339782e5aadb1e4a0f9fa9",
       "size": 13239
     },
     "game/update.js": {
-      "sha256": "169bdba61614854d038cdd6b205fce1776c927fa679d8d545f884f28e3015b3d",
-      "size": 53252
+      "sha256": "c30ddce4eed6b929aa4925abb7b5dc573a8ccede5e9daaf4973e596db36eaeb3",
+      "size": 54208
     },
     "card/standard.js": {
       "sha256": "7cfde460c20db0dfe88e6753af72bd84afad5cf22b1a99eaff02b50cd795a9f8",

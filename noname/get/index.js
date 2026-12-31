@@ -21,7 +21,7 @@ class Get {
   promises = new Promises();
   Audio = Audio;
   /** 修185：实际加载的 get/index.js 代码修订号；日志/热更面板直接显示，避免把版本号当代码指纹 */
-  smartAICodeRev = "202";
+  smartAICodeRev = "203";
   /**
    * 获取一张延时锦囊牌实际占用的延时栏
    *
@@ -7596,6 +7596,8 @@ ${str}`);
   smartHotNotes188() {
     return {
       "3.2.10": [
+        "※ 3.2.10-hot（修203 技能基准排序不吃手牌阶段惩罚、残局 AOE 命中门槛按敌人数封顶）※",
+        "修203【太史慈天义/张角残局万箭】：①get.smartOrderBonus/smartOrderMemoryBonus 只对真实手牌 Card 生效，技能 ai.order 用 {name:\"sha\"} 这类虚拟牌查基准排序时不再叠加本回合“够不着敌人就 −6”等加减分，太史慈无敌人可杀时【天义】恢复 2.2 正常发动拼点消耗敌手牌；②smartFoeLevel 判断【杀】是否够得着时改按具体牌 lib.filter.targetInRange 判断，识别天义2等无距离限制修正，拼赢后能正常出杀；③smartAoeNet 的命中人数门槛从固定 1.5 改为按非友方存活目标数封顶（1 个敌人要求无懈前原始命中≥1，2 个及以上仍 1.5），净收益仍乘无懈因子并保留原己方损失/主公危险/收益≥6 条件，修复张角残局单挑曹丕时万箭净收益 +130 仍被拦。",
         "※ 3.2.10-hot（修202 身份记账按出牌原目标、军师观星判定牌优先、五谷嵌套无懈按单目标得失）※",
         "修202【同疾改目标/军师观星/五谷嵌套无懈】：①同疾、流离等改目标不再污染身份引擎：记录出牌声明时原始目标快照，同疾改目标后按原目标记行为，被转移目标的伤害不重复反向记账，修复邓艾杀郭嘉被袁术同疾改成杀袁术而误判忠。②特殊身份主公技【军师】观星 AI：按判定区解决顺序逐张给剩余牌堆选最佳判定牌放牌堆顶，价值>5 的牌用 push 排在判定牌之后，不再 unshift 到判定牌前面，修复孙亮闪电被♠2八卦阵顶掉判定牌劈死。③五谷/桃园嵌套无懈按“这一次被无懈目标”的原效果得失计算（get.effect 含态度），不再拿整张五谷全部目标净值，也不写“目标是己方就不出无懈”硬编码；smartWuxieGroup 五谷排位加成与修112统一为仅掉血敌人生效，修复孙策反无懈自家荀彧五谷。",
         "※ 3.2.10-hot（修201 身份认定简化：忠反只看最后一次行为，唯一当前内奸按逆转次数换位）※",
@@ -9529,7 +9531,7 @@ ${str}`);
       } catch (e) {
       }
       lines.push(`【AOE 判定明细】（候选级记录：被 AOE 净收益闸门拦下的候选也列在这里，净<0 基本都是拦下的那一下，不代表已经打出去）`);
-      for (const a of aoeDbg) lines.push(`  第${a.round}轮 ${a.who} 的${get.translation(a.card)}：敌命中${a.eHits} 己命中${a.aHits} 敌方收益${Math.round(a.enemy * 10) / 10} 己方损失${Math.round(a.ally * 10) / 10} 净${Math.round(a.net * 10) / 10}`);
+      for (const a of aoeDbg) lines.push(`  第${a.round}轮 ${a.who} 的${get.translation(a.card)}：敌命中${a.eHits}${a.eHitsRaw != null ? `（原始${a.eHitsRaw}，敌目标${a.eTargets}）` : ""} 己命中${a.aHits} 敌方收益${Math.round(a.enemy * 10) / 10} 己方损失${Math.round(a.ally * 10) / 10} 净${Math.round(a.net * 10) / 10}`);
     }
     lines.push(`【团体牌自检】五谷丰登/桃园结义 净亏 ${groupHits.length} 条（己方受益人数少于敌方即为亏）`);
     for (const h of groupHits.slice(0, 10)) lines.push("  !" + h);
@@ -12235,7 +12237,7 @@ ${str}`);
    * 阵营视角的“有没有真敌人可打”：2=有敌方阵营可打，1=只剩内奸可打，0=谁都打不到。
    * 用来在“打不到人”的时候压掉无意义的攻击牌，避免 AI 随便找个目标乱杀。
    */
-  smartFoeLevel(player, needRange) {
+  smartFoeLevel(player, needRange, card) {
     if (!game || !game.players || !player) return 2;
     const others = [];
     for (const p of game.players.concat(game.dead || [])) {
@@ -12252,7 +12254,12 @@ ${str}`);
         if (needRange) {
           let inRange = true;
           try {
-            inRange = typeof player.inRange === "function" ? player.inRange(p) : true;
+            // 修203：按具体牌判断距离，识别天义2等 targetInRange 修正；无 card 时退回角色攻击范围。
+            if (card && lib.filter && typeof lib.filter.targetInRange === "function") {
+              inRange = lib.filter.targetInRange(card, player, p);
+            } else {
+              inRange = typeof player.inRange === "function" ? player.inRange(p) : true;
+            }
           } catch (e) {
             inRange = true;
           }
@@ -13771,8 +13778,8 @@ ${str}`);
       return rs;
     };
     // 修195/197/199/200/201：缓存规则升级；修201身份只看最后一条行为、rev只用于唯一内奸换位，清一次旧缓存。
-    if (game && game._smartActDir195 !== 202) {
-      game._smartActDir195 = 202;
+    if (game && game._smartActDir195 !== 203) {
+      game._smartActDir195 = 203;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
@@ -14565,8 +14572,8 @@ ${str}`);
       game._smartIdEng = null;
     }
     // 修195/200/201：身份简化后同步守卫到201，旧缓存清一次按新口径重放并定格。
-    if (game && game._smartActDir195 !== 202) {
-      game._smartActDir195 = 202;
+    if (game && game._smartActDir195 !== 203) {
+      game._smartActDir195 = 203;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
@@ -17610,6 +17617,9 @@ ${str}`);
    */
   smartOrderMemoryBonus(card, player) {
     if (lib.smartAI === false || !game || !game.players || !player || !card || typeof card !== "object") return 0;
+    // 修203：只对真实手牌 Card 生效。技能 ai.order 里常拿 {name:"sha"} 这类 VCard 查基准排序，
+    // 不能把当前回合手牌/距离的加减分带进技能自身 order（如天义 get.order({name:"sha"})-1 被连带压成负分）。
+    if (get.itemtype(card) !== "card") return 0;
     const name = card.name;
     const counter = { sha: "shan", wanjian: "shan", juedou: "sha", nanman: "sha", huogong: null };
     if (!(name in counter)) return 0;
@@ -18138,13 +18148,15 @@ ${str}`);
   smartOrderBonus(card, player) {
     if (lib.smartAI === false) return 0;
     if (typeof card !== "object" || !player || !player.getCards) return 0;
+    // 修203：同上，技能 AI 用虚拟牌查基准 order 时不叠加本回合手牌的阶段加减分。
+    if (get.itemtype(card) !== "card") return 0;
     const hand = player.getCards("h");
     if (!hand || !hand.length) return 0;
     const aggressive = ["sha", "juedou", "huogong", "guohe", "shunshou", "jiedao", "nanman", "wanjian", "luanwu", "bingliang", "lebu", "qizha"];
     const isAoeName = card.name === "nanman" || card.name === "wanjian" || card.name === "luanwu";
     if (aggressive.indexOf(card.name) >= 0 && !isAoeName && get.smartFoeLevel) {
       const needRange = card.name === "sha";
-      const lv = get.smartFoeLevel(player, needRange);
+      const lv = get.smartFoeLevel(player, needRange, card);
       if (!needRange && (card.name === "lebu" || card.name === "bingliang") && get.smartFoeLevel(player, true) === 0) {
         get.smartBump("delayFree");
       }
@@ -18236,6 +18248,8 @@ ${str}`);
                 who: player.name,
                 card: card.name,
                 eHits: net && net.eHits,
+                eHitsRaw: net && net.eHitsRaw,
+                eTargets: net && net.eTargets,
                 aHits: net && net.aHits,
                 net: net && net.net,
                 enemy: net && net.enemy,
@@ -18435,7 +18449,7 @@ ${str}`);
    * 用 _status._smartAoeCalc 挡住 get.effect → get.order → 这里的递归。
    */
   smartAoeNet(card, player) {
-    const res = { ok: false, net: 0, enemy: 0, ally: 0, zhu: 0, eHits: 0, aHits: 0 };
+    const res = { ok: false, net: 0, enemy: 0, ally: 0, zhu: 0, eHits: 0, eHitsRaw: 0, eTargets: 0, aHits: 0 };
     if (lib.smartAI === false || !game || !card || !player) return res;
     if (typeof _status === "undefined" || !game.players) return res;
     if (_status._smartAoeCalc) return res;
@@ -18485,6 +18499,7 @@ ${str}`);
         // 修97：att≈0 是"还没看清"，不是自己人。过去一律走 ally 分支，把满场路人算成己方掉血，
         // 南蛮/万箭的净收益就永远是 −60/−80，主忠一张 AOE 都不敢放（关羽两轮南蛮被拦）。
         if (att < -0.4) {
+          res.eTargets++;
           res.eHits += risk;
           eW += risk * (p.hp <= 2 ? 1.6 : p.hp <= 3 ? 1.2 : 1);
           if (eff > 0) res.enemy += eff;
@@ -18500,6 +18515,7 @@ ${str}`);
         } else {
           // 修131：身份未明不等于自己人。原来只记 nHits，敌命中不算，主忠对着四个"还没看清"的反贼
           // 放 AOE 时敌命中恒 0、净收益永远为负。现在按 0.7 权重计入敌命中与敌方收益。
+          res.eTargets++;
           res.nHits = (res.nHits || 0) + risk;
           res.eHits += risk * 0.7;
           if (eff > 0) res.enemy += eff * 0.7;
@@ -18507,11 +18523,16 @@ ${str}`);
         }
       }
       const wuxieFactor = 1 - enemyWuxie * 0.5;
+      // 修203：命中人数门槛按无懈前的原始期望命中判断；结算净收益仍乘无懈因子。
+      res.eHitsRaw = res.eHits;
       res.eHits *= wuxieFactor;
       res.enemy *= wuxieFactor;
       const deathCost = allyDeath * 12;
       res.allyDeath = allyDeath;
-      res.ok = !allyDanger && res.eHits >= 1.5 && res.enemy >= res.ally + deathCost + 4 && res.enemy >= 6;
+      // 修203：残局只剩 1 个敌人时，eHits 上限就是 1（乘无懈因子后还可能低于 1），固定 >=1.5 永远过不了；
+      // 门槛改为按非友方存活目标数封顶：1 个敌人要求原始命中>=1，2 个及以上仍保持 1.5。
+      const needHits = Math.min(1.5, Math.max(1, res.eTargets));
+      res.ok = !allyDanger && res.eHitsRaw >= needHits && res.enemy >= res.ally + deathCost + 4 && res.enemy >= 6;
     } finally {
       _status._smartAoeCalc = false;
     }
