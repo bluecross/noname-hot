@@ -21,7 +21,7 @@ class Get {
   promises = new Promises();
   Audio = Audio;
   /** 修185：实际加载的 get/index.js 代码修订号；日志/热更面板直接显示，避免把版本号当代码指纹 */
-  smartAICodeRev = "212";
+  smartAICodeRev = "213";
   /**
    * 获取一张延时锦囊牌实际占用的延时栏
    *
@@ -7786,6 +7786,8 @@ ${str}`);
   smartHotNotes188() {
     return {
       "3.2.10": [
+        "※ 3.2.10-hot（修213 修正借刀杀人弃牌口径：弃掉的借刀没指定被杀目标，只按被借刀人 B（有武器、合法可被借刀）算落点，方向照弃牌反向取证）※",
+        "修213【弃掉的借刀哪来的被杀目标】：修212 给借刀杀人弃牌枚举(被借刀人 B, 被杀目标 C)合法对是错的——牌没用出去就没有 C。现在弃掉的借刀只按被借刀人 B 算：B 有武器且是借刀合法目标就进入 reach，之后走原有弃牌方向规则（落点主/忠→pro、落点反→anti、B 未定→半分）；「主公够得着却弃攻击牌」也简化为主公自己能不能当被借刀人。典韦本局结果不变（唯一合法 B 是带雌雄剑的曹丕=主 → 记 pro）。行为缓存升到213，旧缓存清一次按新口径重放定格。",
         "※ 3.2.10-hot（修212 弃借刀杀人/突袭没记忠：借刀弃牌入弃牌方向取证（被杀目标已定按想杀谁、未定按想抢被借刀人武器）；技能夺牌键归一 pN；突袭当时主有手牌却偷未定→记忠）※",
         "修212【典韦弃借刀杀人没记忠、张辽突袭郭嘉许攸没记忠】：①弃牌方向取证名单（ddNames152 与「主公够得着却弃攻击牌」atkMain）补上借刀杀人 jiedao；合法对 (被借刀人 B, 被杀目标 C) 在弃牌时枚举存进 smartDiscDir.jpair，状态机结算时按用户口径定方向：C 已定性→按「想杀 C」算（C 主/忠→pro、C 反→anti），C 未定→按「想抢 B 的武器」算（B 主/忠→anti、B 反→pro、B 也未定→半分）；②技能夺牌 _smartTheftDir 的 thiefKey/victimKey 改用 smartIdKey（\"p\"+playerid），修掉原来存 playerid 与 acts151/labNow 的 pN 键对不上、条目落不到人头的 bug；③日志钩子遇到「发动了【突袭】」拍快照（发动者、目标名单、当时主公手牌数），夺牌配对时：若发动瞬间主公手里有牌（突袭合法目标）却不在目标名单、被夺者身份未定，该条按 pro（表忠）入身份行为序列；夺主忠→anti、夺已定反→pro 不变。行为缓存升到212，旧缓存清一次按新口径重放定格。",
         "※ 3.2.10-hot（修211 顺手/兵粮等控制牌补可达快照：放着已定反不打改打未定→记表反；技能夺牌修复 gain 配对；驱虎范围内没有正收益目标不出）※",
@@ -11592,7 +11594,7 @@ ${str}`);
       }
       if (Object.keys(ddSet152).length && game.players && !skip158 && !hitMain159) {
         const reach152 = [];
-        const jpair212 = [];
+        let jdReach212 = 0;
         for (const q152 of game.players) {
           if (!q152 || q152 === player) continue;
           if (typeof q152.isAlive === "function" && !q152.isAlive()) continue;
@@ -11606,6 +11608,14 @@ ${str}`);
             if (!ok152 && (ddSet152.guohe || ddSet152.shunshou)) {
               if (typeof player.distanceTo === "function" && player.distanceTo(q152) <= 1 && typeof q152.countCards === "function" && q152.countCards("he") > 0) ok152 = true;
             }
+            // 修213（用户口径修正）：弃掉的借刀杀人根本没机会指定被杀目标 C（牌没用出去，没有 C），
+            // 所以只按「被借刀人 B」算——B 有武器、合法可被借刀，就是这张弃牌唯一确定的落点（想抢 B 的武器/借 B 的刀）。
+            if (!ok152 && ddSet152.jiedao) {
+              if (lib && lib.card && lib.card.jiedao && typeof lib.card.jiedao.filterTarget === "function" && lib.card.jiedao.filterTarget({ name: "jiedao", isCard: true }, player, q152)) {
+                ok152 = true;
+                jdReach212 = 1;
+              }
+            }
           } catch (x152) {
           }
           if (ok152) {
@@ -11613,36 +11623,13 @@ ${str}`);
             }
           }
         }
-        // 修212（用户口径）：借刀杀人弃牌取证——方向按「指定的被杀目标」算：被杀目标已定性就记「想杀他」；
-        // 被杀目标还没定性，就按「想抢被借刀人（武器持有者）的武器」算，记到被借刀人头上。
-        // 合法性条件：B 有武器且是借刀的合法目标；C 在 B 攻击范围内且能被 B 杀。
-        // 这里只把 (B,C) 合法对存下来，最终用 C 还是 B 由身份状态机按当时 labNow 现算（见 calcPlaced151）。
-        if (ddSet152.jiedao && lib && lib.card && lib.card.jiedao && typeof lib.card.jiedao.filterTarget === "function") {
-          const jdCard212 = { name: "jiedao", isCard: true };
-          const shaCard212 = { name: "sha", isCard: true };
-          for (const b212 of game.players) {
-            if (!b212 || b212 === player) continue;
-            if (typeof b212.isAlive === "function" && !b212.isAlive()) continue;
-            let okB212 = false;
-            try { okB212 = lib.card.jiedao.filterTarget(jdCard212, player, b212); } catch (x212b) { okB212 = false; }
-            if (!okB212) continue;
-            for (const c212 of game.players) {
-              if (!c212 || c212 === b212 || c212 === player) continue;
-              if (typeof c212.isAlive === "function" && !c212.isAlive()) continue;
-              let okC212 = false;
-              try { okC212 = b212.inRange(c212) && lib.filter.targetEnabled(shaCard212, b212, c212); } catch (x212c) { okC212 = false; }
-              if (!okC212) continue;
-              try { jpair212.push({ b: get.smartIdKey(b212), c: get.smartIdKey(c212) }); } catch (x212k) { }
-            }
-          }
-        }
-        if (reach152.length || jpair212.length) {
+        if (reach152.length) {
           const arr152 = player.storage.smartDiscDir || (player.storage.smartDiscDir = []);
-          arr152.push({ h: (_status && _status.globalHistory ? _status.globalHistory.length : 0), r: (game && game.roundNumber) || 0, reach: reach152, jpair: jpair212, names: Object.keys(ddSet152) });
+          arr152.push({ h: (_status && _status.globalHistory ? _status.globalHistory.length : 0), r: (game && game.roundNumber) || 0, reach: reach152, names: Object.keys(ddSet152) });
           if (arr152.length > 30) arr152.shift();
           try { get.smartBump("discDir152"); } catch (x152) {
           }
-          if (jpair212.length) { try { get.smartBump("discJiedao212"); } catch (x212j) { } }
+          if (jdReach212) { try { get.smartBump("discJiedao212"); } catch (x212j) { } }
         }
       } else if (hitMain159 && Object.keys(ddSet152).length) {
         try { get.smartBump("discHitMainSkip159"); } catch (x159) {
@@ -11723,34 +11710,11 @@ ${str}`);
                 }
                 if (d55 <= 1 && ok55s) atkMain.push(nm);
               } else if (nm === "jiedao") {
-                // 修212：借刀杀人按「想杀谁/抢谁武器」判定能否算到主公头上——
-                // 被杀目标 C 是主公 → 算；C 未定且被借刀人 B 是主公 → 按想抢主公武器算。
+                // 修213：弃掉的借刀没有指定被杀目标，只按被借刀人算——主公自己就是合法被借刀人（有武器、能借刀）时算「够得着主」。
                 let jdHit212 = false;
                 try {
-                  const jdCard212 = { name: "jiedao", isCard: true };
-                  const shaCard212 = { name: "sha", isCard: true };
                   if (lib && lib.card && lib.card.jiedao && typeof lib.card.jiedao.filterTarget === "function") {
-                    for (const b212 of game.players || []) {
-                      if (!b212 || b212 === player) continue;
-                      if (typeof b212.isAlive === "function" && !b212.isAlive()) continue;
-                      let okB212 = false;
-                      try { okB212 = lib.card.jiedao.filterTarget(jdCard212, player, b212); } catch (x212b) { okB212 = false; }
-                      if (!okB212) continue;
-                      for (const c212 of game.players || []) {
-                        if (!c212 || c212 === b212 || c212 === player) continue;
-                        if (typeof c212.isAlive === "function" && !c212.isAlive()) continue;
-                        let okC212 = false;
-                        try { okC212 = b212.inRange(c212) && lib.filter.targetEnabled(shaCard212, b212, c212); } catch (x212c) { okC212 = false; }
-                        if (!okC212) continue;
-                        const cKnown212 = c212 === game.zhu || c212.identity === "zhu" || c212.identityShown || (typeof c212.isAlive === "function" && !c212.isAlive());
-                        if (cKnown212) {
-                          if (c212 === game.zhu || c212.identity === "zhu") { jdHit212 = true; break; }
-                        } else if (b212 === game.zhu || b212.identity === "zhu") {
-                          jdHit212 = true; break;
-                        }
-                      }
-                      if (jdHit212) break;
-                    }
+                    jdHit212 = !!lib.card.jiedao.filterTarget({ name: "jiedao", isCard: true }, player, game.zhu);
                   }
                 } catch (x212jd) { jdHit212 = false; }
                 if (jdHit212) atkMain.push(nm);
@@ -14040,9 +14004,9 @@ ${str}`);
       }
       return rs;
     };
-    // 修195/197/199/200/201/205/206/207/208/209/210/211/212：缓存规则升级；修212升到212（借刀杀人弃牌取证、突袭越主表忠、夺牌键归一）清一次旧缓存。
-    if (game && game._smartActDir195 !== 212) {
-      game._smartActDir195 = 212;
+    // 修195/197/199/200/201/205/206/207/208/209/210/211/212/213：缓存规则升级；修213升到213（借刀杀人弃牌只按被借刀人 B 算，不再假想被杀目标 C）清一次旧缓存。
+    if (game && game._smartActDir195 !== 213) {
+      game._smartActDir195 = 213;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
@@ -14729,15 +14693,6 @@ ${str}`);
             if (!tk152 || tk152 === keyOf(p152)) continue;
             acts151.push({ a: keyOf(p152), t: tk152, k: "disc", g: gid152, ord: ord152 });
           }
-          // 修212：借刀杀人弃牌的 (被借刀人 B, 被杀目标 C) 合法对。
-          // t 先放 C，alt 放 B；状态机结算时：C 已定性→按杀 C 算，C 未定→按抢 B 武器算。
-          if (rec152.jpair && rec152.jpair.length) {
-            for (const jp152 of rec152.jpair) {
-              if (!jp152 || !jp152.c || !jp152.b) continue;
-              if (jp152.c === keyOf(p152)) continue;
-              acts151.push({ a: keyOf(p152), t: jp152.c, alt: [jp152.b], jd212: 1, k: "disc", g: gid152, ord: ord152 });
-            }
-          }
         }
       }
       // 修193a：把运行时记下的节命给牌（help）并入同一行为序列；状态机按目标身份自动给 pro/anti。
@@ -14915,9 +14870,9 @@ ${str}`);
       game._smartActDir151 = {};
       game._smartIdEng = null;
     }
-    // 修195/200/201/205/206/207/208/209/210/211/212：身份简化后同步守卫到212（修212：借刀杀人弃牌取证、突袭越主表忠、夺牌键归一），旧缓存清一次按新口径重放并定格。
-    if (game && game._smartActDir195 !== 212) {
-      game._smartActDir195 = 212;
+    // 修195/200/201/205/206/207/208/209/210/211/212/213：身份简化后同步守卫到213（修213：借刀杀人弃牌只按被借刀人 B 算，不再假想被杀目标 C），旧缓存清一次按新口径重放并定格。
+    if (game && game._smartActDir195 !== 213) {
+      game._smartActDir195 = 213;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
@@ -14955,13 +14910,7 @@ ${str}`);
         if (skipUnknown177(a153)) continue;
         if (!Object.prototype.hasOwnProperty.call(discOwner153, a153.g)) discOwner153[a153.g] = a153.a;
         discEligible177[a153.g] = 1;
-        // 修212（用户口径）：借刀杀人弃牌——被杀目标 C 已定性就按「想杀 C」算；C 未定就改按「想抢被借刀人 B 的武器」算。
-        let tkUse153 = a153.t;
-        if (a153.jd212 && a153.alt && a153.alt.length) {
-          const ck153 = tkUse153 === zk151 ? "zhu" : (labNow[tkUse153] || "");
-          if (ck153 !== "zhu" && ck153 !== "zhong" && ck153 !== "fan") tkUse153 = a153.alt[0];
-        }
-        const lt153 = tkUse153 === zk151 ? "zhu" : (labNow[tkUse153] || "");
+        const lt153 = a153.t === zk151 ? "zhu" : (labNow[a153.t] || "");
         if (lt153 !== "zhu" && lt153 !== "zhong" && lt153 !== "fan") continue;
         discKnown153[a153.g] = 1;
         const c153 = (lt153 === "zhu" || lt153 === "zhong") ? "pro" : "anti";
