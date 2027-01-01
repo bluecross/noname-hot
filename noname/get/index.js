@@ -21,7 +21,7 @@ class Get {
   promises = new Promises();
   Audio = Audio;
   /** 修185：实际加载的 get/index.js 代码修订号；日志/热更面板直接显示，避免把版本号当代码指纹 */
-  smartAICodeRev = "216";
+  smartAICodeRev = "4.0.8";
   /**
    * 获取一张延时锦囊牌实际占用的延时栏
    *
@@ -7158,6 +7158,25 @@ ${str}`);
       get.smartInitGanglie199();
     } catch (e199l) {
     }
+    try {
+      get.smartInitLedger217();
+    } catch (e217l) {
+    }
+    // 4.0.0：巧变等「移动场上一张牌」改由 moveCard 结算收尾当场落账（A 把 B 的装备/判定牌移给 C）。
+    try {
+      get.smartInitMoveCard400();
+    } catch (e400l) {
+    }
+    // 4.0.0：缔盟换牌结算收尾按净得牌方当场落账（鲁肃让谁净得牌，就是鲁肃在帮谁）。
+    try {
+      get.smartInitDimeng400();
+    } catch (e400dl) {
+    }
+    // 4.0.0：好施/缔盟等可选固定受益技能「能帮却选择不发动」的当场定格反向证据。
+    try {
+      get.smartInitDecline400();
+    } catch (e400cl) {
+    }
     const d = _status.smartDebug || (_status.smartDebug = { items: [], events: [] });
     if (!d.flow) d.flow = [];
     let text = "";
@@ -7212,6 +7231,15 @@ ${str}`);
           const hKey177 = (_status.globalHistory || []).length;
           const tl165 = game._smartTurnLog || (game._smartTurnLog = {});
           tl165[hKey177] = get.smartIdKey(tp165);
+          // 修217阶段5.3：回合开始（谁、对应轮记录下标 h）双写入账；同一 h 只记一条，与 _smartTurnLog 的键数对齐。
+          try {
+            const kr217t = get.smartIdKey(tp165);
+            const led217t = game._smartTurnLedgerRec217 || (game._smartTurnLedgerRec217 = {});
+            if (!led217t[hKey177]) {
+              const rec217t = get.smartLedgerEntry({ round: round || 0, actor: kr217t, kind: "turnStart", snap: { h: hKey177 } });
+              if (rec217t) led217t[hKey177] = rec217t;
+            }
+          } catch (x217ts) { }
           game._smartTurnCur = get.smartIdKey(tp165);
           game._smartTurnUseSeen = "";
           // 修177/178（用户口径）：记下回合开始这一刻的已知身份快照。
@@ -7244,6 +7272,22 @@ ${str}`);
                 pz: plan177q.zhong || 0, pf: plan177q.fan || 0, pn: plan177q.nei || 0,
                 actorUnknown: !!actorUnknown177q, skipUnknown: skip177q
               };
+              // 修217阶段5.3：回合开始那一刻的身份名额快照（已知身份、忠反内已占与配额、是否“差一人满额”要跳过未定者）
+              // 双写入账，同一 h 只记一条。这是“事发定格”的公开信息，后面谁翻牌都不改它。
+              try {
+                const led217q = game._smartQuotaLedgerRec217 || (game._smartQuotaLedgerRec217 = {});
+                if (!led217q[hKey177]) {
+                  const rec217q = get.smartLedgerEntry({
+                    round: round || 0, actor: actorKey177q, kind: "quotaSnap",
+                    snap: {
+                      h: hKey177, known: known177q, zc: zc177q, fc: fc177q, nc: nc177q,
+                      pz: plan177q.zhong || 0, pf: plan177q.fan || 0, pn: plan177q.nei || 0,
+                      actorUnknown: !!actorUnknown177q, skipUnknown: skip177q
+                    },
+                  });
+                  if (rec217q) led217q[hKey177] = rec217q;
+                }
+              } catch (x217qs) { }
             }
           } catch (x177q) { }
         }
@@ -7364,6 +7408,23 @@ ${str}`);
           return [];
         })() });
         if (us165.length > 1200) us165.shift();
+        // 修217阶段5.2：出牌瞬间快照（reach 可达目标 / own 回合归属 / targets 声明目标 / added 借刀被杀目标 /
+        // linked 连环状态）当场双写进账本；随后的 effZhu/effTgt 公共刻度在同一对象上补写（同一 snap 引用）。
+        try {
+          const sn217u = us165[us165.length - 1];
+          if (sn217u && !sn217u._smartLedgerRec217) {
+            const recU217 = get.smartLedgerEntry({
+              round: sn217u.r || round || 0,
+              actor: sn217u.a, kind: "useSnap", card: sn217u.card,
+              snap: {
+                h: sn217u.h, r: sn217u.r, own: sn217u.own || "",
+                reach: sn217u.reach || [], targets: sn217u.targets || [], added: sn217u.added || [],
+                linked: sn217u.linked || {},
+              },
+            });
+            if (recU217) sn217u._smartLedgerRec217 = recU217;
+          }
+        } catch (x217us) { }
         // 修207（用户口径）：修205「打未定默认记忠」要加前提——只有当时「打主公的效益 > 打未定目标的效益」才记忠向。
         // 在出牌瞬间用 get.effect 记下：这张牌打主公的效益（effZhu，当时打不到为 null）、
         // 打各个目标的效益（effTgt），身份状态机据此决定「打未定」算不算立场。
@@ -7443,6 +7504,11 @@ ${str}`);
             sn207.effZhu = Object.prototype.hasOwnProperty.call(eff207, zk207) ? eff207[zk207] : null;
             sn207.effTgt = eff207;
             sn207.effView210 = "pub";
+            // 修217阶段5.2：公共刻度（打主效益 effZhu / 打各目标效益 effTgt）补写进同一条 useSnap 账目。
+            try {
+              const rc217e = sn207._smartLedgerRec217;
+              if (rc217e && rc217e.snap) { rc217e.snap.effZhu = sn207.effZhu; rc217e.snap.effTgt = eff207; rc217e.snap.effView = "pub"; }
+            } catch (x217ue) { }
           }
         } catch (x207s) { }
       }
@@ -7466,6 +7532,11 @@ ${str}`);
                 const cmap165 = { "杀": "sha", "火杀": "huosha", "雷杀": "leisha", "冰杀": "bingsha", "决斗": "juedou" };
                 li165.push({ h: (_status.globalHistory || []).length, r: round, a: get.smartIdKey(ap165), card: cmap165[bm165[3]] || "sha" });
                 if (li165.length > 600) li165.shift();
+                // 修217阶段5.3：流离记录（谁对谁出的杀/决斗被流离走了）双写入账。
+                try {
+                  const li217 = li165[li165.length - 1];
+                  if (li217) get.smartLedgerEntry({ round: li217.r || round || 0, actor: li217.a, kind: "liuli", card: li217.card, snap: { h: li217.h, r: li217.r, card: li217.card } });
+                } catch (x217li) { }
               }
               break;
             }
@@ -7486,6 +7557,11 @@ ${str}`);
           const ll154 = game._smartLinkLog || (game._smartLinkLog = []);
           ll154.push({ h: (_status.globalHistory || []).length, r: round, k: get.smartIdKey(who154), locked: text.indexOf("解除连环") < 0 });
           if (ll154.length > 600) ll154.shift();
+          // 修217阶段5.3：连环/解锁记录双写入账（locked=1 被连环，0 解除连环）。
+          try {
+            const ll217 = ll154[ll154.length - 1];
+            if (ll217) get.smartLedgerEntry({ round: ll217.r || round || 0, actor: ll217.k, kind: "link", snap: { h: ll217.h, r: ll217.r, locked: ll217.locked ? 1 : 0 } });
+          } catch (x217lk) { }
         }
       }
     } catch (e154) {
@@ -7534,6 +7610,17 @@ ${str}`);
             ord: Math.max(0, h194 - 1) * 1000 + Math.min(uc194, 980) + 0.5 + (arr194.length % 100) * 0.001
           });
           if (arr194.length > 600) arr194.shift();
+          // 修217阶段5.2：实时伤害日志（技能/无原牌伤害）双写入账——事发顺序 ord 当场定格。
+          try {
+            const dl217 = arr194[arr194.length - 1];
+            if (dl217) {
+              get.smartLedgerEntry({
+                round: dl217.r || round || 0,
+                actor: dl217.s, target: dl217.t, kind: "dmgLog",
+                snap: { h: dl217.h, uc: dl217.uc, ord: dl217.ord },
+              });
+            }
+          } catch (x217dl) { }
           try { get.smartBump("dmgLog194"); } catch (e194b) { }
         }
       }
@@ -7641,9 +7728,15 @@ ${str}`);
             }
           }
           if (tgt) {
-            const knownId = get.smartKnowId(actor, tgt);
-            if (knownId === "zhu") get.smartRecordLoyalMark(actor, "anti", hit, 2);
-            else if (knownId) get.smartRecordLoyalMark(actor, "pro", hit, 0.7);
+            // 4.0.1（局外视角）：不再用 smartKnowId(actor,tgt)（里面会读 actor 的 zhibi 私有知情），
+            // 也不再把「打任何已知非主公」都记成表忠。只看公开/引擎推定的目标侧：
+            // 打主忠→anti，打已定反→pro，打内奸/未定→中性。
+            let sideMk400 = "?";
+            try {
+              sideMk400 = typeof get.smartGiveSide400 === "function" ? get.smartGiveSide400(tgt) : "?";
+            } catch (xMk400) { sideMk400 = "?"; }
+            if (sideMk400 === "M") get.smartRecordLoyalMark(actor, "anti", hit, 2);
+            else if (sideMk400 === "F") get.smartRecordLoyalMark(actor, "pro", hit, 0.7);
             // 修67：技能打人也要进敌意账本。原来只在目标身份已知时记一条 marks，主忠视角等于没看见：
             // 标乐进(反)用【骁果】弃主公一张基本牌（不产生伤害），useCard 与 damage 都是空的，
             // dirMain 一直是 0，主忠的"队友兜底"照样把他抬到 +2.5，还两次【直谏】送装备。
@@ -7712,6 +7805,17 @@ ${str}`);
                 skill: "tuxi", vSide: vSide216, zhuSkip: zhuSkip216
               });
               if (tl216.length > 80) tl216.shift();
+              // 修217阶段4：突袭夺牌同步入账（夺主忠/夺已定反/越主偷未定的定性快照，事发定格不回溯）。
+              try {
+                get.smartLedgerEntry({
+                  round: round || s216.r || 1,
+                  actor: thK216,
+                  target: vtK216,
+                  kind: "theft",
+                  skill: "tuxi",
+                  snap: { vSide: vSide216, zhuSkip: zhuSkip216, h: h216 },
+                });
+              } catch (x217m4) { }
               break;
             }
           }
@@ -7741,6 +7845,22 @@ ${str}`);
   }
   /** 幂等安装 game.log 钩子（每局只装一次）。 */
   smartHookLog() {
+    try {
+      get.smartInitLedger217();
+    } catch (e217h) {
+    }
+    try {
+      get.smartInitMoveCard400();
+    } catch (e400h) {
+    }
+    try {
+      get.smartInitDimeng400();
+    } catch (e400dh) {
+    }
+    try {
+      get.smartInitDecline400();
+    } catch (e400ch) {
+    }
     if (!game || game._smartLogHooked) {
       try {
         get.smartInitJieming193();
@@ -11734,6 +11854,17 @@ ${str}`);
           const arr152 = player.storage.smartDiscDir || (player.storage.smartDiscDir = []);
           arr152.push({ h: (_status && _status.globalHistory ? _status.globalHistory.length : 0), r: (game && game.roundNumber) || 0, reach: reach152, names: Object.keys(ddSet152) });
           if (arr152.length > 30) arr152.shift();
+          // 修217阶段5.2：弃牌取证（弃掉能打的牌，其可及目标 reach）双写入账。
+          try {
+            const dd217 = arr152[arr152.length - 1];
+            if (dd217) {
+              get.smartLedgerEntry({
+                round: dd217.r || (game && game.roundNumber) || 0,
+                actor: get.smartIdKey(player), kind: "discard",
+                snap: { h: dd217.h, r: dd217.r, reach: dd217.reach || [], names: dd217.names || [] },
+              });
+            }
+          } catch (x217dd) { }
           try { get.smartBump("discDir152"); } catch (x152) {
           }
           if (jdReach212) { try { get.smartBump("discJiedao212"); } catch (x212j) { } }
@@ -12361,6 +12492,18 @@ ${str}`);
         const kk = player.playerid || player.name;
         (game._smartMarks = game._smartMarks || []).push({ key: kk, kind: "pro", w: (strong ? 2.0 : 0.5) * n });
         if (strong) (game._smartHelpMain = game._smartHelpMain || []).push({ key: kk, n, round });
+        // 修217阶段4：主动送牌给主忠/未定者（仁德等）同步入账。强档（送主公/主忠）另记 strong=1。
+        try {
+          get.smartLedgerEntry({
+            round: round || 0,
+            actor: get.smartIdKey(player),
+            target: get.smartIdKey(target),
+            kind: "helpGive",
+            num: n,
+            w: (strong ? 2.0 : 0.5) * n,
+            snap: { strong: strong ? 1 : 0 },
+          });
+        } catch (x217m6) { }
       }
     } catch (e) {
     }
@@ -12928,16 +13071,26 @@ ${str}`);
     if (!t) return "?";
     if (t.identity === "zhu" || t === game.zhu) return "M";
     // 修95：身份一旦公开（亮明 / 阵亡公开），就是全场都看得见的事实，按公开身份归档。
-    // 原来只处理 fan：忠臣死了身份公开，可"杀忠臣"这条最硬的跳反证据仍然落不进 M 侧账本。
-    // 12-12 那局袁术两刀砍死郭嘉(忠)、还贴乐贴主，刘备眼里他始终 +4.00，第 4 轮还【仁德】送了两张闪。
     let shown95 = false;
     try {
       shown95 = !!(t.identityShown || (typeof t.isAlive === "function" && !t.isAlive()));
     } catch (e) {
       shown95 = false;
     }
-    if (shown95 && (t.identity === "zhong" || t.identity === "mingzhong")) return "M";
-    if (t.identity === "fan" && shown95) return "F";
+    if (shown95) {
+      if (t.identity === "zhong" || t.identity === "mingzhong") return "M";
+      if (t.identity === "fan") return "F";
+      if (t.identity === "nei") return "?";
+    }
+    // 4.0.1（用户口径·局外推定优先）：目标侧先认身份引擎已经公开/推定出来的忠/反，再退回旧 stance。
+    // 内奸明确不归入主忠/反任何一侧；引擎能给出 zhong/fan 时不再被旧 pro/anti 阈值（±0.3）带偏。
+    let r401s = "";
+    try {
+      r401s = (typeof get.smartIdRoleOf === "function" ? (get.smartIdRoleOf(t) || "") : "");
+    } catch (e401s) { r401s = ""; }
+    if (r401s === "zhong") return "M";
+    if (r401s === "fan") return "F";
+    if (r401s === "nei") return "?";
     let s = 0;
     try {
       s = get.smartStance(t);
@@ -13875,10 +14028,8 @@ ${str}`);
       }
     } catch (e165s) {
     }
-    try {
-      const mid67 = (x) => x === "zhu" || x === "zhong" || x === "mingzhong";
-      if (mid67(src.identity) && mid67(tgt.identity)) return; // 主忠互打交给"配合/卖血"判定
-    } catch (e) { }
+    // 4.0.1（用户口径·局外视角）：不再用 src/tgt 的真实隐藏身份判断「主忠互打」并整条跳过。
+    // 公开看到的技能打人就按公开行为入账，目标属于哪一侧交给 calcPlaced151 按公开/引擎推定身份判。
     const s67 = src.playerid || src.name, t67 = tgt.playerid || tgt.name;
     const sig67 = s67 + ">" + t67 + "|" + (name || "") + "|" + (game.roundNumber || 0);
     game._smartSkillHitKeys = game._smartSkillHitKeys || {};
@@ -13896,6 +14047,18 @@ ${str}`);
     }
     arr67.push({ s: s67, t: t67, n: name, r: game.roundNumber || 0, w: weight || 1.2, h: h194s, uc: uc194s, ord: ord194s });
     if (arr67.length > 300) arr67.splice(0, 100);
+    // 修217阶段4（杂项取证入账）：技能打人证据同步写进账本（事发定格，与旧旁路日志同点同值）。
+    try {
+      get.smartLedgerEntry({
+        round: game.roundNumber || 0,
+        actor: get.smartIdKey(src),
+        target: get.smartIdKey(tgt),
+        kind: "skillHit",
+        skill: name || "",
+        w: weight || 1.2,
+        snap: { h: h194s, uc: uc194s, ord: ord194s },
+      });
+    } catch (x217m1) { }
     game._smartSkillHitRev = (game._smartSkillHitRev || 0) + 1;
     try { get.smartBump("skillHit"); } catch (e) { }
   }
@@ -13944,6 +14107,17 @@ ${str}`);
     } catch (e195h) { hist195 = 0; use195 = 0; }
     arr.push({ p: k, n: name, r: game.roundNumber || 0, w: weight || 1, h: hist195, u: use195 });
     if (arr.length > 200) arr.splice(0, 60);
+    // 修217阶段4：主公技配合（含黄天给闪、护驾出闪等）同步入账。
+    try {
+      get.smartLedgerEntry({
+        round: game.roundNumber || 0,
+        actor: k,
+        kind: "zhuHelp",
+        skill: name || "",
+        w: weight || 1,
+        snap: { h: hist195, u: use195 },
+      });
+    } catch (x217m2) { }
     game._smartZhuHelpRev = (game._smartZhuHelpRev || 0) + 1;
     try { get.smartBump("zhuSkillHelp"); } catch (e) { }
   }
@@ -14089,6 +14263,1278 @@ ${str}`);
   smartIdKey(p) {
     return p ? (p.playerid != null ? "p" + p.playerid : "n" + (p.name || "?")) : "?";
   }
+  // ===== 修217【事件驱动增量记账 · 账本与事实快照】=====
+  // 事实源：damage / useCard / gain / lose 等全局钩子结算当场把公开事实写进 game._smartLedger（事发定格，不记暗牌牌名）；
+  // 身份引擎（smartIdEngineBuild）直接按 seq 读账本，并把逐轮扫描结果与旁路日志游标常驻 game._smartIdSnap217（只追加新轮/新日志）；
+  // smartHistoryCache 是账本上的逐条折叠器。旧的全量重放 / smartSnap 占位结构已在 6.3c 删除。
+  // ===== 4.0.0【移动场上的牌（巧变等）事件驱动落账】=====
+  // 用户口径：技能使用者 A 把 B 的装备/手牌移给 C，记作 A 对 C 的友好行为；
+  // 移的是判定牌（把延时锦囊移到 C 的判定区），记作 A 对 C 的伤害行为。
+  // 原来由 foldRound 的 lose→gain 配对把「获得者 C」当成夺牌者，记成 C 抢了 B（孙坚抢曹操骅骝 → 孙坚被记反）；
+  // 现在直接在 moveCard 结算收尾时按真正决策者 A 记一条 moveCard 账目，foldRound 对 moveCard 内部的 lose/gain 不再重复记夺牌。
+  smartInitMoveCard400() {
+    try {
+      if (typeof lib === "undefined" || !lib || !lib.element || !lib.element.content) return false;
+      const ct = lib.element.content;
+      if (ct._smartMoveCard400Wrapped) return true;
+      const orig = ct.moveCard;
+      if (typeof orig !== "function") return false;
+      ct.moveCard = async function (event, trigger, player) {
+        try {
+          if (event) event._smartMoveCard400 = { actorKey: get.smartIdKey(player), actor: player };
+        } catch (x400f) { }
+        const ret = await orig.apply(this, arguments);
+        try { get.smartRecordMoveCard400(event, player); } catch (x400r) { }
+        return ret;
+      };
+      ct._smartMoveCard400Wrapped = true;
+      return true;
+    } catch (e400i) {
+      return false;
+    }
+  }
+  smartRecordMoveCard400(event, player) {
+    try {
+      if (typeof game === "undefined" || !game || !event || !player) return null;
+      const res = event.result || {};
+      const tg = res.targets;
+      const card = res.card;
+      if (!tg || tg.length < 2 || !card) return null;
+      const src = tg[0], dst = tg[1];
+      if (!src || !dst || src === dst) return null;
+      // 牌移回自己（C=A）不记「A 对 C 友好」，留给旧夺牌路径按 A 从 B 夺牌记。
+      if (dst === player) return null;
+      let judge = String(res.position || "") === "j";
+      if (!res.position) {
+        try {
+          const cn = String(card.name || (card.cards && card.cards[0] && card.cards[0].name) || "");
+          if (get.type(cn) === "delay" || (lib.card && lib.card[cn] && lib.card[cn].type === "delay")) judge = true;
+        } catch (x400t) { }
+      }
+      const rec = get.smartLedgerEntry({
+        round: game.roundNumber || 0,
+        ri: typeof get.smartLedgerRi217 === "function" ? get.smartLedgerRi217() : 0,
+        actor: get.smartIdKey(player),
+        target: get.smartIdKey(dst),
+        kind: "moveCard",
+        card: judge ? "judge" : "equip",
+        snap: { from: get.smartIdKey(src), dst: get.smartIdKey(dst), pos: judge ? "j" : "e", help400: judge ? 0 : 1 },
+      });
+      if (rec) {
+        try { get.smartBump("ledgerMoveCard400"); } catch (x400b) { }
+        try { get.smartHistPump217(); } catch (x400p) { }
+      }
+      return rec;
+    } catch (e400s) {
+      return null;
+    }
+  }
+  // ===== 4.0.0【缔盟换牌按净得牌方归属落账】=====
+  // 用户口径：鲁肃选择让 A、B 交换手牌，谁净拿牌多，就是鲁肃在帮谁；
+  // 净得牌的是已定反贼 → 记鲁肃 anti / 帮反；净得牌的是主公或已定忠臣 → 记鲁肃 pro / 帮主；
+  // 事发当场按当时身份定格，未定者不记（之后翻牌不回溯）。
+  smartInitDimeng400() {
+    try {
+      if (typeof lib === "undefined" || !lib || !lib.skill || !lib.skill.dimeng) return false;
+      const sk = lib.skill.dimeng;
+      if (sk._smartDimeng400Wrapped) return true;
+      const orig = sk.content;
+      if (typeof orig !== "function") return false;
+      sk.content = async function (event, trigger, player) {
+        let pre = null;
+        try {
+          pre = ((event && event.targets) || []).map((t) => (t && typeof t.countCards === "function" ? t.countCards("h") : 0));
+        } catch (x400dp) { pre = null; }
+        const ret = await orig.apply(this, arguments);
+        try { get.smartRecordDimeng400(player, event, pre); } catch (x400dr) { }
+        return ret;
+      };
+      sk._smartDimeng400Wrapped = true;
+      return true;
+    } catch (e400di) {
+      return false;
+    }
+  }
+  smartGiveSide400(t) {
+    try {
+      if (!t) return "?";
+      if (t === game.zhu || t.identity === "zhu") return "M";
+      const gs = get.smartEvidenceSide(t);
+      if (gs === "M") return "M";
+      if (gs === "F") return "F";
+      let r = null;
+      try { r = get.smartIdRoleOf(t); } catch (x400sr) { r = null; }
+      if (r === "zhong") return "M";
+      if (r === "fan") return "F";
+    } catch (x400sg) { }
+    return "?";
+  }
+  smartRecordDimeng400(player, event, pre) {
+    try {
+      if (typeof game === "undefined" || !game || !player || !event) return null;
+      const tg = event.targets || [];
+      if (tg.length < 2) return null;
+      const t0 = tg[0], t1 = tg[1];
+      if (!t0 || !t1 || t0 === t1) return null;
+      const a0 = pre && typeof pre[0] === "number" ? pre[0] : t0.countCards("h");
+      const b0 = pre && typeof pre[1] === "number" ? pre[1] : t1.countCards("h");
+      const a1 = t0.countCards("h"), b1 = t1.countCards("h");
+      const d0 = a1 - a0, d1 = b1 - b0;
+      let gainer = null, diff = 0;
+      if (d0 > 0 && d0 >= d1) { gainer = t0; diff = d0; }
+      else if (d1 > 0) { gainer = t1; diff = d1; }
+      if (!gainer || diff <= 0 || gainer === player) return null;
+      const side = get.smartGiveSide400(gainer);
+      const rec = get.smartLedgerEntry({
+        round: game.roundNumber || 0,
+        ri: typeof get.smartLedgerRi217 === "function" ? get.smartLedgerRi217() : 0,
+        actor: get.smartIdKey(player),
+        target: get.smartIdKey(gainer),
+        kind: "dimeng",
+        skill: "dimeng",
+        num: diff,
+        snap: {
+          side: side,
+          akey: String(player.playerid != null ? player.playerid : (player.name || "?")),
+          gain: get.smartIdKey(gainer),
+          n: diff
+        }
+      });
+      if (rec) {
+        try { get.smartBump("ledgerDimeng400"); } catch (x400db) { }
+        try { get.smartHistPump217(); } catch (x400dp2) { }
+      }
+      return rec;
+    } catch (e400ds) {
+      return null;
+    }
+  }
+  // ===== 4.0.0【可选固定受益人技能：不发动反向证据】=====
+  // 用户口径：好施等“可以选择发不发动、收益固定给某人”的技能，若当时固定受益人是主忠侧却选择不发动 → 记反（anti/refuseM）；
+  // 固定受益人是反侧却不发动 → 记忠（pro/refuseF）。每次不发动记 1 条，事发当场定格（未定/内奸/混合不记、之后翻牌不回溯）。
+  // 范围：A 好施家族（haoshi/olhaoshi/zc26_haoshi）+ B 无自损代价候选
+  //（mbxuye 蓄业 / potdingpin 定品 / zhuzhou 助纣 / nzry_jianxiang 荐降 / nhhuoqi 活气 / olhongji 鸿济）。
+  smartLegacyKey400(p) {
+    try {
+      return p && p.playerid != null ? String(p.playerid) : (p && p.name ? String(p.name) : "?");
+    } catch (e) { return "?"; }
+  }
+  smartDeclineSide400(list, actor) {
+    try {
+      if (!Array.isArray(list) || !list.length) return null;
+      let side = null;
+      for (const t of list) {
+        if (!t || t === actor) return null;
+        let s = "?";
+        try { s = get.smartGiveSide400(t); } catch (e) { s = "?"; }
+        if (s !== "M" && s !== "F") return null;
+        if (side && side !== s) return null;
+        side = s;
+      }
+      return side;
+    } catch (e) { return null; }
+  }
+  smartDeclineAddPending400(ev, tname, skillId, player, cands) {
+    try {
+      if (typeof game === "undefined" || !game || !ev || !player) return false;
+      const side = get.smartDeclineSide400(cands, player);
+      if (!side) return false;
+      const arr = game._smartDeclinePending400 || (game._smartDeclinePending400 = []);
+      const pk = get.smartIdKey(player);
+      for (const it of arr) {
+        if (it && it.ev === ev && it.tname === tname && it.skill === skillId && it.pk === pk) {
+          it.side = side;
+          it.used = false;
+          it.round = game.roundNumber || 0;
+          it.akey = get.smartLegacyKey400(player);
+          it.player = player;
+          return true;
+        }
+      }
+      arr.push({
+        ev, tname, skill: skillId, pk, player,
+        akey: get.smartLegacyKey400(player), side,
+        round: game.roundNumber || 0, used: false
+      });
+      return true;
+    } catch (e) { return false; }
+  }
+  smartDeclineMarkUsed400(skillId, triggerEvent, player) {
+    try {
+      const arr = game && game._smartDeclinePending400;
+      if (!arr || !arr.length) return;
+      for (const it of arr) {
+        if (!it || it.skill !== skillId || it.player !== player) continue;
+        it.used = true;
+      }
+    } catch (e) { }
+  }
+  smartRecordDecline400(player, side, skillId, extra) {
+    try {
+      if (typeof game === "undefined" || !game || !player || (side !== "M" && side !== "F")) return null;
+      const ex = extra || {};
+      const rec = get.smartLedgerEntry({
+        round: typeof ex.round === "number" ? ex.round : (game.roundNumber || 0),
+        actor: get.smartIdKey(player),
+        kind: "decline",
+        skill: skillId || "",
+        num: 1,
+        snap: Object.assign({
+          side, akey: get.smartLegacyKey400(player), skill: skillId || "", n: 1
+        }, ex),
+      });
+      if (rec) {
+        try { get.smartHistPump217(); } catch (e) { }
+        try { game._smartIdEng = null; } catch (e) { }
+        try { get.smartBump(side === "M" ? "declineHelpM400" : "declineHelpF400"); } catch (e) { }
+      }
+      return rec;
+    } catch (e) { return null; }
+  }
+  smartFinalizeDecline400(ev, tname) {
+    try {
+      const arr = game && game._smartDeclinePending400;
+      if (!arr || !arr.length) return;
+      const keep = [];
+      for (const it of arr) {
+        if (!it) continue;
+        if (it.ev !== ev || (tname && it.tname !== tname)) { keep.push(it); continue; }
+        if (!it.used) {
+          get.smartRecordDecline400(it.player, it.side, it.skill, { round: it.round });
+        }
+      }
+      arr.length = 0;
+      for (const it of keep) arr.push(it);
+    } catch (e) { }
+  }
+  smartFinalizeHuoqi400(ev) {
+    try {
+      if (typeof game === "undefined" || !game || !ev) return;
+      let pl = ev.player || null;
+      if (!pl) { try { pl = typeof ev.getParent === "function" && ev.getParent().player; } catch (e) { pl = null; } }
+      if (!pl && typeof _status !== "undefined") pl = _status.currentPhase || null;
+      if (!pl || (typeof pl.isAlive === "function" && !pl.isAlive())) return;
+      if (typeof pl.hasSkill === "function" && !pl.hasSkill("nhhuoqi")) return;
+      if (ev._smartHuoqiUsed400) return;
+      if (typeof pl.hasCards === "function" && !pl.hasCards("he")) return;
+      let cands = [];
+      try { cands = game.filterPlayer((p) => p && typeof p.isMinHp === "function" && p.isMinHp()); } catch (e) { cands = []; }
+      const side = get.smartDeclineSide400(cands, pl);
+      if (side) get.smartRecordDecline400(pl, side, "nhhuoqi", { round: game.roundNumber || 0 });
+    } catch (e) { }
+  }
+  smartInitDecline400() {
+    try {
+      if (typeof lib === "undefined" || !lib || !lib.skill) return false;
+      const defs = [];
+      const minOthers = (player) => {
+        try {
+          const ps = game.filterPlayer((p) => p && p !== player);
+          if (!ps.length) return null;
+          let m = Infinity;
+          for (const p of ps) { const c = p.countCards("h"); if (c < m) m = c; }
+          return ps.filter((p) => p.countCards("h") === m);
+        } catch (e) { return null; }
+      };
+      const haoshiCands = (event, player) => {
+        try {
+          const drawN = event && typeof event.num === "number" ? event.num : 2;
+          if (player.countCards("h") + 2 + drawN <= 5) return null;
+          // haoshi2 的 filterTarget 是 target.isMinHandcard()（含自己）：只有全场手牌最少集合不含自己时才是固定帮别人；
+          // 如果自己也在最少集合里（含自己唯一最少），可能把牌交回自己，不算政治证据。
+          const arr = game.filterPlayer((p) => !!p);
+          if (!arr.length) return null;
+          const counts = arr.map((p) => p.countCards("h") + (p === player ? 2 + drawN : 0));
+          let mn = Infinity;
+          for (const v of counts) if (v < mn) mn = v;
+          const mins = [];
+          for (let i = 0; i < arr.length; i++) if (counts[i] === mn) mins.push(arr[i]);
+          return mins;
+        } catch (e) { return null; }
+      };
+      defs.push({ id: "haoshi", tname: "phaseDrawBegin2", cands: haoshiCands });
+      defs.push({
+        id: "olhaoshi", tname: "phaseDrawBegin2", cands: (event, player) => {
+          try {
+            const drawN = event && typeof event.num === "number" ? event.num : 2;
+            if (player.countCards("h") + 2 + drawN <= 5) return null;
+            // olhaoshi_give 的目标池显式排除自己（target2 != player），只看其他人里的手牌最少者。
+            return minOthers(player);
+          } catch (e) { return null; }
+        }
+      });
+      defs.push({
+        id: "zc26_haoshi", tname: "phaseDrawBegin2", cands: (event, player) => {
+          try {
+            const drawN = event && typeof event.num === "number" ? event.num : 2;
+            const arr = game.filterPlayer((p) => !!p);
+            if (!arr.length) return null;
+            const nums = arr.map((p) => p.countCards("h") + (p === player ? 2 + drawN : 0));
+            let mx = -Infinity, mn = Infinity;
+            for (const v of nums) { if (v > mx) mx = v; if (v < mn) mn = v; }
+            if (nums.filter((v) => v === mx).length !== 1) return null;
+            const mins = [];
+            for (let i = 0; i < arr.length; i++) if (nums[i] === mn) mins.push(arr[i]);
+            return mins;
+          } catch (e) { return null; }
+        }
+      });
+      defs.push({
+        id: "mbxuye", tname: "damageEnd", cands: (event, player) => {
+          try {
+            const tp = event && event.player;
+            if (!tp || tp === player) return null;
+            if (typeof tp.isAlive === "function" && !tp.isAlive()) return null;
+            if (!tp.isMinHandcard()) return null;
+            return [tp];
+          } catch (e) { return null; }
+        }
+      });
+      defs.push({
+        id: "potdingpin", tname: "phaseEnd", cands: (event, player) => {
+          try {
+            let maxLose = 0, targets = [];
+            const ps = game.filterPlayer((p) => !!p);
+            for (const t of ps) {
+              let lose = 0;
+              try {
+                lose = t.iterHistory("lose", (evt) => evt.cards2?.length).map((evt) => evt.cards2.length).reduce((s, l) => s + l, 0);
+              } catch (e) { lose = 0; }
+              if (lose > maxLose) { maxLose = lose; targets = [t]; }
+              else if (lose === maxLose) targets.push(t);
+            }
+            if (maxLose <= 0) return null;
+            return targets;
+          } catch (e) { return null; }
+        }
+      });
+      defs.push({
+        id: "zhuzhou", tname: "damageSource", cands: (event, player) => {
+          try {
+            const src = event && event.source, vic = event && event.player;
+            if (!src || src === player || src === vic) return null;
+            if (typeof src.isIn === "function" && !src.isIn()) return null;
+            if (typeof vic.isIn === "function" && !vic.isIn()) return null;
+            if (!src.isMaxHandcard()) return null;
+            if (!vic.countCards("h")) return null;
+            return [src];
+          } catch (e) { return null; }
+        }
+      });
+      defs.push({
+        id: "nzry_jianxiang", tname: "useCardToTargeted", cands: (event, player) => {
+          try {
+            if (!event || !event.player || event.player === player) return null;
+            return game.filterPlayer((p) => p && p.isMinHandcard());
+          } catch (e) { return null; }
+        }
+      });
+      defs.push({
+        id: "olhongji", tname: "phaseZhunbeiBegin", cands: (event, player) => {
+          try {
+            const tp = event && event.player;
+            if (!tp || tp === player) return null;
+            let used = [];
+            try {
+              used = (typeof player.getStorage === "function" ? player.getStorage("olhongji_used") : ((player.storage && player.storage.olhongji_used) || [])) || [];
+            } catch (e) { used = []; }
+            const okMin = tp.isMinHandcard() && !used.includes("min");
+            const okMax = tp.isMaxHandcard() && !used.includes("max");
+            if (okMin || okMax) return [tp];
+            return null;
+          } catch (e) { return null; }
+        }
+      });
+      for (const cfg of defs) {
+        try {
+          const sk = lib.skill[cfg.id];
+          if (!sk || sk._smartDeclineWrapped400) continue;
+          const wrapFn = (fn) => {
+            if (typeof fn !== "function") return fn;
+            // 必须用 async 包装：普通函数会被 StepCompiler 当成分步函数重编译，闭包里的 fn 在隔离域取不到（ReferenceError: fn is not defined）。
+            return async function (event, trigger, player) {
+              try { get.smartDeclineMarkUsed400(cfg.id, trigger, player); } catch (e) { }
+              const ret = fn.apply(this, arguments);
+              return ret && typeof ret.then === "function" ? await ret : ret;
+            };
+          };
+          if (typeof sk.filter === "function") {
+            const ofilt = sk.filter;
+            sk.filter = function (event, player) {
+              let ok = false;
+              try { ok = ofilt.apply(this, arguments); } catch (e) { ok = false; }
+              if (ok) {
+                try {
+                  const cs = cfg.cands(event, player);
+                  if (cs && cs.length) get.smartDeclineAddPending400(event, cfg.tname, cfg.id, player, cs);
+                } catch (e) { }
+              }
+              return ok;
+            };
+          }
+          // 只在 content 真正开始执行时标记已发动（cost 取消/未选目标不算发动，仍属于没拿到好处）。
+          if (typeof sk.content === "function" && cfg.id !== "olhongji") sk.content = wrapFn(sk.content);
+          if (cfg.id === "olhongji" && typeof sk.content === "function") {
+            // olhongji 是 direct:true，content 一定会进（里面才 chooseBool / chooseControl 决定发不发）；
+            // 只有真的新写入 min/max 分支才算发动，取消/点否仍记“不发动”。
+            const ohFn = sk.content;
+            sk.content = async function (event, trigger, player) {
+              const readUsed = () => {
+                try {
+                  return (typeof player.getStorage === "function" ? player.getStorage("olhongji_used") : ((player.storage && player.storage.olhongji_used) || [])) || [];
+                } catch (e) { return []; }
+              };
+              const before = readUsed().slice();
+              const ret = await ohFn.apply(this, arguments);
+              try {
+                const after = readUsed();
+                const added = after.some((x) => (x === "min" || x === "max") && !before.includes(x));
+                if (added) get.smartDeclineMarkUsed400("olhongji", trigger, player);
+              } catch (e) { }
+              return ret;
+            };
+          }
+          sk._smartDeclineWrapped400 = true;
+        } catch (e) { }
+      }
+      try {
+        const hq = lib.skill.nhhuoqi;
+        if (hq && !hq._smartDeclineWrapped400 && typeof hq.content === "function") {
+          const ofn = hq.content;
+          hq.content = async function (event, trigger, player) {
+            try {
+              let ph = null;
+              if (event && typeof event.getParent === "function") { try { ph = event.getParent("phaseUse"); } catch (e) { } }
+              if (!ph && event && event.name === "phaseUse") ph = event;
+              if (!ph && trigger && typeof trigger.getParent === "function") { try { ph = trigger.getParent("phaseUse"); } catch (e) { } }
+              if (ph) ph._smartHuoqiUsed400 = true;
+            } catch (e) { }
+            const ret = ofn.apply(this, arguments);
+            return ret && typeof ret.then === "function" ? await ret : ret;
+          };
+          hq._smartDeclineWrapped400 = true;
+        }
+      } catch (e) { }
+      try {
+        if (lib.element && lib.element.GameEvent && lib.element.GameEvent.prototype) {
+          const proto = lib.element.GameEvent.prototype;
+          if (!proto._smartDeclineTriggerWrapped400 && typeof proto.trigger === "function") {
+            const origTrigger = proto.trigger;
+            const MON400 = {
+              phaseDrawBegin2: 1, damageEnd: 1, phaseEnd: 1, damageSource: 1,
+              useCardToTargeted: 1, phaseZhunbeiBegin: 1, phaseUseEnd: 1
+            };
+            proto.trigger = function (name) {
+              const ev = this;
+              if (!Object.prototype.hasOwnProperty.call(MON400, name)) return origTrigger.apply(this, arguments);
+              const ret = origTrigger.apply(this, arguments);
+              const fin = () => {
+                try { get.smartFinalizeDecline400(ev, name); } catch (e) { }
+                try { if (name === "phaseUseEnd") get.smartFinalizeHuoqi400(ev); } catch (e) { }
+              };
+              if (ret && typeof ret.then === "function") {
+                return ret.then((v) => { fin(); return v; });
+              }
+              fin();
+              return ret;
+            };
+            proto._smartDeclineTriggerWrapped400 = true;
+          }
+        }
+      } catch (e) { }
+      return true;
+    } catch (e) { return false; }
+  }
+  /**
+   * 结构化行为账目（不可变流水，事发当场定格）。
+   * @property {number} seq   单调递增序号
+   * @property {number} round 事发真实轮次（绝不读结算时的 game.roundNumber，修215 教训）
+   * @property {string} actor 行为人键（smartIdKey，pN/nN）
+   * @property {string} [target] 承受人键（无目标省略）
+   * @property {string} kind  行为种类：harm/help/harmCtrl/tao/theft/give/discard/tieLock/tieUnlock…
+   * @property {string} [card]   牌名
+   * @property {string} [skill]  技能名
+   * @property {number} [w]      证据权重
+   * @property {Object} [snap]   事发公开快照（当时身份/可达目标/ez·et 刻度，定格不回溯）
+   */
+  smartLedgerEntry(entry) {
+    if (!entry || typeof entry !== "object") return null;
+    if (typeof game === "undefined" || !game) return null;
+    if (!entry.actor) return null;
+    // 新一局检测：回合数回退说明上一局已结束、新局已开始，清空旧账本（账本只在单局内有意义）。
+    try {
+      const rn = typeof entry.round === "number" ? entry.round : (game.roundNumber || 0);
+      if (typeof game._smartLedgerLastRound === "number" && rn < game._smartLedgerLastRound) {
+        game._smartLedger = [];
+        game._smartLedgerSeq = 0;
+        game._smartIdInferred401 = null;
+        game._smartCurrentNei201 = null;
+        game._smartDeclinePending400 = [];
+      }
+      game._smartLedgerLastRound = rn;
+    } catch (x217r) { }
+    const seq = (game._smartLedgerSeq || 0) + 1;
+    const rec = {
+      seq,
+      round: typeof entry.round === "number" ? entry.round : (game.roundNumber || 0),
+      actor: String(entry.actor),
+      kind: String(entry.kind || "?"),
+    };
+    if (entry.target) rec.target = String(entry.target);
+    // 修217阶段2：useCard 账目是"一对多"，targets 存全部目标键（含自己，如桃/装备）；
+    // 读取端自己按需过滤 t===actor。
+    if (Array.isArray(entry.targets)) rec.targets = entry.targets.map((t) => String(t));
+    // 修217阶段3：gain 账目的来源键列表（牌从谁那里来；空=牌堆/公共区/自己区域）。
+    if (Array.isArray(entry.from)) rec.from = entry.from.map((t) => String(t));
+    if (entry.card) rec.card = String(entry.card);
+    if (entry.skill) rec.skill = String(entry.skill);
+    if (typeof entry.num === "number") rec.num = entry.num;
+    if (typeof entry.w === "number") rec.w = entry.w;
+    if (entry.snap && typeof entry.snap === "object") rec.snap = entry.snap;
+    // 修217阶段5：记下事发当下所处的“轮记录”下标（_status.globalHistory 的下标）。
+    // 身份引擎旧重放是按 globalHistory[i] 的 i 排 ord 的（ri*1000+…），账本要顶替它当事实源，
+    // 就必须带着同一个 i 走，不能拿 game.roundNumber 代替（两者不是一回事）。
+    if (typeof entry.ri === "number" && entry.ri >= 0) rec.ri = entry.ri;
+    // 修217阶段5：把引擎事件对象挂到账目上（不可枚举，不进 JSON、不污染控制台打印），
+    // 供“账本按轮视图”原样还原 useCard 事件序列——引用一致，下游的 snapByEvt165 / liuliEvt165
+    // 这些按事件对象做键的快照表才能照旧命中。
+    if (entry.ev && typeof entry.ev === "object") {
+      try { Object.defineProperty(rec, "_ev", { value: entry.ev, enumerable: false, configurable: true }); } catch (x217ev) { }
+    }
+    game._smartLedgerSeq = seq;
+    const L = game._smartLedger || (game._smartLedger = []);
+    L.push(rec);
+    // 修217阶段5.2：账本从 4 类事实扩到 10+ 类（每次出牌还多一条 useSnap），单局条数比原来多一倍多，
+    // 上限从 4000 提到 12000，避免长局跑到中后段把最早的轮裁掉（裁掉会让“账本按轮视图”校验失败、整体回退）。
+    if (L.length > 12000) L.splice(0, L.length - 12000);
+    return rec;
+  }
+  smartLedgerClear() {
+    if (typeof game === "undefined" || !game) return;
+    game._smartLedger = [];
+    game._smartLedgerSeq = 0;
+    game._smartIdSnap217 = null;
+    game._smartIdEng = null;
+    game._smartIdInferred401 = null;
+    game._smartCurrentNei201 = null;
+    game._smartDeclinePending400 = [];
+  }
+  // ===== 修217【阶段1 · damageEnd 对拍审计】=====
+  // 只读：把账本里的 damage 事实，和真实伤害源（player.actionHistory[].damage，经
+  // smartDmgByRound145 归并）逐条对拍。注意：旧 smartHistoryCache 读的 round.damage 是
+  // 引擎回合记录里根本不存在的键（恒空），所以对拍基线必须用 actionHistory，不是 round.damage。
+  smartLedgerAudit217() {
+    if (typeof game === "undefined" || !game) return null;
+    const L = game._smartLedger || [];
+    const dmg = L.filter((e) => e && e.kind === "damage" && (typeof e.num !== "number" || e.num > 0));
+    // 真实伤害源：受击方 actionHistory[].damage，按 (source, player, num) 归并。
+    let real = [];
+    let oldDead = 0;
+    try {
+      const d145 = get.smartDmgByRound145 ? get.smartDmgByRound145() : null;
+      const byRound = (d145 && d145.byRound) || {};
+      for (const ri in byRound) {
+        const arr = byRound[ri] || [];
+        for (const evt of arr) {
+          if (!evt || !evt.source || !evt.player || evt.source === evt.player) continue;
+          const n145 = typeof evt.num === "number" ? evt.num : 1;
+          if (n145 <= 0) continue;
+          real.push({ actor: get.smartIdKey(evt.source), target: get.smartIdKey(evt.player), num: n145 });
+        }
+      }
+    } catch (e217a) { real = []; }
+    try {
+      const rounds = _status.globalHistory || [];
+      for (const r of rounds) if (r && r.damage) oldDead += r.damage.length;
+    } catch (e217b) { oldDead = 0; }
+    const agg = (arr) => {
+      const m = {};
+      for (const e of arr) {
+        const k = e.actor + ">" + e.target;
+        m[k] = (m[k] || 0) + (typeof e.num === "number" ? e.num : 1);
+      }
+      return m;
+    };
+    const la = agg(dmg), ra = agg(real);
+    const keys = {};
+    for (const k in la) keys[k] = 1;
+    for (const k in ra) keys[k] = 1;
+    let matched = 0, missing = 0, extra = 0;
+    const diff = [];
+    for (const k in keys) {
+      const a = la[k] || 0, b = ra[k] || 0;
+      if (a === b) { matched++; continue; }
+      if (a < b) missing++;
+      if (a > b) extra++;
+      diff.push({ pair: k, ledger: a, real: b });
+    }
+    const out = {
+      ledgerDamage: dmg.length,
+      realDamage: real.length,
+      oldRoundDamage: oldDead,
+      matched, missing, extra,
+      diff: diff.slice(0, 30),
+      verdict: (missing === 0 && extra === 0) ? "MATCH" : "DIFF"
+    };
+    game._smartLedgerAudit217 = out;
+    return out;
+  }
+  // ===== 修217【阶段1 · damageEnd 伤害记账】=====
+  // 通过 game.globalEventHandlers 订阅 damage 事件的收尾钩子（state==="end"），当场把
+  // “谁伤了谁几点”写成结构化账目。事发轮次直接用事件发生当下的 game.roundNumber（不是
+  // 重放当下，天然无时间漂移）；目标公开身份在事发瞬间定格（事后翻牌不回溯）。
+  // 幂等：以 fn._hookedOn === gh 判定是否已挂到当前 globalEventHandlers 实例，换局重建也安全。
+  smartInitLedger217() {
+    try {
+      const gh = game && game.globalEventHandlers;
+      if (!gh || typeof gh.pushHandler !== "function") return;
+      // 每个钩子各自判重（不能共用一个提前 return：阶段2加 useCard 后，若 damage 已挂上
+      // 就直接 return，useCard 会永远挂不上；新增钩子时照这个模板逐个 if）。
+      const fnD = get.smartDamageLedger217;
+      if (typeof fnD === "function" && fnD._hookedOn !== gh) {
+        gh.pushHandler("damage", fnD);
+        fnD._hookedOn = gh;
+      }
+      const fnU = get.smartUseCardLedger217;
+      if (typeof fnU === "function" && fnU._hookedOn !== gh) {
+        gh.pushHandler("useCard", fnU);
+        fnU._hookedOn = gh;
+      }
+      const fnG = get.smartGainLedger217;
+      if (typeof fnG === "function" && fnG._hookedOn !== gh) {
+        gh.pushHandler("gain", fnG);
+        fnG._hookedOn = gh;
+      }
+      const fnL = get.smartLoseLedger217;
+      if (typeof fnL === "function" && fnL._hookedOn !== gh) {
+        gh.pushHandler("lose", fnL);
+        fnL._hookedOn = gh;
+      }
+    } catch (e217i) { }
+  }
+  // 修217阶段3：顺着事件父链找"是哪张牌/哪个技能在动牌"。与旧 smartHistoryCache 的
+  // moveSkill 口径完全一致（同样跳过 lose/loseAsync/gain/gainMultiple，只看 lib.skill 里有的名字）。
+  smartLedgerSkillOf217(ev) {
+    try {
+      let cur = ev, guard = 0;
+      while (cur && guard++ < 14) {
+        const nm = cur.name;
+        if (nm && nm !== "lose" && nm !== "loseAsync" && nm !== "gain" && nm !== "gainMultiple" && lib.skill && lib.skill[nm]) return String(nm);
+        cur = typeof cur.getParent === "function" ? cur.getParent() : null;
+      }
+    } catch (e217sk) { }
+    return "";
+  }
+  // 4.0.7（用户口径）：事发当场用公开信息判断“目标张角当前明知道没闪”（空手，或手牌已全部公开且没有闪）。
+  // 结果钉在 useCard 事件上冻结，之后手牌变化不回溯；只有公开明牌/空手，不读取隐藏手牌。
+  smartStampNoShan404(event) {
+    try {
+      if (!event || !event.targets) return;
+      const arr = event._smartNoShan404 || (event._smartNoShan404 = []);
+      for (const t of event.targets) {
+        if (!t || arr.indexOf(t) >= 0) continue;
+        const nmz = String(t.name || "").toLowerCase();
+        const trz = String(get.translation(t) || "");
+        if (nmz.indexOf("zhangjiao") < 0 && trz.indexOf("张角") < 0) continue;
+        let hc = 0;
+        try { hc = t.countCards("h"); } catch (eNS404c) { hc = 1; }
+        if (hc <= 0) { arr.push(t); continue; }
+        let known = [];
+        try { known = get.smartKnownCards(t, null) || []; } catch (eNS404k) { known = []; }
+        if (known.length < hc) continue;
+        let hasShan = false;
+        for (const c of known) {
+          if (!c) continue;
+          const cn = String(c.name || "");
+          const ct = String(get.translation(c) || "");
+          if (cn === "shan" || cn === "闪" || ct === "闪") { hasShan = true; break; }
+        }
+        if (!hasShan) arr.push(t);
+      }
+    } catch (eNS404) { }
+  }
+  // ===== 修217【阶段2 · useCard 使用牌记账】=====
+  // useCard 事件和 damage 一样是"多段内容"（content 是步骤数组，每步 beforeExecute/afterExecute
+  // 各调一次 onUseCard），所以同样用事件对象打标去重：第一次调用落账，后续步骤直接跳过。
+  // 第一次调用发生在 step0 的 beforeExecute —— 此时 event.card / event.targets / event.skill
+  // 均已定稿（牌用出去之前就定了），而 step0 的 push 进 globalHistory 还没发生，正好事发定格。
+  // 记的是"谁对谁用了什么牌"这个事实本身；牌有没有被无懈、目标有没有闪掉，是后续账目的事。
+  smartUseCardLedger217(event, option) {
+    try {
+      if (!event || typeof game === "undefined" || !game) return;
+      if (event._smartLedger217Use) {
+        // 修217阶段5.3勘误：流离/替身等技能会在宣告之后改目标（如大乔把杀流离给别人）。
+        // 引擎事件对象上的 targets 才是实际结算目标，旧重放读的也是它（它跟着事件对象一起变）。
+        // 所以在事件后续步骤里刷新账目的 targets；最初宣告的目标另存 snap.origTargets，标 snap.retarget=1。
+        try {
+          if (event.targets) {
+            const tk2 = [];
+            for (const t of event.targets) if (t) tk2.push(get.smartIdKey(t));
+            const old = event._smartLedger217Use.targets || [];
+            if (tk2.join(",") !== old.join(",")) {
+              if (event._smartLedger217Use.snap && !event._smartLedger217Use.snap.origTargets) {
+                event._smartLedger217Use.snap.origTargets = old.slice();
+              }
+              event._smartLedger217Use.targets = tk2;
+              if (event._smartLedger217Use.snap) event._smartLedger217Use.snap.retarget = 1;
+              get.smartStampNoShan404(event);
+            }
+          }
+        } catch (x217ur) { }
+        // useCard 结算完成（事件 finished）时定格：此时 targets 已是最终结算目标（流离等改目标已生效）。
+        try { if (event.finished) get.smartHistPump217(); } catch (x217up) { }
+        return; // 每个 useCard 事件只记一次
+      }
+      const src = event.player;
+      if (!src) return;
+      let cname = "";
+      let virtual = false;
+      try {
+        const c = event.card;
+        if (c && c.name) cname = String(c.name);
+        const cs = c && c.cards;
+        virtual = !cs || !cs.length; // 无实体牌=虚拟牌（离间/驱虎/技能转化），同旧缓存口径
+      } catch (x217uc) { cname = ""; }
+      if (!cname) return;
+      const tkeys = [];
+      try {
+        for (const t of event.targets || []) {
+          if (t) tkeys.push(get.smartIdKey(t));
+        }
+      } catch (x217ut) { }
+      try { get.smartStampNoShan404(event); } catch (eNS404u) { }
+      const rec = get.smartLedgerEntry({
+        round: game.roundNumber || 0,
+        ri: get.smartLedgerRi217(),
+        actor: get.smartIdKey(src),
+        kind: "useCard",
+        card: cname,
+        targets: tkeys,
+        ev: event,
+        snap: { virtual: virtual ? 1 : 0, skill: event.skill ? String(event.skill) : "" },
+      });
+      if (rec) {
+        event._smartLedger217Use = rec;
+        try { get.smartBump("ledgerUseCard217"); } catch (x217ub) { }
+      }
+    } catch (e217u) { }
+  }
+  // 阶段2 对拍审计（只读）：账本 useCard 账目 vs 引擎真实记录 _status.globalHistory[i].useCard
+  // （引擎在 useCard step0 里把同一个事件对象 push 进去，是权威基线）。
+  // 比对口径：actor|card|targets(排序)|virtual 组成签名做多重集比对，忽略轮次（roundNumber
+  // 与 globalHistory 下标的偏移关系另行核对，先保证签名逐条对齐）。
+  smartLedgerAuditUse217() {
+    if (typeof game === "undefined" || !game) return null;
+    const L = game._smartLedger || [];
+    const uses = L.filter((e) => e && e.kind === "useCard");
+    const sigOf = (e) => {
+      const ts = (e.targets || []).slice().sort().join(",");
+      const v = (e.snap && e.snap.virtual) ? 1 : 0;
+      return e.actor + "|" + e.card + "|" + ts + "|" + v;
+    };
+    const real = [];
+    try {
+      for (const r of (_status.globalHistory || [])) {
+        for (const evt of ((r && r.useCard) || [])) {
+          if (!evt || !evt.player || !evt.card || !evt.card.name) continue;
+          const tks = [];
+          for (const t of evt.targets || []) if (t) tks.push(get.smartIdKey(t));
+          const cs = evt.card.cards;
+          real.push({
+            actor: get.smartIdKey(evt.player),
+            card: String(evt.card.name),
+            targets: tks,
+            snap: { virtual: (!cs || !cs.length) ? 1 : 0 },
+          });
+        }
+      }
+    } catch (e217au) { }
+    const lm = {}, rm = {};
+    for (const e of uses) { const s = sigOf(e); lm[s] = (lm[s] || 0) + 1; }
+    for (const e of real) { const s = sigOf(e); rm[s] = (rm[s] || 0) + 1; }
+    const keys = {};
+    for (const k in lm) keys[k] = 1;
+    for (const k in rm) keys[k] = 1;
+    let matched = 0, missing = 0, extra = 0;
+    const diff = [];
+    for (const k in keys) {
+      const a = lm[k] || 0, b = rm[k] || 0;
+      if (a === b) { matched++; continue; }
+      if (a < b) missing++;
+      if (a > b) extra++;
+      diff.push({ sig: k, ledger: a, real: b });
+    }
+    const out = {
+      ledgerUse: uses.length,
+      realUse: real.length,
+      matched, missing, extra,
+      diff: diff.slice(0, 30),
+      verdict: (missing === 0 && extra === 0) ? "MATCH" : "DIFF"
+    };
+    game._smartLedgerAuditUse217 = out;
+    return out;
+  }
+  // ===== 修217【阶段3 · gain/lose 动牌记账】=====
+  // gain / lose 的 content 同样是步骤数组，onGain/onLose 每步各被调两次；用事件对象打标：
+  // 第一次 state==="end"（step0 收尾）落账——此时 gain 的 losing_map 已建好（牌从谁来的
+  // 一目了然），之后的步骤只刷新 num（step1 会拆复合牌、剔除被销毁的牌，张数会变）。
+  // 只记"谁拿了几张、从谁来、经由什么技能"，不记牌名：顺手牵羊/突袭拿到的暗牌只有当事人
+  // 看得见，进账本等于把暗牌信息喂给身份判断，越了公开信息边界。
+  smartGainLedger217(event, option) {
+    try {
+      if (!event || !option || option.state !== "end") return;
+      if (typeof game === "undefined" || !game) return;
+      const rec0 = event._smartLedger217Gain;
+      if (rec0) {
+        try {
+          if (event.cards && typeof event.cards.length === "number") rec0.num = event.cards.length;
+          // 修217勘误：后续步骤把事件取消（天香等“防止/转移”），这笔记账作废（num 归 0）。
+          if (event._cancelled || (event.finished && !(event.cards && event.cards.length))) rec0.num = 0;
+        } catch (x217gn) { }
+        return;
+      }
+      // 修217勘误：数组步骤编译器在步体调用 event.finish()/cancel() 之后仍会调 afterExecute，
+      // 这类“第一步就被结束”的 gain（如天香的无效给牌）牌根本没到手，不能落账。
+      if (event.finished || event._cancelled) return;
+      const gainer = event.player;
+      if (!gainer) return;
+      let num = 0;
+      try { num = event.cards && typeof event.cards.length === "number" ? event.cards.length : 0; } catch (x217gl) { }
+      if (num <= 0) return;
+      const from = [];
+      const fromPlayers = [];
+      try {
+        const lm = event.losing_map;
+        if (lm) {
+          for (const id in lm) {
+            const op = (game.playerMap && game.playerMap[id]) || null;
+            if (op) fromPlayers.push(op);
+            from.push(op ? get.smartIdKey(op) : ("p" + id));
+          }
+        }
+      } catch (x217gf) { }
+      const sk = get.smartLedgerSkillOf217(event);
+      // 4.0.5（用户口径）：给张角主公送“闪”要算忠向行为（help 指向主公 → pro）。
+      // 黄天/好施/遗计/节命/仁德等已有送牌帮主证据的通道不重复记；顺手/巧变等夺取牌不算送闪。
+      try {
+        const gz404 = game.zhu;
+        if (gz404 && gainer === gz404) {
+          const nmz404 = String(gz404.name || "").toLowerCase();
+          const trz404 = String(get.translation(gz404) || "");
+          const isZj404 = nmz404.indexOf("zhangjiao") >= 0 || trz404.indexOf("张角") >= 0;
+          if (isZj404) {
+            const cards404 = event.cards || [];
+            let hasShan404 = false;
+            for (const c404 of cards404) {
+              if (!c404) continue;
+              const cn404 = String(c404.name || "");
+              const ct404 = String(get.translation(c404) || "");
+              if (cn404 === "shan" || cn404 === "闪" || ct404 === "闪") { hasShan404 = true; break; }
+            }
+            const skn404 = String(sk || "");
+            const already404 = /huangtian|haoshi|yiji|jieming|rende/i.test(skn404);
+            const taking404 = /shunshou|guohe|qiaobian|tuxi|fankui|jieying|jixi|qianxi|fanjian|wugu|taoyuan/i.test(skn404);
+            if (hasShan404 && !already404 && !taking404) {
+              for (const gp404 of fromPlayers) {
+                if (!gp404 || gp404 === gainer) continue;
+                get.smartRecordZhuSkillHelp(gp404, "给闪", 1);
+                // 同步记入 pro/helpM 累加器，保证身份引擎后续按 pro/anti 取大时也认这条忠向行为。
+                try {
+                  const pk404 = gp404.playerid || gp404.name || "?";
+                  (game._smartMarks = game._smartMarks || []).push({ key: pk404, kind: "pro", w: 2.0 });
+                  (game._smartHelpMain = game._smartHelpMain || []).push({ key: pk404, n: 1, round: game.roundNumber || 0 });
+                  game._smartMarkRev = (game._smartMarkRev || 0) + 1;
+                } catch (xZs404b) { }
+              }
+            }
+          }
+        }
+      } catch (xZs404) { }
+      const rec = get.smartLedgerEntry({
+        round: game.roundNumber || 0,
+        actor: get.smartIdKey(gainer),
+        kind: "gain",
+        num,
+        from,
+        skill: sk || void 0,
+        snap: { visible: event.visible ? 1 : 0 },
+      });
+      if (rec) {
+        event._smartLedger217Gain = rec;
+        try { get.smartBump("ledgerGain217"); } catch (x217gb) { }
+      }
+    } catch (e217g) { }
+  }
+  smartLoseLedger217(event, option) {
+    try {
+      if (!event || !option || option.state !== "end") return;
+      if (typeof game === "undefined" || !game) return;
+      const rec0 = event._smartLedger217Lose;
+      if (rec0) {
+        try {
+          if (event.cards && typeof event.cards.length === "number") rec0.num = event.cards.length;
+        } catch (x217ln) { }
+        try { get.smartHistPump217(); } catch (x217lp0) { }
+        return;
+      }
+      const loser = event.player;
+      if (!loser) return;
+      let num = 0;
+      try { num = event.cards && typeof event.cards.length === "number" ? event.cards.length : 0; } catch (x217ll) { }
+      if (num <= 0) return;
+      const sk = get.smartLedgerSkillOf217(event);
+      const rec = get.smartLedgerEntry({
+        round: game.roundNumber || 0,
+        ri: get.smartLedgerRi217(),
+        actor: get.smartIdKey(loser),
+        kind: "lose",
+        num,
+        skill: sk || void 0,
+        ev: event,
+        snap: { type: String(event.type || ""), visible: event.visible ? 1 : 0 },
+      });
+      if (rec) {
+        event._smartLedger217Lose = rec;
+        try { get.smartBump("ledgerLose217"); } catch (x217lb) { }
+        // 结算收尾即定格：lose 落账后立刻并入常驻累加器，不等整轮结束、不等下次读缓存。
+        try { get.smartHistPump217(); } catch (x217lp) { }
+      }
+    } catch (e217l) { }
+  }
+  // 阶段3 对拍审计（只读）：
+  // gain 的权威基线 = 所有玩家 actionHistory[i].gain（引擎在 gain step1 把同一个事件对象 push 进去）；
+  // lose 的权威基线 = _status.globalHistory[i].cardMove 里 name==="lose" 的事件。
+  // 签名：actor|num|from(排序)|skill —— 不带轮次，理由同 useCard 审计。
+  smartLedgerAuditGain217() {
+    if (typeof game === "undefined" || !game) return null;
+    const L = game._smartLedger || [];
+    // 修217勘误：gains 只认真实到手的（num>0）；被后续步骤取消/清空的记为 0，与引擎 actionHistory 口径一致。
+    const gains = L.filter((e) => e && e.kind === "gain" && (typeof e.num !== "number" || e.num > 0));
+    const fromKeys = (lm) => {
+      const a = [];
+      try {
+        for (const id in (lm || {})) {
+          const op = (game.playerMap && game.playerMap[id]) || null;
+          a.push(op ? get.smartIdKey(op) : ("p" + id));
+        }
+      } catch (x217af) { }
+      return a.sort().join(",");
+    };
+    const sigL = (e) => e.actor + "|" + (e.num || 0) + "|" + (e.from || []).slice().sort().join(",") + "|" + (e.skill || "");
+    const lm = {};
+    for (const e of gains) { const s = sigL(e); lm[s] = (lm[s] || 0) + 1; }
+    const rm = {};
+    let realN = 0;
+    try {
+      const all = (game.players || []).concat(game.dead || []);
+      for (const p of all) {
+        if (!p) continue;
+        for (const ah of p.actionHistory || []) {
+          for (const evt of (ah && ah.gain) || []) {
+            if (!evt || !evt.player) continue;
+            const n = evt.cards && typeof evt.cards.length === "number" ? evt.cards.length : 0;
+            if (n <= 0) continue;
+            const s = get.smartIdKey(evt.player) + "|" + n + "|" + fromKeys(evt.losing_map) + "|" + (get.smartLedgerSkillOf217(evt) || "");
+            rm[s] = (rm[s] || 0) + 1;
+            realN++;
+          }
+        }
+      }
+    } catch (e217ag) { }
+    return get.smartLedgerAuditCmp217(lm, rm, gains.length, realN, "gain");
+  }
+  smartLedgerAuditLose217() {
+    if (typeof game === "undefined" || !game) return null;
+    const L = game._smartLedger || [];
+    const loses = L.filter((e) => e && e.kind === "lose");
+    const sigL = (e) => e.actor + "|" + (e.num || 0) + "|" + ((e.snap && e.snap.type) || "") + "|" + (e.skill || "");
+    const lm = {};
+    for (const e of loses) { const s = sigL(e); lm[s] = (lm[s] || 0) + 1; }
+    const rm = {};
+    let realN = 0;
+    try {
+      for (const r of (_status.globalHistory || [])) {
+        for (const mv of ((r && r.cardMove) || [])) {
+          if (!mv || mv.name !== "lose" || !mv.player) continue;
+          const n = mv.cards && typeof mv.cards.length === "number" ? mv.cards.length : 0;
+          if (n <= 0) continue;
+          const s = get.smartIdKey(mv.player) + "|" + n + "|" + String(mv.type || "") + "|" + (get.smartLedgerSkillOf217(mv) || "");
+          rm[s] = (rm[s] || 0) + 1;
+          realN++;
+        }
+      }
+    } catch (e217al) { }
+    return get.smartLedgerAuditCmp217(lm, rm, loses.length, realN, "lose");
+  }
+  // 多重集比对公共件（阶段3起 gain/lose 共用，只读）。
+  smartLedgerAuditCmp217(lm, rm, ledgerN, realN, tag) {
+    const keys = {};
+    for (const k in lm) keys[k] = 1;
+    for (const k in rm) keys[k] = 1;
+    let matched = 0, missing = 0, extra = 0;
+    const diff = [];
+    for (const k in keys) {
+      const a = lm[k] || 0, b = rm[k] || 0;
+      if (a === b) { matched++; continue; }
+      if (a < b) missing++;
+      if (a > b) extra++;
+      diff.push({ sig: k, ledger: a, real: b });
+    }
+    const out = {
+      ledger: ledgerN,
+      real: realN,
+      matched, missing, extra,
+      diff: diff.slice(0, 30),
+      verdict: (missing === 0 && extra === 0) ? "MATCH" : "DIFF"
+    };
+    try { game["_smartLedgerAudit" + tag + "217"] = out; } catch (x217c) { }
+    return out;
+  }
+  // 阶段5.3 对拍审计（只读）：四类“回合/连环/流离”旁路双写进账本，口径同阶段4——逐类比条数。
+  // turnStart/quotaSnap 旧数据是按 h 建键的对象（同 h 覆盖不增条），账本对应记“唯一 h 条数”。
+  // liuli/link 旧数组各 >600 会 shift 裁剪，触发裁剪后旧数组比账本少属预期。
+  smartLedgerAuditFlow217() {
+    if (typeof game === "undefined" || !game) return null;
+    const L = game._smartLedger || [];
+    const cnt = (k) => L.filter((e) => e && e.kind === k).length;
+    const uniq = (k) => {
+      const s = {};
+      for (const e of L) { if (e && e.kind === k && e.snap && typeof e.snap.h === "number") s[e.snap.h] = 1; }
+      return Object.keys(s).length;
+    };
+    const rows = {
+      turnStart: [cnt("turnStart"), Object.keys(game._smartTurnLog || {}).length],
+      quotaSnap: [cnt("quotaSnap"), Object.keys(game._smartTurnQuotaSnap || {}).length],
+      liuli: [cnt("liuli"), (game._smartLiuliLog || []).length],
+      link: [cnt("link"), (game._smartLinkLog || []).length],
+    };
+    const diff = [];
+    for (const k in rows) {
+      if (rows[k][0] !== rows[k][1]) diff.push({ cat: k, ledger: rows[k][0], legacy: rows[k][1] });
+    }
+    const out = { rows, diff, turnUniq: uniq("turnStart"), quotaUniq: uniq("quotaSnap"), verdict: diff.length ? "DIFF" : "MATCH" };
+    game._smartLedgerAuditFlow217 = out;
+    return out;
+  }
+  // 阶段5.2 对拍审计（只读）：三类“快照/旁路日志”是同一写点双写（旧数组 + 新账本），
+  // 对拍口径同阶段4：逐类比条数。旧数组各有上限裁剪（useSnap>1200 shift、dmgLog>600 shift、
+  // 每人 discDir>30 shift），触发裁剪后旧数组比账本少属预期。
+  smartLedgerAuditSnap217() {
+    if (typeof game === "undefined" || !game) return null;
+    const L = game._smartLedger || [];
+    const cnt = (k) => L.filter((e) => e && e.kind === k).length;
+    let discN = 0;
+    for (const p of (game.players || []).concat(game.dead || [])) {
+      if (p && p.storage && p.storage.smartDiscDir) discN += p.storage.smartDiscDir.length;
+    }
+    const rows = {
+      useSnap: [cnt("useSnap"), (game._smartUseSnap || []).length],
+      dmgLog: [cnt("dmgLog"), (game._smartDmgLog194 || []).length],
+      discard: [cnt("discard"), discN],
+    };
+    const diff = [];
+    for (const k in rows) {
+      if (rows[k][0] !== rows[k][1]) diff.push({ cat: k, ledger: rows[k][0], legacy: rows[k][1] });
+    }
+    const out = { rows, diff, verdict: diff.length ? "DIFF" : "MATCH" };
+    game._smartLedgerAuditSnap217 = out;
+    return out;
+  }
+  // ===== 修217【阶段5 · 账本当事实源：按轮视图】=====
+  // 事发当下所处轮记录的下标：引擎的 _status.globalHistory 每进入一轮顶层事件就 push 一条，
+  // 当前轮就是最后一条。落账时把它存进账目，账本才能顶替 globalHistory 被身份引擎读取。
+  smartLedgerRi217() {
+    try { return (_status.globalHistory || []).length - 1; } catch (x217ri) { return -1; }
+  }
+  // 用账本的 useCard 条目重建「_status.globalHistory 形状」的按轮视图：
+  //   rounds[i].useCard = [与引擎记录同一批事件对象，同序]；_smartRoundNo 原样抄自引擎轮记录。
+  // 关键约束：damage 必须留空数组——引擎的轮记录压根没有 damage 键（旧重放的 damage 分支恒空），
+  // 这里若把账本的 damage 塞进去会让身份引擎突然“看见”以前看不见的伤害行为，口径就变了。
+  // 覆盖校验：逐轮、逐对象与引擎记录比对（长度 + 引用），任意一处对不上整体返回 null，
+  // 调用方直接回退到 globalHistory —— 有账本用账本，账本不完整就照旧，绝不半吊子混用。
+  smartLedgerRounds217() {
+    if (typeof game === "undefined" || !game) return null;
+    let gh = [];
+    try { gh = _status.globalHistory || []; } catch (x217v0) { return null; }
+    const L = game._smartLedger || [];
+    if (!gh.length || !L.length) return null;
+    const view = [];
+    for (let i = 0; i < gh.length; i++) view.push({ useCard: [], damage: [], cardMove: [], _ledgerView: 1 });
+    let used = 0;
+    for (const e of L) {
+      if (!e || e.kind !== "useCard" || typeof e.ri !== "number" || e.ri < 0 || e.ri >= gh.length) continue;
+      if (!e._ev) continue;
+      view[e.ri].useCard.push(e._ev);
+      used++;
+    }
+    // 修217阶段6.1：cardMove 同样从账本的 lose 条目重建，顺序按账本 seq（即事发顺序）。
+    // 勘误：引擎的 round.cardMove 不只收 lose——cardsDiscard / cardsGotoOrdering / cardsGotoSpecial /
+    // cardsGotoPile 这几个 content 也会 push（content.js 2565/2602/2651/2692），只是 name 不是 "lose"。
+    // 身份引擎与 smartHistoryCache 读 cardMove 时只认 name==="lose"（gain 分支引擎从不写入，恒空），
+    // 所以视图只重建 lose 子序列，并拿「引擎轮记录里 name==="lose" 的子序列」逐对象校验。
+    for (const e of L) {
+      if (!e || e.kind !== "lose" || typeof e.ri !== "number" || e.ri < 0 || e.ri >= gh.length) continue;
+      if (!e._ev) continue;
+      view[e.ri].cardMove.push(e._ev);
+    }
+    for (let i = 0; i < gh.length; i++) {
+      const a = view[i].useCard;
+      const b = (gh[i] && gh[i].useCard) || [];
+      if (a.length !== b.length) return null;
+      for (let j = 0; j < b.length; j++) if (a[j] !== b[j]) return null;
+      // cardMove 逐对象校验「lose 子序列」：账本由 lose 条目重建，必须与引擎轮记录里 name==="lose" 的事件完全一致。
+      const am = view[i].cardMove;
+      const bm = ((gh[i] && gh[i].cardMove) || []).filter((mv) => mv && mv.name === "lose");
+      if (am.length !== bm.length) return null;
+      for (let j = 0; j < bm.length; j++) if (am[j] !== bm[j]) return null;
+      if (gh[i] && gh[i]._smartRoundNo !== void 0) view[i]._smartRoundNo = gh[i]._smartRoundNo;
+    }
+    game._smartLedgerView217 = { rounds: view.length, useCard: used };
+    return view;
+  }
+  // 阶段5 对拍审计（只读）：账本按轮视图 vs 引擎权威记录 _status.globalHistory。
+  // MATCH = 引擎已在用账本视图（或视图与引擎逐对象一致）；FALLBACK = 账本视图缺/不一致，引擎退回旧数据源。
+  smartLedgerAuditView217() {
+    if (typeof game === "undefined" || !game) return null;
+    const gh = _status.globalHistory || [];
+    let ghUse = 0, withEv = 0, withRi = 0;
+    const L = game._smartLedger || [];
+    for (const e of L) {
+      if (!e || e.kind !== "useCard") continue;
+      if (e._ev) withEv++;
+      if (typeof e.ri === "number" && e.ri >= 0) withRi++;
+    }
+    for (let i = 0; i < gh.length; i++) ghUse += ((gh[i] && gh[i].useCard) || []).length;
+    const v = get.smartLedgerRounds217();
+    let viewUse = 0, ghMove = 0, ghLoseMove = 0, viewMove = 0;
+    const bad = [];
+    for (let i = 0; i < gh.length; i++) {
+      const b = (gh[i] && gh[i].useCard) || [];
+      const a = v ? v[i].useCard : [];
+      viewUse += a.length;
+      const bm2 = (gh[i] && gh[i].cardMove) || [];
+      ghMove += bm2.length;
+      for (const mv2 of bm2) if (mv2 && mv2.name === "lose") ghLoseMove++;
+      if (v) viewMove += (v[i].cardMove || []).length;
+      if (!v || a.length !== b.length) bad.push({ ri: i, view: v ? a.length : -1, gh: b.length });
+    }
+    const out = {
+      rounds: gh.length,
+      engineOn: game._smartLedgerView217On ? 1 : 0,
+      histOn: game._smartLedgerHist217On ? 1 : 0,
+      ghUse,
+      ledgerUse: L.filter((e) => e && e.kind === "useCard").length,
+      withEv, withRi, viewUse,
+      ghMove, ghLoseMove, viewMove,
+      viewOk: !!v,
+      badRounds: bad.slice(0, 10),
+      verdict: (v && !bad.length && viewUse === ghUse) ? "MATCH" : "FALLBACK"
+    };
+    game._smartLedgerAuditView217 = out;
+    return out;
+  }
+  // 阶段6.1 诊断（只读）：不做「失败即 null」的短路，逐轮报出 useCard / lose 子序列 的第一处分歧，
+  // 供视图回退时定位是哪一版账目漏记、多记或顺序不一致。
+  smartLedgerDiag217() {
+    if (typeof game === "undefined" || !game) return null;
+    let gh = [];
+    try { gh = _status.globalHistory || []; } catch (x217d0) { return null; }
+    const L = game._smartLedger || [];
+    const vu = [], vm = [];
+    for (let i = 0; i < gh.length; i++) { vu.push([]); vm.push([]); }
+    for (const e of L) {
+      if (!e || !e._ev) continue;
+      if (e.kind === "useCard" && e.ri >= 0 && e.ri < gh.length) vu[e.ri].push(e._ev);
+      if (e.kind === "lose" && e.ri >= 0 && e.ri < gh.length) vm[e.ri].push(e._ev);
+    }
+    let badU = [], badM = [];
+    for (let i = 0; i < gh.length; i++) {
+      const bu = (gh[i] && gh[i].useCard) || [];
+      if (vu[i].length !== bu.length) badU.push({ ri: i, v: vu[i].length, g: bu.length });
+      else for (let j = 0; j < bu.length; j++) if (vu[i][j] !== bu[j]) { badU.push({ ri: i, at: j, seq: L.indexOf(L.find((e) => e && e._ev === vu[i][j])) }); break; }
+      const bm = ((gh[i] && gh[i].cardMove) || []).filter((mv) => mv && mv.name === "lose");
+      if (vm[i].length !== bm.length) badM.push({ ri: i, v: vm[i].length, g: bm.length });
+      else for (let j = 0; j < bm.length; j++) if (vm[i][j] !== bm[j]) { badM.push({ ri: i, at: j }); break; }
+    }
+    const out = { rounds: gh.length, badU: badU.slice(0, 12), badUn: badU.length, badM: badM.slice(0, 12), badMn: badM.length };
+    game._smartLedgerDiag217 = out;
+    return out;
+  }
+  // 阶段4 对拍审计（只读）：杂项取证是"同一写点双写"（旧旁路数组 + 新账本），所以对拍口径
+  // 就是逐类比对条数——旧数组里有几条，账本里对应的 kind 就必须有几条。
+  // 注意：旧旁路数组各自有上限裁剪（skillHits>300 砍100、zhuHelp>200 砍60、theft>80 shift、
+  // jieming>500 shift、marks>400 砍头），一旦触发裁剪，旧数组会比账本少，属预期差异。
+  smartLedgerAuditMisc217() {
+    if (typeof game === "undefined" || !game) return null;
+    const L = game._smartLedger || [];
+    const cnt = (k) => L.filter((e) => e && e.kind === k).length;
+    const marks = game._smartMarks || [];
+    const named = marks.filter((m) => m && m.name).length;
+    const rende = marks.filter((m) => m && !m.name).length;
+    const rows = {
+      skillHit: [cnt("skillHit"), (game._smartSkillHits || []).length],
+      zhuHelp: [cnt("zhuHelp"), (game._smartZhuHelp || []).length],
+      jiemingHelp: [cnt("jiemingHelp"), (game._smartJiemingHelp193 || []).length],
+      theft: [cnt("theft"), (game._smartTheftLog216 || []).length],
+      mark: [cnt("mark"), named],
+      helpGive: [cnt("helpGive"), rende],
+      helpMain: [L.filter((e) => e && e.kind === "helpGive" && e.snap && e.snap.strong).length, (game._smartHelpMain || []).length],
+    };
+    const diff = [];
+    for (const k in rows) {
+      if (rows[k][0] !== rows[k][1]) diff.push({ cat: k, ledger: rows[k][0], legacy: rows[k][1] });
+    }
+    const out = { rows, diff, verdict: diff.length ? "DIFF" : "MATCH" };
+    game._smartLedgerAuditMisc217 = out;
+    return out;
+  }
+  smartDamageLedger217(event, option) {
+    try {
+      if (!event || !option || option.state !== "end") return;
+      if (typeof game === "undefined" || !game) return;
+      // 修217：damage 事件有 7 个内容步骤，全局 onDamage 收尾钩子每个步骤的 afterExecute 都触发一次。
+      // 用事件对象本身去重：第一次落账（source/player/card/nature 都稳定），后续步骤只刷新 num
+      // （checkDamage1~4 可能在步骤 1~4 里改伤，须以最终 num 为准）。
+      if (event._smartLedger217Rec) {
+        if (typeof event.num === "number" && event.num >= 0) event._smartLedger217Rec.num = event.num;
+        // 修217勘误：伤害被后续步骤取消（天香“防止此伤害并转移”等）→ 这笔记账作废（num 归 0）。
+        if (event._cancelled) event._smartLedger217Rec.num = 0;
+        return;
+      }
+      // 修217勘误：步体里已 finish/cancel（天香在第一步就防止了伤害）→ 伤害没发生，不落账。
+      // 正常伤害在上一步 afterExecute 时 finished 仍是 false（编译器跑完最后一步才置位），不会被误伤。
+      if (event.finished || event._cancelled) return;
+      const src = event.source;
+      const tgt = event.player;
+      if (!src || !tgt || src === tgt) return;
+      const num = event.num || 1;
+      if (num <= 0) return; // 伤害已被完全减免，不落账
+      let tPub = "?";
+      try {
+        if (tgt === game.zhu || tgt.identity === "zhu") tPub = "zhu";
+        else if (tgt.identityShown || (typeof tgt.isAlive === "function" && !tgt.isAlive())) {
+          tPub = tgt.identity === "mingzhong" ? "zhong" : String(tgt.identity || "?");
+        }
+      } catch (x217p) { tPub = "?"; }
+      let card = "";
+      try { card = event.card && event.card.name ? String(event.card.name) : ""; } catch (x217c) { card = ""; }
+      const rec = get.smartLedgerEntry({
+        round: game.roundNumber || 0,
+        ri: get.smartLedgerRi217(),
+        actor: get.smartIdKey(src),
+        target: get.smartIdKey(tgt),
+        kind: "damage",
+        num,
+        card: card || void 0,
+        ev: event,
+        snap: { tPub, nature: event.nature || "" },
+      });
+      if (rec) {
+        event._smartLedger217Rec = rec;
+        try { get.smartBump("ledgerDamage217"); } catch (x217b) { }
+      }
+    } catch (e217d) { }
+  }
   smartIdEngine() {
     if (lib.smartAI === false || !game || !game.zhu || typeof _status === "undefined") return null;
     if (_status._smartIdCalc) return game._smartIdEng || null;
@@ -14102,6 +15548,37 @@ ${str}`);
   smartIdEngineBuild() {
     const all = (game.players || []).concat(game.dead || []);
     const keyOf = (p) => get.smartIdKey(p);
+    // 修217阶段5：身份引擎读的“公开流水”从 _status.globalHistory 换成账本按轮视图（smartLedgerRounds217）。
+    // 视图逐轮逐对象与引擎记录校验通过才用；不完整（如账本被上限裁剪掉最早几轮）整体回退旧数据源，零行为差异。
+    // 修217阶段6.3a：身份引擎不再经过「按轮视图」中转，直接按 seq 顺序消费账本条目，
+    // 现搭一份只含 useCard / lose 的轮槽数组（与视图内容等价，但事实源就是账本本身，不依赖视图校验能否通过）。
+    // _smartLedgerView217On: 2=账本直读；1=旧视图；0=回退引擎记录。
+    let GH217 = null;
+    try {
+      const L217a = game._smartLedger || [];
+      if (L217a.length) {
+        const arr217a = [];
+        for (const en217a of L217a) {
+          if (!en217a || !en217a._ev || typeof en217a.ri !== "number" || en217a.ri < 0) continue;
+          let slot217a = arr217a[en217a.ri];
+          if (!slot217a) slot217a = arr217a[en217a.ri] = { useCard: [], damage: [], cardMove: [] };
+          if (en217a.kind === "useCard") slot217a.useCard.push(en217a._ev);
+          else if (en217a.kind === "lose") slot217a.cardMove.push(en217a._ev);
+        }
+        let any217a = false;
+        for (let ir217a = 0; ir217a < arr217a.length; ir217a++) {
+          if (!arr217a[ir217a]) arr217a[ir217a] = { useCard: [], damage: [], cardMove: [] };
+          else any217a = true;
+        }
+        if (any217a) GH217 = arr217a;
+      }
+    } catch (x217dl) { GH217 = null; }
+    if (GH217) { try { game._smartLedgerView217On = 2; } catch (x217gon2) { } }
+    if (!GH217) {
+      try { GH217 = get.smartLedgerRounds217 ? get.smartLedgerRounds217() : null; } catch (x217gh) { GH217 = null; }
+      try { game._smartLedgerView217On = GH217 ? 1 : 0; } catch (x217gon) { }
+      if (!GH217) { try { GH217 = _status.globalHistory || []; } catch (x217gh2) { GH217 = []; } }
+    }
     // 修197：_smartZhuHelp[].p 可能是 playerid/name 原值，也可能是 pN 规范键，统一转成 pN 再和状态机/行为键比较。
     const normZhuKey195 = (raw) => {
       const rs = String(raw == null ? "" : raw);
@@ -14112,11 +15589,19 @@ ${str}`);
       return rs;
     };
     // 修195/197/199/200/201/205/206/207/208/209/210/211/212/213/214/215：缓存规则升级；修215升到215（夺牌取证改读事发轮次 _smartRoundNo，修「第 1 轮突袭越主表忠因结算时轮次错位被跳过」；重建前清空 _smartTheftDir 防重复累积）清一次旧缓存。
-    if (game && game._smartActDir195 !== 216) {
-      game._smartActDir195 = 216;
+    // 4.0.1 升级到 402：同一遍状态机 side165（alt/弃牌也看同遍刚定的身份）、快照缺失不再默认记忠、
+    // 清除真实身份跳过与私有知情记证，旧缓存清一次按新口径重算定格。
+    // 4.0.8 升级到 409：【鞬出】弃目标牌按掣政同口径入身份行为账本，旧缓存/快照清一次重算。
+    if (game && game._smartActDir195 !== 409) {
+      game._smartActDir195 = 409;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
+      game._smartIdInferred401 = null;
+      game._smartIdSnap217 = null;
+      game._smartHist = null;
+      game._smartHist217Fold = null;
+      game._smartTheftDir = [];
     }
     let ver = "";
     try {
@@ -14133,6 +15618,10 @@ ${str}`);
         return keyOf(p) + ":" + (t ? (t.pts || 0) + "/" + (t.round || 0) : "-");
       }).join(",");
       ver = rounds.length + "|" + uc + "|" + dc + "|" + mc + "|" + toss + "|" + (game._smartSkillHitRev || 0) + "|" + (game._smartTheftDir ? game._smartTheftDir.length : 0) + "|" +
+        "MV" + (game._smartLedger || []).filter((e400v) => e400v && e400v.kind === "moveCard").length + "|" +
+        "DM" + (game._smartLedger || []).filter((e400v) => e400v && e400v.kind === "dimeng").length + "|" +
+        "DC" + (game._smartLedger || []).filter((e400v) => e400v && e400v.kind === "decline").length + "|" +
+        "MR" + (game._smartMarkRev || 0) + "|" +
         "TL" + ((game._smartTheftLog216 || []).length) + "|" +
         "T" + all.map((p) => ((p && p.storage && p.storage.smartTossMain && p.storage.smartTossMain.hits) || 0)).join(".") + "|" +
         all.map((p) => (p && typeof p.isAlive === "function" && p.isAlive() ? 1 : 0)).join("") + "|" +
@@ -14173,23 +15662,114 @@ ${str}`);
     const ATTK55 = ["sha", "huosha", "leisha", "bingsha", "juedou", "huogong", "jiedao", "qizha", "jinglei", "tiaoxin"];
     const CTRL55 = ["guohe", "shunshou", "lebu", "bingliang"];
     const AOE55 = ["nanman", "wanjian", "luanwu", "luanji", "wugu", "taoyuan"];
-    const H55 = {};
-    const comboZhu55 = {};
+    // ===== 修217阶段6.3b-2：事实快照（常驻增量）=====
+    // 已经收官的轮（账本最后一轮之前的轮）公开流水不再变化：H55/T55/J55/combo/acts 的逐轮扫描只做一次，
+    // 结果常驻 game._smartIdSnap217；实时旁路日志（弃牌/节命/黄天/伤害/技能/夺牌）按数组长度游标只追加新尾巴。
+    // 每次重建只处理：新增的收官轮 + 未收官末轮（现算不提交） + 新增日志；身份归类（calcPlaced151/ev）仍按现有身份表现算。
+    const cp2_217 = (m) => { const o = {}; for (const k in m) o[k] = Object.assign({}, m[k]); return o; };
+    const Lref217 = game._smartLedger || null;
+    const seqNow217 = game._smartLedgerSeq || 0;
+    const fresh217 = () => ({
+      ledger: Lref217, seqHi: seqNow217, ghLen: GH217.length,
+      doneEv: 0, doneActs: 0, doneWux: 0,
+      H55: {}, T55: {}, J55: {}, comboZhu: {}, comboEvts: [], tieUsed: {},
+      acts: [], extra: [],
+      cur: { jm: 0, zhu: 0, dmg: 0, sk: 0, th: 0, mv: 0, dm: 0, disc: {} },
+    });
+    let S217 = game._smartIdSnap217;
+    let bad217 = !S217;
+    if (!bad217) {
+      try {
+        if (S217.ledger !== Lref217) bad217 = true;
+        else if (seqNow217 < (S217.seqHi || 0)) bad217 = true;
+        else if (GH217.length < S217.ghLen) bad217 = true;
+        else if (S217.doneEv > GH217.length || S217.doneActs > GH217.length || S217.doneWux > GH217.length) bad217 = true;
+        else if ((game._smartJiemingHelp193 || []).length < S217.cur.jm) bad217 = true;
+        else if ((game._smartZhuHelp || []).length < S217.cur.zhu) bad217 = true;
+        else if ((game._smartDmgLog194 || []).length < S217.cur.dmg) bad217 = true;
+        else if ((game._smartSkillHits || []).length < S217.cur.sk) bad217 = true;
+        else if ((game._smartTheftDir || []).length < S217.cur.th) bad217 = true;
+        else {
+          let mvNow400 = 0, dmNow400 = 0;
+          for (const em400 of (game._smartLedger || [])) {
+            if (em400 && em400.kind === "moveCard") mvNow400++;
+            else if (em400 && em400.kind === "dimeng") dmNow400++;
+          }
+          if (mvNow400 < (S217.cur.mv || 0)) bad217 = true;
+          else if (dmNow400 < (S217.cur.dm || 0)) bad217 = true;
+        }
+        if (!bad217) {
+          for (const pz217 of all) {
+            if (!pz217) continue;
+            const dd217 = pz217.storage && pz217.storage.smartDiscDir;
+            const cu217 = S217.cur.disc[keyOf(pz217)] || 0;
+            if ((dd217 ? dd217.length : 0) < cu217) { bad217 = true; break; }
+          }
+        }
+      } catch (x217bad) { bad217 = true; }
+    }
+    if (bad217) S217 = fresh217();
+    game._smartIdSnap217 = S217;
+    S217.seqHi = seqNow217;
+    S217.ghLen = GH217.length;
+    const H55 = cp2_217(S217.H55);
+    const comboZhu55 = Object.assign({}, S217.comboZhu);
     // 修193b：记录已经判定为“送闪配合”的那张杀事件，身份状态机首次入账时直接记友好行为 help。
     const comboEvt55 = new Set();
-    const T55 = {};
-    const J55 = {};
+    for (const ce217 of S217.comboEvts) comboEvt55.add(ce217);
+    const T55 = cp2_217(S217.T55);
+    const J55 = cp2_217(S217.J55);
     const put55 = (m, a, b, v) => {
       if (!a || !b || a === b || !v) return;
       if (!m[a]) m[a] = {};
       m[a][b] = (m[a][b] || 0) + v;
+    };
+    // 4.0.4（用户口径）：张角不管是什么身份，别人用“杀/火杀/雷杀/兵杀”打他都不记录行为（H55/配合/状态机都不进）。
+    const isZj404 = (p) => {
+      try {
+        if (!p) return false;
+        const nmz = String(p.name || "").toLowerCase();
+        const trz = String(get.translation(p) || "");
+        return nmz.indexOf("zhangjiao") >= 0 || trz.indexOf("张角") >= 0;
+      } catch (eZj404) { return false; }
+    };
+    const zjKeys404 = (() => {
+      const o = {};
+      try {
+        for (const pz of all) if (pz && isZj404(pz)) o[keyOf(pz)] = 1;
+      } catch (eZjK404) { }
+      return o;
+    })();
+    const isSha404 = (nm) => nm === "sha" || nm === "huosha" || nm === "leisha" || nm === "bingsha";
+    // 4.0.6（用户口径）：像黄忠【烈弓】把目标压成“不能闪”的杀（useCard.directHit 命中目标），是实打实的敌对行为，不算送闪配合。
+    const directHitKey404 = (evt, tk) => {
+      try {
+        if (!evt || !tk || !evt.directHit) return false;
+        const dh = evt.directHit;
+        for (let i = 0; i < dh.length; i++) {
+          const q = dh[i];
+          if (q && keyOf(q) === tk) return true;
+        }
+      } catch (eDH404) { }
+      return false;
+    };
+    // 4.0.7：useCard 事发当场已钉下“公开信息明知张角当前没闪”（空手或手牌全明无闪）。
+    const noShanKey404 = (evt, tk) => {
+      try {
+        if (!evt || !tk || !evt._smartNoShan404) return false;
+        const arr = evt._smartNoShan404;
+        for (let i = 0; i < arr.length; i++) {
+          if (arr[i] && keyOf(arr[i]) === tk) return true;
+        }
+      } catch (eNS404q) { }
+      return false;
     };
     // 修165：把回合行动者、流离事件、施放时可达目标预处理到本轮扫描的临时表。
     const turnLog165 = (game && game._smartTurnLog) || {};
     const liuliEvt165 = new Set();
     const snapByEvt165 = new Map();
     try {
-      const roundsPre165 = _status.globalHistory || [];
+      const roundsPre165 = GH217;
       const liLog165 = (game && game._smartLiuliLog) || [];
       for (const L165 of liLog165) {
         const ri165 = (L165.h || 0) - 1;
@@ -14231,16 +15811,16 @@ ${str}`);
       // 修146：修133 的「主本轮对第三方造成伤害」一直算不出来——它读 r.damage，而回合记录里没有这个键。
       // 用户实测（郭嘉火杀张角换雷击，被标乐进当反骁果）：自检明明标了「配合」，送技能豁免却恒 0，
       // 郭嘉 bad=1→ 标乐进对他 −5.00。现在改从 smartDmgByRound145() 的按轮伤害取数。
-      const rounds146 = _status.globalHistory || [];
+      const rounds146 = GH217;
       let dmgBy146 = {};
       try {
         dmgBy146 = (get.smartDmgByRound145() || {}).byRound || {};
       } catch (x146) {
         dmgBy146 = {};
       }
-      for (let ri146 = 0; ri146 < rounds146.length; ri146++) {
+      const scanEv146 = (ri146) => {
         const r = rounds146[ri146];
-        if (!r) continue;
+        if (!r) return;
         // 修119/181：拆/顺判定区乐/兵＝帮忙解判定；闪电、孙尚香装备、无结果整条不记；手牌/装备＝敌对。
         // 这里先把「help/none」按 actor>target 计入待跳过表，再在下面等量扣掉 H55，只有 help 记进 J55。
         const jgLeft19 = {};
@@ -14354,6 +15934,12 @@ ${str}`);
           const loopKeys55 = snapTk55 || (e.targets || []).filter(Boolean).map((t) => keyOf(t));
           for (const tkey55 of loopKeys55) {
             if (!tkey55 || tkey55 === s55) continue;
+            // 4.0.4：张角无论什么身份，被“杀/火杀/雷杀/兵杀”打中都不进 H55、不算送闪配合、不进任何身份证据；
+            // 4.0.6/4.0.7：但烈弓等 directHit 不可闪、或公开信息明知张角当前没闪时，这刀是敌对行为，照常记录。
+            if (zjKeys404[tkey55] && isSha404(nm55) && !directHitKey404(e, tkey55) && !noShanKey404(e, tkey55)) {
+              try { get.smartBump("shaZhangjiaoSkip404"); } catch (e404s) { }
+              continue;
+            }
             // 修133：这张杀是「送闪配合」吗？主公没被这张牌打掉血、且主公随即打了第三方（不是他本人）。
             // 修195（给闪还是被电）：若是同轮刚通过【黄天】把闪交给主公的人对主公出杀，也算送闪配合——
             // 此时张角正在选雷击目标，雷击伤害还没结算，不能等“打了第三方”才认；只要主公没掉血就先算配合，
@@ -14374,6 +15960,7 @@ ${str}`);
               } catch (e195c) { gaveShan195 = false; }
             }
             if (tkey55 === keyOf(game.zhu) && (nm55 === "sha" || nm55 === "huosha" || nm55 === "leisha" || nm55 === "bingsha") &&
+              !directHitKey404(e, tkey55) && !noShanKey404(e, tkey55) &&
               !dmgIn55[s55 + ">" + tkey55] &&
               ((dmgTgt55[tkey55] || []).some((x133) => x133 !== s55) || gaveShan195)) {
               comboZhu55[s55] = (comboZhu55[s55] || 0) + 1;
@@ -14481,7 +16068,19 @@ ${str}`);
             try { get.smartBump("jdCredit142"); } catch (x142) { }
           }
         }
+      };
+      // 修217阶段6.3b-2：只扫「新收官的轮」并提交快照，未收官的末轮现算不提交。
+      const closedEv217 = Math.max(S217.doneEv, rounds146.length - 1);
+      for (let ri146 = S217.doneEv; ri146 < closedEv217; ri146++) scanEv146(ri146);
+      if (closedEv217 > S217.doneEv) {
+        S217.H55 = cp2_217(H55);
+        S217.T55 = cp2_217(T55);
+        S217.J55 = cp2_217(J55);
+        S217.comboZhu = Object.assign({}, comboZhu55);
+        S217.comboEvts = Array.from(comboEvt55);
+        S217.doneEv = closedEv217;
       }
+      for (let ri146 = closedEv217; ri146 < rounds146.length; ri146++) scanEv146(ri146);
     } catch (e) {
     }
     const taoOn = (p, t) => {
@@ -14515,6 +16114,10 @@ ${str}`);
       let good = 0;
       let bad = harmTo(p, game.zhu);
       let zh22 = 0;
+      let helpFan400 = 0;
+      let refuseM400 = 0, refuseF400 = 0;
+      try { helpFan400 = get.smartHelpFan(p) || 0; } catch (x400hf) { helpFan400 = 0; }
+      try { refuseM400 = get.smartRefuseM(p) || 0; refuseF400 = get.smartRefuseF(p) || 0; } catch (x400rf) { refuseM400 = 0; refuseF400 = 0; }
       try {
         zh22 = zhuHelp(p);
         good = (get.smartHelpMain(p) || 0) + taoOn(p, game.zhu) + helpJudge(p, game.zhu) + Math.max(0, zh22) * 1.2;
@@ -14523,7 +16126,7 @@ ${str}`);
       } catch (e) {
         good = taoOn(p, game.zhu);
       }
-      base[k] = { good, bad };
+      base[k] = { good, bad, helpF: helpFan400, refuseM: refuseM400, refuseF: refuseF400 };
     }
     // 修133（用户裁定 A）：朝主公出杀、主公闪后发动反击技能打第三方（张角雷击这类）＝送闪配合，不进敌意账。
     // 病根：荀彧(忠) 为触发张角雷击吃了一张火杀，H55 按「牌名+目标」记成打主公 bad=1，
@@ -14571,10 +16174,23 @@ ${str}`);
       }
     } catch (x191s) {
     }
+    // 4.0.0：上一轮引擎清空重建时，用独立持久化的“已推定身份”和当前推定内奸继续作为认知基线。
+    try {
+      const pm401 = game && game._smartIdInferred401;
+      if (pm401) {
+        for (const pk401 in pm401) {
+          const rv401 = pm401[pk401];
+          if (!lab[pk401] && (rv401 === "zhong" || rv401 === "fan")) lab[pk401] = rv401;
+        }
+      }
+      const cn401 = game && game._smartCurrentNei201;
+      if (cn401 && cn401.key && !lab[cn401.key]) lab[cn401.key] = "nei";
+    } catch (x401l) {
+    }
     const tieBad = (p, labNow) => {
       let n = 0;
       try {
-        for (const r of _status.globalHistory || []) {
+        for (const r of GH217) {
           for (const e of (r && r.useCard) || []) {
             if (!e || e.player !== p || !e.card || e.card.name !== "tiesuo") continue;
             for (const t of e.targets || []) {
@@ -14591,10 +16207,10 @@ ${str}`);
     };
     // 修151a（用户口径）：身份引擎不再按整本旧账累计。按时间顺序扫公开行为，每人只记「最新一条行为」，
     // 新行为与上一条比：同性质→排进那一侧；相反→进内奸嫌疑并清掉旧记录只留本条；没旧记录→按本条排位。
-    const acts151 = [];
+    const acts151 = S217.acts.concat(S217.extra);
     const zk151 = keyOf(game.zhu);
     const tieLog154 = (game && game._smartLinkLog) || [];
-    const tieUsed154 = {};
+    const tieUsed154 = Object.assign({}, S217.tieUsed);
     // 找这条铁索连环对应的链接日志：同目标、同一轮记录序号（或相邻 2 轮兜底），按顺序消耗
     const tieUnlock154 = (ri, tk) => {
       const hh = ri + 1;
@@ -14617,7 +16233,7 @@ ${str}`);
       return false;
     };
     try {
-      const rounds151 = _status.globalHistory || [];
+      const rounds151 = GH217;
       // 修194：日志钩子记下的是“当前回合 useCard 总条数 uc”，这里按 acts151 的 fi151 计数口径
       // （跳 AOE/借刀）换算成同一套 ord，保证技能伤害/骁果与前后用牌的顺序不颠倒。
       const fixOrd194 = (h, uc, fallback) => {
@@ -14636,9 +16252,9 @@ ${str}`);
         }
         return ri * 1000 + cnt + 0.5 + Math.min(uc, 980) * 0.000001;
       };
-      for (let ri151 = 0; ri151 < rounds151.length; ri151++) {
+      const scanActs151 = (ri151) => {
         const r = rounds151[ri151];
-        if (!r) continue;
+        if (!r) return;
         let fi151 = 0;
         let jdOrd214 = 0;
         for (const e of r.useCard || []) {
@@ -14714,6 +16330,11 @@ ${str}`);
             const t151 = tRaw151 && typeof tRaw151 === "object" ? tRaw151 : null;
             const tKey151 = t151 ? keyOf(t151) : tRaw151;
             if (!tKey151 || tKey151 === keyOf(e.player)) continue;
+            // 4.0.7：目标张角吃“杀”整条不记行为；但 directHit 命中（烈弓等不能闪）或公开信息明知张角当前没闪时，算敌对行为照常记。
+            if (zjKeys404[tKey151] && isSha404(nm151) && !directHitKey404(e, tKey151) && !noShanKey404(e, tKey151)) {
+              try { get.smartBump("shaZhangjiaoSkip404"); } catch (e404c) { }
+              continue;
+            }
             if (nm151 === "tao") acts151.push({ a: keyOf(e.player), t: tKey151, k: "tao", ord: ri151 * 1000 + fi151 });
             else if (nm151 === "tiesuo") {
               // 修181（用户口径）：铁索只看使用瞬间对象的连环状态判断意图——
@@ -14754,6 +16375,17 @@ ${str}`);
         for (const e of r.damage || []) {
           if (!e || !e.source || !e.player || e.source === e.player) continue;
           if ((e.num || 1) <= 0) continue;
+          // 4.0.7：张角（任意身份）被普通“杀”造成的伤害不补记；但烈弓等 directHit 或公开明知没闪时的杀照常记。
+          if (zjKeys404[keyOf(e.player)]) {
+            let dnm404 = "";
+            let pu404 = null;
+            try {
+              dnm404 = (e.card && e.card.name) || "";
+              if (typeof e.getParent === "function") pu404 = e.getParent("useCard");
+              if (!dnm404 && pu404 && pu404.card) dnm404 = pu404.card.name || "";
+            } catch (e404dmg) { dnm404 = ""; }
+            if (isSha404(dnm404) && !(pu404 && (directHitKey404(pu404, keyOf(e.player)) || noShanKey404(pu404, keyOf(e.player))))) continue;
+          }
           const own151b = turnLog165[ri151 + 1] || "";
           if (own151b && own151b !== keyOf(e.source)) {
             try { get.smartBump("nonTurnDmg165"); } catch (x165f) { }
@@ -14789,15 +16421,18 @@ ${str}`);
           }
           acts151.push({ a: keyOf(e.source), t: keyOf(e.player), k: "harm", ord: ri151 * 1000 + 900 });
         }
-      }
+      };
+      const actsBase217 = acts151.length;
+      const closedActs217 = Math.max(S217.doneActs, rounds151.length - 1);
+      for (let ri151 = S217.doneActs; ri151 < closedActs217; ri151++) scanActs151(ri151);
       // 修209（用户口径）：无懈可击挡掉「打主公/已定忠的单体负面锦囊」→ 给无懈者记一条帮（help）该目标的忠向行为。
       // 只认触发源确实是那张单体负面锦囊（决斗/火攻/过河/顺手/乐/兵）的无懈；AOE、五谷桃园、判定阶段的无懈都不记。
       // 目标是否为忠由状态机按目标当时定性自动映射（主/已定忠→pro，已定反→anti，未定不记）。
       try {
         const neg209 = ["juedou", "huogong", "guohe", "shunshou", "lebu", "bingliang"];
-        for (let ri209 = 0; ri209 < rounds151.length; ri209++) {
+        const scanWux209 = (ri209) => {
           const rr209 = rounds151[ri209];
-          if (!rr209) continue;
+          if (!rr209) return;
           let idx209 = 0;
           for (const ue209 of rr209.useCard || []) {
             if (!ue209 || !ue209.player || !ue209.card) continue;
@@ -14818,34 +16453,51 @@ ${str}`);
               try { get.smartBump("wuxieHelp209"); } catch (x209b) { }
             }
           }
+        };
+        // 修217阶段6.3b-2：收官轮的轮级 act 与无懈 act 一起提交常驻快照；末轮现算不提交。
+        const closedW217 = Math.max(S217.doneWux, rounds151.length - 1);
+        for (let ri209 = S217.doneWux; ri209 < closedW217; ri209++) scanWux209(ri209);
+        if (closedActs217 > S217.doneActs || closedW217 > S217.doneWux) {
+          S217.acts = S217.acts.concat(acts151.slice(actsBase217));
+          S217.doneActs = closedActs217;
+          S217.doneWux = closedW217;
+          S217.tieUsed = Object.assign({}, tieUsed154);
         }
+        for (let ri151 = closedActs217; ri151 < rounds151.length; ri151++) scanActs151(ri151);
+        for (let ri209 = closedW217; ri209 < rounds151.length; ri209++) scanWux209(ri209);
       } catch (x209a) {
       }
+      // 修217阶段6.3b-2：旁路日志按游标只消费新增条目；入账的同时写进常驻 extra，下一次直接复用。
+      const pushExtra217 = (act) => { acts151.push(act); S217.extra.push(act); };
       // 修152g：弃牌方向并入同一状态机——弃掉本来能对某目标使用的进攻牌，按该目标当时/最终定性分方向
       for (const p152 of all) {
         if (!p152) continue;
         const dd152 = p152.storage && p152.storage.smartDiscDir;
         if (!dd152 || !dd152.length) continue;
-        for (let di152 = 0; di152 < dd152.length; di152++) {
+        const kd217 = keyOf(p152);
+        const fromD217 = S217.cur.disc[kd217] || 0;
+        for (let di152 = fromD217; di152 < dd152.length; di152++) {
           const rec152 = dd152[di152];
           if (!rec152 || !rec152.reach) continue;
           const ord152 = Math.max(0, (rec152.h || 0) - 1) * 1000 + 950;
           const gid152 = keyOf(p152) + "#" + di152;
           for (const tk152 of rec152.reach) {
             if (!tk152 || tk152 === keyOf(p152)) continue;
-            acts151.push({ a: keyOf(p152), t: tk152, k: "disc", g: gid152, ord: ord152 });
+            pushExtra217({ a: keyOf(p152), t: tk152, k: "disc", g: gid152, ord: ord152 });
           }
         }
+        S217.cur.disc[kd217] = dd152.length;
       }
       // 修193a：把运行时记下的节命给牌（help）并入同一行为序列；状态机按目标身份自动给 pro/anti。
       try {
         const jmLog193 = (game && game._smartJiemingHelp193) || [];
-        for (let ji193 = 0; ji193 < jmLog193.length; ji193++) {
+        for (let ji193 = S217.cur.jm; ji193 < jmLog193.length; ji193++) {
           const jh193 = jmLog193[ji193];
           if (!jh193 || !jh193.a || !jh193.t || jh193.a === jh193.t) continue;
           const ord193 = typeof jh193.ord === "number" ? jh193.ord : (Math.max(0, (jh193.h || 1) - 1) * 1000 + 900);
-          acts151.push({ a: jh193.a, t: jh193.t, k: "help", ord: ord193 });
+          pushExtra217({ a: jh193.a, t: jh193.t, k: "help", ord: ord193 });
         }
+        S217.cur.jm = jmLog193.length;
       } catch (x193acts) {
       }
       // 修195（用户口径）：黄天给闪直接记一条忠向行为（help 指向主公），状态机第一条即 pro，
@@ -14853,24 +16505,26 @@ ${str}`);
       try {
         const zhuLog195 = (game && game._smartZhuHelp) || [];
         const zhuKey195 = keyOf(game.zhu);
-        for (const zh195 of zhuLog195) {
+        for (let zi195 = S217.cur.zhu; zi195 < zhuLog195.length; zi195++) {
+          const zh195 = zhuLog195[zi195];
           const zp195 = normZhuKey195(zh195 && zh195.p);
           if (!zh195 || !zh195.p || zp195 === zhuKey195) continue;
-          if (!/黄天/.test(String(zh195.n || ""))) continue;
+          if (!/黄天|给闪/.test(String(zh195.n || ""))) continue;
           const h195 = typeof zh195.h === "number" ? zh195.h : 0;
           const u195 = typeof zh195.u === "number" ? zh195.u : 0;
           const ord195 = h195 > 0
             ? (h195 - 1) * 1000 + u195 - 0.5
             : Math.max(0, (zh195.r || 1) - 1) * 1000 + 0.5;
-          acts151.push({ a: zp195, t: zhuKey195, k: "help", ord: ord195 });
+          pushExtra217({ a: zp195, t: zhuKey195, k: "help", ord: ord195 });
         }
+        S217.cur.zhu = zhuLog195.length;
       } catch (x195acts) {
       }
       // 修194c：把实时伤害日志里的技能/无原牌伤害按真实发生顺序并入行为序列；
       // 同一轮同一发起人用牌打过同一目标的伤害已由 useCard 记 harm（含 AOE），不重复入账。
       try {
         const dmgLog194 = (game && game._smartDmgLog194) || [];
-        for (let di194 = 0; di194 < dmgLog194.length; di194++) {
+        for (let di194 = S217.cur.dmg; di194 < dmgLog194.length; di194++) {
           const de194 = dmgLog194[di194];
           if (!de194 || !de194.s || !de194.t || de194.s === de194.t || de194.s === zk151) continue;
           const rIdx194 = Math.max(0, (de194.h || 1) - 1);
@@ -14886,8 +16540,9 @@ ${str}`);
             }
             if (cardHit194) break;
           }
-          if (!cardHit194) acts151.push({ a: de194.s, t: de194.t, k: "harm", ord: ord194 });
+          if (!cardHit194) pushExtra217({ a: de194.s, t: de194.t, k: "harm", ord: ord194 });
         }
+        S217.cur.dmg = dmgLog194.length;
       } catch (x194dmg) {
       }
       // 修194b：技能控制/技能打人（骁果等不产生 useCard/damage 也会触发）并入行为序列；
@@ -14895,8 +16550,7 @@ ${str}`);
       try {
         const shLog194 = (game && game._smartSkillHits) || [];
         const raw194 = (p194) => p194 && (p194.playerid || p194.name) || "";
-        const mid194 = (x194) => x194 === "zhu" || x194 === "zhong" || x194 === "mingzhong";
-        for (let si194 = 0; si194 < shLog194.length; si194++) {
+        for (let si194 = S217.cur.sk; si194 < shLog194.length; si194++) {
           const sh194 = shLog194[si194];
           if (!sh194 || !sh194.s || !sh194.t || sh194.s === sh194.t) continue;
           let sp194 = null, tp194 = null;
@@ -14907,7 +16561,8 @@ ${str}`);
             if (sp194 && tp194) break;
           }
           if (!sp194 || !tp194) continue;
-          if (mid194(sp194.identity) && mid194(tp194.identity)) continue;
+          // 4.0.1（局外视角）：不再用真实隐藏身份跳过「主忠互打」的数据，公开可见的技能打人一律进入行为序列，
+          // 由 calcPlaced151 按公开/引擎推定身份决定方向。
           const aa194 = keyOf(sp194), tt194 = keyOf(tp194);
           if (!aa194 || !tt194 || aa194 === tt194 || aa194 === zk151) continue;
           const rr194 = Math.max(0, (sh194.r || 1) - 1);
@@ -14919,8 +16574,9 @@ ${str}`);
             if (Math.floor((ae194.ord || 0) / 1000) === Math.floor(ord194s / 1000) &&
               (ae194.k === "harm" || ae194.k === "harmCtrl")) { has194 = true; break; }
           }
-          if (!has194) acts151.push({ a: aa194, t: tt194, k: "harmCtrl", ord: ord194s });
+          if (!has194) pushExtra217({ a: aa194, t: tt194, k: "harmCtrl", ord: ord194s });
         }
+        S217.cur.sk = shLog194.length;
       } catch (x194sh) {
       }
       // 修211（用户口径）：技能夺牌（突袭/巧变/反馈/劫营/奇袭）也要进身份行为序列，按被夺者当时公开身份记方向：
@@ -14929,20 +16585,75 @@ ${str}`);
       try {
         const th211 = game && game._smartTheftDir;
         if (th211 && th211.length) {
-          for (const td211 of th211) {
+          for (let ti211 = S217.cur.th; ti211 < th211.length; ti211++) {
+            const td211 = th211[ti211];
             if (!td211 || !td211.thiefKey || !td211.victimKey) continue;
             if (td211.thiefKey === td211.victimKey) continue;
             let dup211 = false;
             for (const x211 of acts151) if (x211 && x211._td211 === td211) { dup211 = true; break; }
             if (dup211) continue;
-            acts151.push({
+            pushExtra217({
               a: td211.thiefKey, t: td211.victimKey, k: "harmCtrl",
               ord: Math.max(0, (td211.round || 1) - 1) * 1000 + 0.15,
               ez207: null, tdZhuPro212: td211.zhuSkip ? 1 : 0, _td211: td211
             });
           }
         }
+        S217.cur.th = th211 ? th211.length : 0;
       } catch (x211t) {
+      }
+      // 4.0.0（用户口径）：巧变等「移动场上的牌」——技能使用者 A 把 B 的装备/手牌移给 C：
+      // 移装备/手牌 → A 对 C 的友好行为（help）；移判定牌到 C 的判定区 → A 对 C 的伤害行为（harmCtrl）。
+      // 条目由 moveCard 结算收尾时落进账本的 kind="moveCard" 账目提供（actor=A，target=C，snap.from=B，snap.pos=j/e）。
+      try {
+        const mvLog400 = [];
+        for (const em400 of (game && game._smartLedger) || []) {
+          if (em400 && em400.kind === "moveCard" && em400.actor && em400.target) mvLog400.push(em400);
+        }
+        const fromMv400 = S217.cur.mv || 0;
+        for (let mi400 = fromMv400; mi400 < mvLog400.length; mi400++) {
+          const mm400 = mvLog400[mi400];
+          if (!mm400 || mm400.actor === mm400.target) continue;
+          let dup400 = false;
+          for (const x400 of acts151) if (x400 && x400._mv400 === mm400) { dup400 = true; break; }
+          if (dup400) continue;
+          const isJudge400 = !!(mm400.snap && mm400.snap.pos === "j");
+          const ord400 = Math.max(0, (mm400.round || 1) - 1) * 1000 + 0.16 + ((mm400.seq || mi400) % 700) * 0.0001;
+          pushExtra217({
+            a: mm400.actor, t: mm400.target,
+            k: isJudge400 ? "harmCtrl" : "help",
+            ord: ord400, _mv400: mm400,
+          });
+          try { get.smartBump(isJudge400 ? "moveCardJudge400" : "moveCardHelp400"); } catch (x400bm) { }
+        }
+        S217.cur.mv = mvLog400.length;
+      } catch (x400mv) {
+      }
+      // 4.0.0（用户口径）：缔盟换牌按净得牌方归属——净得牌的是已定反贼 → 记鲁肃 anti（帮反）；
+      // 净得牌的是主公/已定忠臣 → 记鲁肃 pro（帮主）；事发当场定格（snap.side），未定者不记、之后翻牌不回溯。
+      try {
+        const dmLog400 = [];
+        for (const em400 of (game && game._smartLedger) || []) {
+          if (em400 && em400.kind === "dimeng" && em400.actor && em400.target) dmLog400.push(em400);
+        }
+        const fromDm400 = S217.cur.dm || 0;
+        for (let di400 = fromDm400; di400 < dmLog400.length; di400++) {
+          const dm400 = dmLog400[di400];
+          if (!dm400 || dm400.actor === dm400.target) continue;
+          const dmSide400 = dm400.snap && dm400.snap.side;
+          if (dmSide400 !== "M" && dmSide400 !== "F") continue;
+          let dup400 = false;
+          for (const x400 of acts151) if (x400 && x400._dm400 === dm400) { dup400 = true; break; }
+          if (dup400) continue;
+          const ord400 = Math.max(0, (dm400.round || 1) - 1) * 1000 + 0.17 + ((dm400.seq || di400) % 700) * 0.0001;
+          pushExtra217({
+            a: dm400.actor, t: dm400.target, k: "help",
+            ord: ord400, helpSide400: dmSide400, _dm400: dm400,
+          });
+          try { get.smartBump(dmSide400 === "F" ? "dimengHelpFan400" : "dimengHelpMain400"); } catch (x400dbm) { }
+        }
+        S217.cur.dm = dmLog400.length;
+      } catch (x400dm) {
       }
       // 修207：同一轮同一行动者打同一目标的伤害事件（ord＝轮*1000+900）没有出牌快照，
       // 沿用同轮那张牌的「打主效益 / 打目标效益」，避免伤害副本绕过修207 的前提又记成忠向。
@@ -15013,11 +16724,19 @@ ${str}`);
       game._smartIdEng = null;
     }
     // 修195/200/201/205/206/207/208/209/210/211/212/213/214：身份简化后同步守卫到214（修214：用出去的借刀杀人入行为序列：C 已定按想杀 C、C 未定按想抢被借刀人 B 武器），旧缓存清一次按新口径重放并定格。
-    if (game && game._smartActDir195 !== 216) {
-      game._smartActDir195 = 216;
+    // 4.0.1 升级到 402：同一遍状态机 side165（alt/弃牌也看同遍刚定的身份）、快照缺失不再默认记忠、
+    // 清除真实身份跳过与私有知情记证，旧缓存清一次按新口径重算定格。
+    // 4.0.8 升级到 409：【鞬出】弃目标牌按掣政同口径入身份行为账本，旧缓存/快照清一次重算。
+    if (game && game._smartActDir195 !== 409) {
+      game._smartActDir195 = 409;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
+      game._smartIdInferred401 = null;
+      game._smartIdSnap217 = null;
+      game._smartHist = null;
+      game._smartHist217Fold = null;
+      game._smartTheftDir = [];
     }
     const turnQuota177 = (game && game._smartTurnQuotaSnap) || {};
     const quotaSnapOfOrd177 = (ord) => {
@@ -15041,42 +16760,42 @@ ${str}`);
     const hasNewAct163 = Object.keys(newActs162).length > 0;
     const calcPlaced151 = (labNow) => {
       const st = {};
+      // 4.0.1（用户口径·局外视角）：判断目标属于哪一侧，统一按「事发当时所有公开可见信息」：
+      // ①labNow 里来自公开身份或上一轮已确认的推定身份；②同一遍状态机 st 里刚刚由更早行为推出来的
+      // anti/pro（只向后生效，不回溯改旧缓存）。不再只看初始 labNow 而漏掉同一遍刚表过态的人。
+      const side165 = (kk) => {
+        if (!kk) return "";
+        if (kk === zk151) return "zhu";
+        const l0 = labNow[kk] || "";
+        if (l0 === "zhu" || l0 === "zhong" || l0 === "fan" || l0 === "nei") return l0;
+        const s0 = st[kk];
+        if (s0 && s0.placed === "anti" && s0.last === "anti") return "fan";
+        if (s0 && s0.placed === "pro" && s0.last === "pro") return "zhong";
+        return l0;
+      };
       // 修153：一次弃牌是一个整体动作——只有「弃掉能打的牌，其可及目标全在同一侧」时才表态；
       // 可及范围内敌我两边都有（如无距离限制的决斗）说明不了方向，整条不算证据。
-      const discCls153 = {};
-      const discOwner153 = {};
-      const discKnown153 = {};
-      const discEligible177 = {};
-      for (const a153 of acts151) {
-        if (!a153 || a153.k !== "disc" || !a153.g) continue;
-        if (skipUnknown177(a153)) continue;
-        if (!Object.prototype.hasOwnProperty.call(discOwner153, a153.g)) discOwner153[a153.g] = a153.a;
-        discEligible177[a153.g] = 1;
-        const lt153 = a153.t === zk151 ? "zhu" : (labNow[a153.t] || "");
-        if (lt153 !== "zhu" && lt153 !== "zhong" && lt153 !== "fan") continue;
-        discKnown153[a153.g] = 1;
-        const c153 = (lt153 === "zhu" || lt153 === "zhong") ? "pro" : "anti";
-        const cur153 = discCls153[a153.g];
-        discCls153[a153.g] = !cur153 ? c153 : (cur153 === c153 ? c153 : "mixed");
-      }
-      for (const g153 in discOwner153) {
-        if (!discEligible177[g153]) continue;
-        const owner153 = discOwner153[g153];
-        const dc153 = discCls153[g153];
-        if (dc153 === "mixed") {
-          // 修171（用户口径）：同一次弃牌可打忠也可打反 → dual 内奸候选，不写 good/bad，不增加逆转次数。
-          const sMix = st[owner153] || (st[owner153] = { last: null, placed: "", rev: 0 });
-          sMix.mixedDual = 1;
-          try { get.smartBump("discDirMixed153"); } catch (x153m) { }
-        } else if (dc153 === "pro" || dc153 === "anti") {
-          try { get.smartBump("discDirOneSide153"); } catch (x153s) { }
-        } else if (!discKnown153[g153]) {
-          // 修171（七条规则3）：目标全未定 → 弃进攻牌记 0.5 分忠倾向，凑够 1 分才用于定性。
-          const sHalf = st[owner153] || (st[owner153] = { last: null, placed: "", rev: 0 });
-          sHalf.halfGood = (sHalf.halfGood || 0) + 0.5;
-          try { get.smartBump("discDirHalf153"); } catch (x153h) { }
+      // 4.0.1：弃牌方向改为主循环走到这组 disc 时懒计算，用 side165 看同一遍更早行为推出来的身份。
+      const discRes153 = {};
+      const discInfo153 = (g) => {
+        if (!g) return null;
+        if (Object.prototype.hasOwnProperty.call(discRes153, g)) return discRes153[g];
+        let owner = null, anyEligible = false, cls = null, known = false;
+        for (const a153 of acts151) {
+          if (!a153 || a153.k !== "disc" || !a153.g || a153.g !== g) continue;
+          if (skipUnknown177(a153)) continue;
+          anyEligible = true;
+          if (!owner) owner = a153.a;
+          const lt153 = side165(a153.t);
+          if (lt153 !== "zhu" && lt153 !== "zhong" && lt153 !== "fan") continue;
+          known = true;
+          const c153 = (lt153 === "zhu" || lt153 === "zhong") ? "pro" : "anti";
+          cls = !cls ? c153 : (cls === c153 ? c153 : "mixed");
         }
-      }
+        const res = { owner, anyEligible, cls: anyEligible ? (cls || (known ? null : "half")) : null, applied: false };
+        discRes153[g] = res;
+        return res;
+      };
       // 修162：新行为（newActs162）每轮迭代都重算并覆盖缓存，最终轮的值即收敛后的方向；
       // 旧行为（非 newActs162）只读缓存，不回溯重算。
       // 修176（用户口径）：去掉修163「有新行为就全部重算」——旧行为不管场上出现多少新动作都只读首次写下的缓存。
@@ -15097,17 +16816,10 @@ ${str}`);
         // C 还没定性就按「想抢被借刀人 B 的武器」算（落点 B）。
         let tUse214 = a.t;
         if (a.jd214 && a.jb && a.jb.length) {
-          const ck214 = tUse214 === zk151 ? "zhu" : (labNow[tUse214] || "");
+          const ck214 = side165(tUse214);
           if (ck214 !== "zhu" && ck214 !== "zhong" && ck214 !== "fan") tUse214 = a.jb[0];
         }
-        let lt = tUse214 === zk151 ? "zhu" : (labNow[tUse214] || "");
-        // 修194：同批新行为按 ord 顺序评估；若目标自己在本轮更早的行为里已被状态机定为单侧倾向，
-        // 后续针对他的行为直接按该倾向定性（只向后生效，绝不回头改已冻结的缓存）。
-        if (!lt && tUse214 !== zk151) {
-          const stT194 = st[tUse214];
-          if (stT194 && stT194.placed === "anti" && stT194.last === "anti") lt = "fan";
-          else if (stT194 && stT194.placed === "pro" && stT194.last === "pro") lt = "zhong";
-        }
+        let lt = side165(tUse214);
         let cls = null;
         let cached158 = false;
         // 修191b：所有行为首次评估即定格，迭代内也只读缓存，不再把新行为反复按后来的 lab 重判。
@@ -15127,12 +16839,14 @@ ${str}`);
             let canM165 = false, canF165 = false;
             if (a.alt) {
               for (const ak165 of a.alt) {
-                const lk165 = ak165 === zk151 ? "zhu" : (labNow[ak165] || "");
+                const lk165 = side165(ak165);
                 if (lk165 === "zhu" || lk165 === "zhong") canM165 = true;
                 else if (lk165 === "fan") canF165 = true;
               }
             }
-            if (canF165 && !canM165) {
+            // 4.0.1（用户口径·局外视角）：只要当时有已定反可以打，却转头去打未定者，外人看到的就是“不打反、打未定”＝表反。
+            // 即使主公也在可打范围里，也优先按“放着已定反不打”记 anti，不再要求 !canM165。
+            if (canF165) {
               cls = "anti";
               try { get.smartBump("hitUnknownAnti165"); } catch (x165g) { }
             } else {
@@ -15148,10 +16862,11 @@ ${str}`);
                 cls = "pro";
                 try { get.smartBump("theftZhuSkip212"); } catch (x212p) { }
               } else {
-                let proOk207 = true;
+                let proOk207 = false;
                 if (typeof a.ez207 === "number") {
                   proOk207 = (typeof a.et207 === "number") && (a.ez207 > a.et207);
-                } else if (a.ez207 === null) {
+                } else {
+                  // 修207/4.0.1：快照缺失（undefined）或当时打不到主公（null）都不能默认记忠，一律按中性。
                   proOk207 = false;
                 }
                 if (proOk207) {
@@ -15165,11 +16880,29 @@ ${str}`);
             }
           }
         } else if (a.k === "tao" || a.k === "help" || a.k === "tieUnlock") {
-          if (lt === "zhu" || lt === "zhong") cls = "pro";
+          if (a.helpSide400 === "F") cls = "anti";
+          else if (a.helpSide400 === "M") cls = "pro";
+          else if (lt === "zhu" || lt === "zhong") cls = "pro";
           else if (lt === "fan") cls = "anti";
         } else if (a.k === "disc") {
-          const dc153 = discCls153[a.g];
-          if (dc153 === "pro" || dc153 === "anti") cls = dc153;
+          const dr153 = discInfo153(a.g);
+          if (dr153 && !dr153.applied) {
+            dr153.applied = true;
+            if (dr153.anyEligible && dr153.cls === "mixed") {
+              // 修171（用户口径）：同一次弃牌可打忠也可打反 → dual 内奸候选，不写 good/bad，不增加逆转次数。
+              const sMix = st[dr153.owner] || (st[dr153.owner] = { last: null, placed: "", rev: 0 });
+              sMix.mixedDual = 1;
+              try { get.smartBump("discDirMixed153"); } catch (x153m) { }
+            } else if (dr153.anyEligible && dr153.cls === "half") {
+              // 修171（七条规则3）：目标全未定 → 弃进攻牌记 0.5 分忠倾向，凑够 1 分才用于定性。
+              const sHalf = st[dr153.owner] || (st[dr153.owner] = { last: null, placed: "", rev: 0 });
+              sHalf.halfGood = (sHalf.halfGood || 0) + 0.5;
+              try { get.smartBump("discDirHalf153"); } catch (x153h) { }
+            } else if (dr153.cls === "pro" || dr153.cls === "anti") {
+              try { get.smartBump("discDirOneSide153"); } catch (x153s) { }
+            }
+          }
+          if (dr153 && (dr153.cls === "pro" || dr153.cls === "anti")) cls = dr153.cls;
         }
         // 修191b：所有行为首次评估即写入最终缓存，后续迭代/后续新行为都不得改写。
         if (!cached158 && cache158) cache158[actKey158] = cls || "none";
@@ -15191,7 +16924,10 @@ ${str}`);
     };
     let placedFinal151 = {};
     let ev = {};
-    for (let iter55 = 0; iter55 < 3; iter55++) {
+    // 修217阶段6.3b（用户口径 A）：只走单遍结算，不再"整场重算三遍"。
+    // 旧逻辑 iter=1 时就用最新身份表回头重算所有人对旧行为的证据（打暗反翻牌后补记忠向等），属回溯；
+    // 现在只保留第 1 遍：每条行为按发生那一刻的公开/已定信息（lab 初始值 + cache158 首次定格）判一次即冻结，永不回头。
+    for (let iter55 = 0; iter55 < 1; iter55++) {
       ev = {};
       // 修183：状态机已判为 none 的伤害行为（例如打未知且主忠/反两边都够得着），
       // 旧账本 H55 不能等目标后来被定成反/忠后再把它算成“打反/打忠”，否则会绕过不回溯和不记规则。
@@ -15219,6 +16955,18 @@ ${str}`);
         if (b0.bad > 0) {
           e.bad += b0.bad;
           e.badWhy.push("打主公" + b0.bad);
+        }
+        if (b0.helpF > 0) {
+          e.bad += b0.helpF;
+          e.badWhy.push("给反送牌" + b0.helpF);
+        }
+        if (b0.refuseM > 0) {
+          e.bad += b0.refuseM;
+          e.badWhy.push("拒不帮主" + b0.refuseM);
+        }
+        if (b0.refuseF > 0) {
+          e.good += b0.refuseF;
+          e.goodWhy.push("拒不帮反" + b0.refuseF);
         }
         if (b0.good > 0) {
           e.good += b0.good;
@@ -15378,6 +17126,7 @@ ${str}`);
     } catch (e201d) {
       neiDeadPublic201 = preNei > 0;
     }
+    const formerNeiKeys401 = {};
     if (!neiDeadPublic201 && plan.nei > 0) {
       const rev201Of = (kk) => (st201[kk] && st201[kk].rev) || 0;
       const find201 = (kk) => {
@@ -15426,7 +17175,10 @@ ${str}`);
           const rv = rev201Of(kk);
           if (rv >= 1 && rv > candRev) { cand = pp; candRev = rv; }
         }
-        if (cand) cur = { key: keyOf(cand), rev: candRev };
+        if (cand) {
+          try { if (cur && cur.key) formerNeiKeys401[cur.key] = 1; } catch (e401f) { }
+          cur = { key: keyOf(cand), rev: candRev };
+        }
         const cpNow = find201(cur.key);
         if (cpNow) {
           cur.rev = rev201Of(cur.key);
@@ -15450,19 +17202,75 @@ ${str}`);
     for (const kk166 in placedFinal151) {
       if (placedFinal151[kk166]) rev166[kk166] = placedFinal151[kk166].rev || 0;
     }
-    // 修201（用户口径）：任何可见角色都只看最后一条有效方向行为——pro=忠，anti=反；
-    // 当前唯一内奸独立占位，前内奸被换下后立即按自己的最后一条行为重定公开身份。取消双面/候选排行/配额补位。
+    // 4.0.0（用户口径）：身份引擎 role 判定分两阶段——
+    // ① 初次由「未定→确定」：只看自己的 good/bad 证据（helpM/helpF、拒不帮主/拒不帮反也分别折进 good/bad）、
+    //    单遍行为状态机 acts151/calcPlaced151 的 placed 覆盖（bad>=2→fan，good>=1→zhong，双证→继续未定）；
+    // ② 一旦已有引擎推定身份：之后每次行动结算 anti/pro 后取大者为当前推定身份（pro>anti→忠，anti>=pro→反，含并列）；
+    //    pro/anti 都为 0 且没新证据时保留原推断。
+    // 内奸仍按 rev 最高逻辑；被换下的前内奸按自己的 pro/anti 取大者重定身份（写回持久推断表），
+    // 推定内奸公开后实际不是内奸时，现有内奸段已将其清掉并重新在存活者里取 rev 最大者。
+    let cachePA401 = null;
+    try { cachePA401 = get.smartHistoryCache(); } catch (x401c) { cachePA401 = null; }
+    const proMap401 = (cachePA401 && cachePA401.pro) || {};
+    const antiMap401 = (cachePA401 && cachePA401.anti) || {};
+    const legacyKey401 = (pp) => String(pp && pp.playerid != null ? pp.playerid : (pp && pp.name ? pp.name : "?"));
+    const paScore401 = (pp) => {
+      const lk = legacyKey401(pp);
+      return { pro: Number(proMap401[lk]) || 0, anti: Number(antiMap401[lk]) || 0 };
+    };
+    const paRole401 = (pp, fallback) => {
+      const s = paScore401(pp);
+      if (s.pro === 0 && s.anti === 0) return fallback || null;
+      if (s.anti >= s.pro) return "fan";
+      return "zhong";
+    };
+    const initRole401 = (kk) => {
+      const e0 = ev && ev[kk];
+      let g = 0, b = 0;
+      if (e0) { g = Number(e0.good) || 0; b = Number(e0.bad) || 0; }
+      if (b >= 1 && g >= 1) return null;
+      if (b >= 2) return "fan";
+      if (g >= 1) return "zhong";
+      return null;
+    };
+    const prevInferred401 = {};
+    try {
+      const pmOld401 = game && game._smartIdInferred401;
+      if (pmOld401) {
+        for (const pkOld401 in pmOld401) {
+          if (pmOld401[pkOld401] === "zhong" || pmOld401[pkOld401] === "fan") prevInferred401[pkOld401] = pmOld401[pkOld401];
+        }
+      }
+    } catch (x401p) { }
+    const inferredNew401 = {};
+    const neiKey401 = nei ? keyOf(nei) : null;
     for (const pp of all) {
       if (!pp) continue;
       const kk = keyOf(pp);
+      // 公开身份（主公 / 亮明 / 阵亡翻牌）固定优先，不写进推定表。
       if (role[kk]) continue;
-      if (nei && pp === nei) { role[kk] = "nei"; continue; }
-      const s201 = st201[kk];
-      const lastDir201 = (s201 && s201.last) || last151[kk] || "";
-      if (lastDir201 === "pro") role[kk] = "zhong";
-      else if (lastDir201 === "anti") role[kk] = "fan";
-      else delete role[kk];
+      if (neiKey401 && kk === neiKey401) {
+        role[kk] = "nei";
+        continue;
+      }
+      let nextRole = null;
+      if (formerNeiKeys401[kk]) {
+        const s201 = st201[kk];
+        const lastFrom201 = s201 && s201.last === "pro" ? "zhong" : s201 && s201.last === "anti" ? "fan" : null;
+        nextRole = paRole401(pp, prevInferred401[kk] || initRole401(kk) || lastFrom201 || null);
+      } else if (prevInferred401[kk]) {
+        nextRole = paRole401(pp, prevInferred401[kk]);
+      } else {
+        nextRole = initRole401(kk);
+      }
+      if (nextRole === "zhong" || nextRole === "fan") {
+        role[kk] = nextRole;
+        inferredNew401[kk] = nextRole;
+      } else {
+        delete role[kk];
+      }
     }
+    try { if (game) game._smartIdInferred401 = inferredNew401; } catch (x401s) { }
     const neiSuspects151 = nei ? [keyOf(nei)] : [];
     const out = { ver, role, ev, nei, plan, neiSuspects: neiSuspects151, last151, rev166 };
 
@@ -15713,6 +17521,17 @@ ${str}`);
     if (game._smartMarks.length > 400) game._smartMarks.splice(0, game._smartMarks.length - 400);
     game._smartMarks.push({ key: pk, kind, name, w: weight || 0.6, round });
     game._smartMarkRev = (game._smartMarkRev || 0) + 1;
+    // 修217阶段4：表忠/反水标记同步入账（kind 是 "pro"/"anti"，记在 snap.rk，别和账本 kind 混淆）。
+    try {
+      get.smartLedgerEntry({
+        round: round || 0,
+        actor: get.smartIdKey(player),
+        kind: "mark",
+        skill: name || "",
+        w: weight || 0.6,
+        snap: { rk: String(kind || "") },
+      });
+    } catch (x217m5) { }
   }
   /**
    * 行为立场缓存：一局只扫一遍全局历史，算出每个人的"像忠臣/像反贼"证据，
@@ -15722,19 +17541,31 @@ ${str}`);
    */
   smartHistoryCache() {
     if (lib.smartAI === false || typeof _status === "undefined" || !game) return null;
-    const rounds = _status.globalHistory || [];
+    const gh = _status.globalHistory || [];
     let useCount = 0, dmgCount = 0, moveCount = 0;
-    for (const r of rounds) {
+    for (const r of gh) {
       if (!r) continue;
       if (r.useCard) useCount += r.useCard.length;
       if (r.damage) dmgCount += r.damage.length;
       if (r.cardMove) moveCount += r.cardMove.length;
     }
-    const version = rounds.length + "|" + useCount + "|" + dmgCount + "|" + moveCount + "|" + (game && game._smartMarkRev || 0) + "|" + (game && game._smartSkillHitRev || 0) + "|TL" + ((game && game._smartTheftLog216) ? game._smartTheftLog216.length : 0);
+    // 修217阶段6.1：重放读的“公开流水”换成账本按轮视图——useCard 与 cardMove 都由账本条目还原
+    // （逐轮逐对象引用级校验通过才用，不通过整体回退 globalHistory）。版本号仍按引擎记录统计。
+    let rounds = gh;
+    try { const v217h = get.smartLedgerRounds217 ? get.smartLedgerRounds217() : null; if (v217h) rounds = v217h; } catch (x217hr) { }
+    try { game._smartLedgerHist217On = rounds === gh ? 0 : 1; } catch (x217ho) { }
+    const version = gh.length + "|" + useCount + "|" + dmgCount + "|" + moveCount + "|" + (game && game._smartMarkRev || 0) + "|" + (game && game._smartSkillHitRev || 0) + "|TL" + ((game && game._smartTheftLog216) ? game._smartTheftLog216.length : 0);
     if (game._smartHist && game._smartHist.version === version) return game._smartHist;
     // 修215：_smartTheftDir 是本次流水重放的派生结果，重建前先清空，
     // 避免跨多次重放把同一批夺牌条目反复 push 累积（acts151 的 _td211 引用去重挡不住不同对象）。
     try { if (game) game._smartTheftDir = []; } catch (x215c) { }
+    // 修217阶段6.2：全量重放 → 折叠器（reducer）。
+    // 旧做法每次版本号变化都把 0..N 轮全部重算一遍（O(局总行为)），行为越多越慢；
+    // 现在把累加器与折叠函数封成一个闭包存在 game._smartHist217Fold 上：
+    //   · 已收官的轮（下标 < rounds.length-1）只折一次，结果常驻（增量）；
+    //   · 当前最后一轮还在长，每次调用用 snapshot/restore 在草稿上折，折完还原；
+    //   · 输出对象是快照拷贝，不会再被后续折叠改动。
+    const buildFolder217 = () => {
     const ATK = ["sha", "huosha", "leisha", "bingsha", "juedou", "huogong", "jiedao", "qizha", "jinglei", "tiaoxin", "luanwu"];
     const anti = {}, pro = {}, hit = {}, first = {}, soft = {}, combo = {}, sell = {}, chain = {};
     // 修64：拆/顺/乐/兵这类定向控制牌不进 ATK，但它糊在谁身上，挨的人一定知道是敌意。
@@ -15746,6 +17577,11 @@ ${str}`);
     // 修97b：主动把牌送进主忠手里（仁德/好施/遗计/节命）＝全桌看得见的"帮主"。
     // 只认"偷"不认"送"，装忠的内可以把牌一路喂给主公、还能在反贼眼里保持 0.00。
     const helpM = {};
+    // 4.0.0：主动把牌送给已定反贼/帮反换牌（好施等送牌技能、缔盟净得牌方为已定反）＝帮反证据。
+    const helpF = {};
+    // 4.0.0：可选技能“能帮却选择不发动”的反向证据：拒不帮主忠→refuseM（进引擎 bad）；
+    // 拒不帮反→refuseF（进引擎 good）。同时分别 bump anti / pro 供 stance 和 AI 态度使用。
+    const refuseM = {}, refuseF = {};
     // 修66-direct：direct 记录“本轮谁直接对谁出过定向牌”，伤害必须能对上这张牌才算“他打我”。
     const direct = {}, trans = {}, loyalFight = {};
     // 修65：巧变/突袭/反馈这类"技能夺牌"压根不出牌，useCard 里一条记录都没有，
@@ -15769,6 +17605,20 @@ ${str}`);
       }
       return "";
     };
+    // 4.0.0：判断 lose/gain 是否来自 moveCard（巧变等「移动场上的牌」）。
+    // 这类动牌已由 smartRecordMoveCard400 按真正决策者 A 落账（A 对 C 友好/伤害），旧 lose→gain 配对不再把 C 当夺牌者重复记。
+    const moveCardActor400 = (ev) => {
+      try {
+        let cur = ev, guard = 0;
+        while (cur && guard++ < 18) {
+          if (cur._smartMoveCard400) return String((cur._smartMoveCard400 && cur._smartMoveCard400.actorKey) || "__");
+          if (cur.name === "moveCard") return "__";
+          cur = typeof cur.getParent === "function" ? cur.getParent() : null;
+        }
+      } catch (e400g) {
+      }
+      return null;
+    };
     // 修36：主忠互殴的“配合识别”只在双方都确实是主忠时启用，反贼/内奸打主忠照旧记账。
     const mainId = (x) => x === "zhu" || x === "zhong" || x === "mingzhong";
     // 修168：只认公开主忠（主公本人 / 已亮明或阵亡翻牌的忠臣），绝不读未知目标的真实 identity。
@@ -15780,6 +17630,32 @@ ${str}`);
       return shown && (p.identity === "zhong" || p.identity === "mingzhong");
     };
     const sameMain = (a, b) => !!(pubMain(a) && pubMain(b));
+    // 4.0.4（用户口径）：张角不管是什么身份，别人用“杀”打他都不记录行为（既不记打主/反，也不记配合/帮主）。
+    const isZjFolder404 = (p) => {
+      try {
+        if (!p) return false;
+        const nmz = String(p.name || "").toLowerCase();
+        const trz = String(get.translation(p) || "");
+        return nmz.indexOf("zhangjiao") >= 0 || trz.indexOf("张角") >= 0;
+      } catch (eZj404) { return false; }
+    };
+    const isSha404 = (nm) => nm === "sha" || nm === "huosha" || nm === "leisha" || nm === "bingsha";
+    // 4.0.6：烈弓等让杀不可闪（directHit 命中）时，对张角的杀按敌对行为正常入账。
+    const directHitObj404 = (evt, t) => {
+      try {
+        if (!evt || !t || !evt.directHit) return false;
+        const dh = evt.directHit;
+        for (let i = 0; i < dh.length; i++) if (dh[i] === t) return true;
+      } catch (eDHo404) { }
+      return false;
+    };
+    const noShanObj404 = (evt, t) => {
+      try {
+        if (!evt || !t || !evt._smartNoShan404) return false;
+        return evt._smartNoShan404.indexOf(t) >= 0;
+      } catch (eNS404o) { }
+      return false;
+    };
     // 卖血/受击触发类技能：被人砍一下反而是收益（奸雄、反馈、刚烈、遗计、放逐、节命、悲歌、英魂、悲歌…）
     // 修41：张角【雷击】是“出闪即反击”，砍他一下等于送一张闪给他打敌人，同属这一类。
     // 修68：3.0 里同一个技能常有 xin/old/re/sp 前缀版本，白名单只写裸 id 会整体失效
@@ -15822,9 +17698,9 @@ ${str}`);
       if (victim === game.zhu) bump(dirMain, key(attacker), ww);
     };
     const revealed = (p) => !!(p && p.identity === "fan" && (p.identityShown || typeof p.isAlive === "function" && !p.isAlive()));
-    for (const round of rounds) {
-      if (!round) continue;
-      ri++;
+    const foldRound = (round, riIn, ledgerRec) => {
+      if (!round) return;
+      ri = riIn;
       // 修35：离间/驱虎这类"被别人技能逼着出的牌"是虚拟牌（没有实体牌），
       // 不能当成出牌者本人的敌意证据，否则主公会把被离间决斗过的忠臣当成反贼打。
       const forcedHere = [];
@@ -15897,6 +17773,12 @@ ${str}`);
         }
         for (const t of evt.targets || []) {
           if (!t || t === src) continue;
+          // 4.0.4：张角（无论身份）被“杀/火杀/雷杀/兵杀”命中时，出杀者这条行为整条不记（不含配合、表忠、反水）。
+          // 4.0.6/4.0.7：但烈弓等 directHit 不可闪、或公开信息明知张角当前没闪时，这刀是敌对行为，照常记录。
+          if (isZjFolder404(t) && isSha404(name) && !directHitObj404(evt, t) && !noShanObj404(evt, t)) {
+            try { get.smartBump("shaZhangjiaoSkip404"); } catch (e404a) { }
+            continue;
+          }
           // 修66-direct：同一轮内“谁直接对谁出了什么牌”，damage 归因要用
           if (atk && !(isGroup && sameMain(src, t))) direct[sk + ">" + key(t)] = name;
           // 修66-ally：同阵营把乐/兵贴到自己人身上，是 AI 自己的失误，不是“他在进攻我”
@@ -15912,7 +17794,7 @@ ${str}`);
           // 只有掉了手牌/装备才按敌意进账本。
           if (ctl && (name === "guohe" || name === "shunshou")) {
             let gr181 = "harm";
-            try { gr181 = get.smartGuoheShunResult181(evt, src, t, round); } catch (e181d) { gr181 = "harm"; }
+            try { gr181 = get.smartGuoheShunResult181(evt, src, t, round._ctxMove ? { cardMove: round._ctxMove.slice() } : round); } catch (e181d) { gr181 = "harm"; }
             if (gr181 !== "harm") continue;
           }
             // 修129（口径修正）：只有"对身份不明的人试探"才减半。身份明确（主公／已亮明／已阵亡公开）
@@ -15971,14 +17853,35 @@ ${str}`);
           if (atk) {
             // 修68：打"信念已经认定是反贼、但还没亮明"的人，同样是表忠。
             // 原来只认 revealed（已亮/已死），真忠臣开局打了暗反一分不得，内奸打主公却稳稳扣分，天平单向倾斜。
+            // 4.0.1（定格不回溯）：首次折叠时把「打的目标当时是否已亮明/引擎已定反」算好写进账目快照，
+            // 以后缓存重置重放只读快照，不会按目标后来才定成反而回头补记表忠。
             let fanPro68 = 0;
-            if (revealed(t)) fanPro68 = 1;
-            else {
-              try {
-                if (get.smartIdRoleOf && get.smartIdRoleOf(t) === "fan") fanPro68 = 1;
-              } catch (e195f) {
-                fanPro68 = 0;
+            const fk68 = key(t);
+            let fFrozen68 = null;
+            try {
+              if (ledgerRec && ledgerRec.snap && ledgerRec.snap.fanPro &&
+                Object.prototype.hasOwnProperty.call(ledgerRec.snap.fanPro, fk68)) {
+                fFrozen68 = ledgerRec.snap.fanPro[fk68];
               }
+            } catch (xF68) { fFrozen68 = null; }
+            if (fFrozen68 === 0 || fFrozen68 === 1) {
+              fanPro68 = fFrozen68;
+            } else {
+              if (revealed(t)) fanPro68 = 1;
+              else {
+                try {
+                  if (get.smartIdRoleOf && get.smartIdRoleOf(t) === "fan") fanPro68 = 1;
+                } catch (e195f) {
+                  fanPro68 = 0;
+                }
+              }
+              try {
+                if (ledgerRec) {
+                  if (!ledgerRec.snap) ledgerRec.snap = {};
+                  if (!ledgerRec.snap.fanPro) ledgerRec.snap.fanPro = {};
+                  ledgerRec.snap.fanPro[fk68] = fanPro68 ? 1 : 0;
+                }
+              } catch (xF68w) { }
             }
             if (fanPro68 > 0) bump(pro, sk, 1.5 * fanPro68);
             const dk = sk + ">" + key(t);
@@ -16025,6 +17928,20 @@ ${str}`);
         const src = evt && evt.source;
         const t = evt && evt.player;
         if (!src || !t || src === t) continue;
+        // 4.0.6：张角（无论身份）被普通“杀”造成的伤害不记行为；但烈弓等 directHit 不可闪的杀照常记。
+        if (isZjFolder404(t)) {
+          let dnm404 = "";
+          let pu404 = null;
+          try {
+            dnm404 = (evt.card && evt.card.name) || "";
+            if (typeof evt.getParent === "function") pu404 = evt.getParent("useCard");
+            if (!dnm404 && pu404 && pu404.card) dnm404 = pu404.card.name || "";
+          } catch (e404d) { dnm404 = ""; }
+          if (isSha404(dnm404) && !(pu404 && (directHitObj404(pu404, t) || noShanObj404(pu404, t)))) {
+            try { get.smartBump("shaZhangjiaoSkip404"); } catch (e404d2) { }
+            continue;
+          }
+        }
         if (forcedHere.indexOf(key(src) + ">" + key(t)) >= 0) continue;
         const num = evt.num || 1;
         const sk = key(src);
@@ -16132,6 +18049,10 @@ ${str}`);
         gainBy.forEach((gainer, card2) => {
           const lev = loseEv.get(card2);
           if (!lev || !gainer || lev.player === gainer) return;
+          const mca400 = moveCardActor400(lev);
+          // 巧变等把 B 的牌移给第三方 C（C≠A）：已按 A 对 C 的友好/伤害落账，旧夺牌配对不再把 C 当夺牌者。
+          // 若牌是移回 A 自己（C=A），保留旧路径按 A 夺 B 记。
+          if (mca400 !== null && mca400 !== get.smartIdKey(gainer)) return;
           const sk = moveSkill(lev);
           if (String(sk).indexOf("fangzhu") >= 0 || String(sk).indexOf("放逐") >= 0) return;
           if (THEFT.indexOf(sk) < 0) return;
@@ -16154,10 +18075,10 @@ ${str}`);
           // 抢主忠＝朝主忠动手，抢已亮明的反贼＝帮主。
           // 12-12 那局张辽(内) 突袭主忠 15 次、账本里一条都没有，只剩下"他杀过反贼"这一条 pro，
           // 于是反贼姜维把他看成 +1.0 的主忠，整局追着他打——"偷主忠牌的人被当主忠"就是这么来的。
+          let vSide98 = "?";
           try {
             const gk98 = key(gainer);
             const vp98 = lev.player;
-            let vSide98 = "?";
             if (vp98 === game.zhu || vp98.identity === "zhu") vSide98 = "M";
             else if (vp98.identityShown || (typeof vp98.isAlive === "function" && !vp98.isAlive())) {
               if (vp98.identity === "zhong" || vp98.identity === "mingzhong") vSide98 = "M";
@@ -16211,37 +18132,238 @@ ${str}`);
         gainBy.forEach((gainer, card2) => {
           const lev = loseEv.get(card2);
           if (!lev || !gainer || lev.player === gainer) return;
+          if (moveCardActor400(lev) !== null) return;
           const sk = moveSkill(lev);
           if (String(sk).indexOf("fangzhu") >= 0 || String(sk).indexOf("放逐") >= 0) return;
           if (!isGiveSkill191(sk)) return;
-          const gs = get.smartEvidenceSide(gainer);
-          if (!(gainer === game.zhu || gs === "M")) return;
-          bump(pro, key(lev.player), 2.0);
-          bump(helpM, key(lev.player), 1);
+          // 4.0.0/4.0.1（用户口径：收牌方判定 + 事发定格）：
+          // 首次折叠时按当时公开身份/引擎推定身份算出收牌方侧别（主忠 M / 反 F / 未定或内 ""），写进这条账目的快照；
+          // 以后缓存重置重放只读快照，不按收牌人后来才定的身份回头改判。
+          const gk400 = get.smartIdKey(gainer);
+          let giveSide400 = null;
+          try {
+            if (ledgerRec && ledgerRec.snap && ledgerRec.snap.giveSide &&
+              Object.prototype.hasOwnProperty.call(ledgerRec.snap.giveSide, gk400)) {
+              giveSide400 = ledgerRec.snap.giveSide[gk400];
+            }
+          } catch (x400gsr) { giveSide400 = null; }
+          if (giveSide400 !== "M" && giveSide400 !== "F" && giveSide400 !== "") {
+            const gs = get.smartEvidenceSide(gainer);
+            let gRole400 = null;
+            try { gRole400 = get.smartIdRoleOf(gainer); } catch (x400gr) { gRole400 = null; }
+            if (gainer === game.zhu || gs === "M" || gRole400 === "zhong") giveSide400 = "M";
+            else if (gs === "F" || gRole400 === "fan") giveSide400 = "F";
+            else giveSide400 = "";
+            try {
+              if (ledgerRec) {
+                if (!ledgerRec.snap) ledgerRec.snap = {};
+                if (!ledgerRec.snap.giveSide) ledgerRec.snap.giveSide = {};
+                ledgerRec.snap.giveSide[gk400] = giveSide400;
+              }
+            } catch (x400gsw) { }
+          }
+          // 注：若这里触发了重建，记完加分后必须清掉这次缓存的引擎结论，避免「未含本次加分的结论按新 ver 缓存住」。
+          if (giveSide400 === "M") {
+            bump(pro, key(lev.player), 2.0);
+            bump(helpM, key(lev.player), 1);
+            try { game._smartIdEng = null; } catch (x400ic) { }
+            return;
+          }
+          // 4.0.0（用户口径：好施正常算，给反记 anti、给忠主记 pro）：收牌方是公开反贼或身份引擎已定反贼 →
+          // 送牌者记 anti / 帮反（好施不再因强制给牌降权）。未定者仍不记，避免把给牌给路人误判成帮反。
+          if (giveSide400 === "F") {
+            bump(anti, key(lev.player), 2.0);
+            bump(helpF, key(lev.player), 1);
+            try { game._smartIdEng = null; } catch (x400ic2) { }
+          }
+        });
+        // 4.0.2/4.0.8（用户口径）：【掣政】nzry_zhizheng 和【鞬出】jianchu 造成的目标弃牌也要进身份行为账本；
+        // 只认 discardPlayerCard 父链里带 nzry_zhizheng/rechezheng/jianchu 的失去牌，
+        // 【制霸】继续按 smartZhuSkillNames 的 skip 排除、重铸无目标照旧不计。
+        // 落成与技能打人同形的一条 harmCtrl（_smartSkillHits），方向和 pro/anti 由 calcPlaced151 按目标当时公开/推定身份判：
+        // 弃已定反的牌→pro（表忠），弃主忠的牌→anti，弃未定/内→中性；每次发动记 1 条。
+        loseEv.forEach((lev, c2) => {
+          if (gainBy.has(c2)) return;
+          if (!lev || !lev.player) return;
+          try {
+            let curZZ = lev, guardZZ = 0, byZZ = null, hitZZ = "", showZZ = "";
+            while (curZZ && guardZZ++ < 24) {
+              let nmZZ = "";
+              try { nmZZ = String(curZZ.name || ""); } catch (eZZnm) { nmZZ = ""; }
+              if (nmZZ === "discardPlayerCard" && curZZ.player) byZZ = curZZ.player;
+              if (nmZZ && nmZZ !== "lose" && nmZZ !== "loseAsync" && nmZZ !== "gain" && nmZZ !== "gainMultiple" && lib.skill && lib.skill[nmZZ]) {
+                let trZZ = "";
+                try { trZZ = String((get.translation && get.translation(nmZZ)) || ""); } catch (eZZtr) { trZZ = ""; }
+                if (nmZZ === "nzry_zhizheng" || nmZZ === "rechezheng" || trZZ.indexOf("掣政") >= 0) {
+                  hitZZ = nmZZ; showZZ = "掣政";
+                } else if (nmZZ === "jianchu" || /jianchu/i.test(nmZZ) || trZZ.indexOf("鞬出") >= 0) {
+                  hitZZ = nmZZ; showZZ = "鞬出";
+                }
+              }
+              curZZ = typeof curZZ.getParent === "function" ? curZZ.getParent() : null;
+            }
+            if (!hitZZ || !byZZ || byZZ === lev.player) return;
+            const zzs = String(byZZ.playerid || byZZ.name || "");
+            const zzt = String(lev.player.playerid || lev.player.name || "");
+            if (!zzs || !zzt || zzs === zzt) return;
+            let zzRound = 0;
+            if (ledgerRec && ledgerRec.round) zzRound = ledgerRec.round;
+            else if (round && round._smartRoundNo != null) zzRound = round._smartRoundNo;
+            else zzRound = game.roundNumber || 0;
+            let zzRi = Math.max(0, zzRound - 1);
+            try { if (ledgerRec && typeof ledgerRec.ri === "number") zzRi = Math.max(0, ledgerRec.ri); } catch (eZZri) { }
+            let zzUc = 0, zzH = zzRi + 1;
+            try {
+              const ghZZ = _status.globalHistory || [];
+              zzH = ghZZ.length || zzH;
+              const hrZZ = ghZZ[zzRi];
+              zzUc = hrZZ && hrZZ.useCard ? hrZZ.useCard.length : 0;
+            } catch (eZZgh) { }
+            let zzCardId = "";
+            try {
+              zzCardId = String((c2 && (c2.cardid || c2.id)) || (lev.cards && lev.cards[0] && (lev.cards[0].cardid || lev.cards[0].id)) || "");
+            } catch (eZZcid) { zzCardId = ""; }
+            const zzKey = "zz|" + hitZZ + "|" + zzRound + "|" + zzs + "|" + zzt + "|" + zzCardId + "|" + (lev.visible ? 1 : 0);
+            game._smartSkillHitKeys = game._smartSkillHitKeys || {};
+            if (game._smartSkillHitKeys[zzKey]) return;
+            game._smartSkillHitKeys[zzKey] = 1;
+            const arrZZ = game._smartSkillHits || (game._smartSkillHits = []);
+            arrZZ.push({
+              s: zzs, t: zzt, n: showZZ || "掣政", r: zzRound, w: 1.2, h: zzH, uc: zzUc,
+              ord: zzRi * 1000 + Math.min(zzUc, 980) + 0.6, zz: 1,
+            });
+            if (arrZZ.length > 300) arrZZ.splice(0, 100);
+            game._smartSkillHitRev = (game._smartSkillHitRev || 0) + 1;
+            try { game._smartIdEng = null; } catch (eZZei) { }
+            try { get.smartBump(showZZ === "鞬出" ? "jianchuLedger" : "zhizhengLedger"); } catch (eZZb) { }
+          } catch (eZZall) { }
         });
       }
+    };
+    const dicts = () => ({ anti, pro, hit, first, soft, combo, sell, chain, dir, dirMain, giftDir, helpM, helpF, refuseM, refuseF, direct, trans, loyalFight });
+    const snapshot = () => {
+      const o = {};
+      const dd = dicts();
+      for (const k in dd) o[k] = Object.assign({}, dd[k]);
+      return o;
+    };
+    const restore = (o) => {
+      const dd = dicts();
+      for (const k in dd) {
+        const t = dd[k];
+        for (const kk in t) delete t[kk];
+        Object.assign(t, o[k]);
+      }
+    };
+    // 逐条折叠：一条账目就是一次已结算的事件（useCard / lose），当场并入常驻累加器。
+    // 用一个只含该事件的“伪轮”喂给同一个 foldRound，口径与整轮折叠逐字相同。
+    // 顺/拆的“是否真造成损害”要等结算的 lose 落地才知道（修181），所以这两类 useCard 先挂起，
+    // 等同轮 lose 到了 / 下一张牌来了 / 换轮了再折——仍是事件驱动，只是等它自己的结算结果。
+    let deferred = [];
+    const loseByRound = {};
+    const flushDeferred = () => {
+      if (!deferred.length) return;
+      const list = deferred;
+      deferred = [];
+      for (const d of list) foldRound({ useCard: [d.evt], cardMove: [], _ctxMove: loseByRound[d.ri] || [] }, d.ri, d.rec || null);
+    };
+    const foldEntry = (entry) => {
+      if (!entry) return;
+      // 4.0.0：可选固定受益人技能“不发动”的反向证据账目（无 _ev，按事发定格的方向直接折进计数器）。
+      if (entry.kind === "decline") {
+        const dSide400 = entry.snap && entry.snap.side;
+        const dAkey400 = entry.snap && entry.snap.akey;
+        if (!dAkey400 || (dSide400 !== "M" && dSide400 !== "F")) return;
+        if (dSide400 === "M") {
+          bump(anti, dAkey400, 1);
+          bump(refuseM, dAkey400, 1);
+        } else {
+          bump(pro, dAkey400, 1);
+          bump(refuseF, dAkey400, 1);
+        }
+        return;
+      }
+      // 4.0.0：缔盟换牌账目（无 _ev，按结算当时定格的好坏方向直接折进证据），
+      // 净得牌方为已定反/主忠：送牌者记 anti + helpF / pro + helpM（每张 2.0 / 1 点，与送牌技能同刻度）。
+      if (entry.kind === "dimeng") {
+        const dmSide = entry.snap && entry.snap.side;
+        const dmAkey = entry.snap && entry.snap.akey;
+        const dmN = Math.max(1, entry.num || (entry.snap && entry.snap.n) || 1);
+        if (!dmAkey || (dmSide !== "M" && dmSide !== "F")) return;
+        if (dmSide === "M") {
+          bump(pro, dmAkey, 2.0 * dmN);
+          bump(helpM, dmAkey, dmN);
+        } else {
+          bump(anti, dmAkey, 2.0 * dmN);
+          bump(helpF, dmAkey, dmN);
+        }
+        return;
+      }
+      if (!entry._ev) return;
+      if (entry.kind === "useCard") {
+        const nmE = entry._ev && entry._ev.card && entry._ev.card.name;
+        if (nmE === "guohe" || nmE === "shunshou") {
+          // 换轮了先把上一轮的挂起项结掉
+          if (deferred.some((d) => d.ri !== entry.ri)) flushDeferred();
+          deferred.push({ evt: entry._ev, ri: entry.ri, rec: entry });
+          return;
+        }
+        flushDeferred();
+        foldRound({ useCard: [entry._ev] }, entry.ri, entry);
+      } else if (entry.kind === "lose") {
+        (loseByRound[entry.ri] || (loseByRound[entry.ri] = [])).push(entry._ev);
+        foldRound({ cardMove: [entry._ev] }, entry.ri, entry);
+        flushDeferred();
+      }
+    };
+    return { fold: foldRound, foldEntry, flushDeferred, snapshot, restore, dicts, lastSeq: 0, ledgerRef: null };
+    };
+    // ——事件驱动调度：游标只向前，每条账目在写入/结算时折一次；不再按轮重放，也不再草稿折尾轮——
+    try { game._smartHist217NewFolder = buildFolder217; } catch (x217nf) { }
+    let F = game && game._smartHist217Fold;
+    const L217 = game._smartLedger || (game._smartLedger = []);
+    if (F && (F.ledgerRef !== L217 || (F.lastSeq || 0) > (game._smartLedgerSeq || 0))) F = null;
+    if (!F) {
+      try { game._smartHist217Fold = null; } catch (x217f0) { }
+      F = buildFolder217();
+      F.ledgerRef = L217;
+      game._smartHist217Fold = F;
+      game._smartTheftDir = [];
+      try { get.smartBump("foldReset217"); } catch (x217fr) { }
     }
+    for (const en217 of L217) {
+      if (!en217 || typeof en217.seq !== "number" || en217.seq <= (F.lastSeq || 0)) continue;
+      F.lastSeq = en217.seq;
+      try { F.foldEntry(en217); } catch (x217fe) { }
+    }
+    const DD = F.dicts();
+    const cp = (o) => Object.assign({}, o);
+    const anti = cp(DD.anti), pro = cp(DD.pro), helpM = cp(DD.helpM), helpF = cp(DD.helpF), refuseM = cp(DD.refuseM), refuseF = cp(DD.refuseF);
+    const hit = cp(DD.hit), first = cp(DD.first), soft = cp(DD.soft), combo = cp(DD.combo), sell = cp(DD.sell), chain = cp(DD.chain),
+      dir = cp(DD.dir), dirMain = cp(DD.dirMain), giftDir = cp(DD.giftDir), trans = cp(DD.trans), loyalFight = cp(DD.loyalFight);
+    const keyO = (p) => p && (p.playerid || p.name) || "?";
+    const bumpO = (obj, k, v) => { obj[k] = (obj[k] || 0) + v; };
     // 修67：技能打人的证据并进敌意账本；打的是主公时同时记进 dirMain，
     // 这样"队友兜底"的豁免条件（dirMain >= 1）对技能同样生效。
     for (const sh67 of game && game._smartSkillHits || []) {
       if (!sh67 || !sh67.s) continue;
-      bump(anti, sh67.s, sh67.w || 1.2);
-      if (game.zhu && sh67.t === key(game.zhu)) bump(dirMain, sh67.s, 1);
+      bumpO(anti, sh67.s, sh67.w || 1.2);
+      if (game.zhu && sh67.t === keyO(game.zhu)) bumpO(dirMain, sh67.s, 1);
     }
     for (const m2 of game && game._smartMarks || []) {
       if (!m2 || !m2.key) continue;
-      if (m2.kind === "anti") bump(anti, m2.key, m2.w || 1);
-      else bump(pro, m2.key, m2.w || 0.6);
+      if (m2.kind === "anti") bumpO(anti, m2.key, m2.w || 1);
+      else bumpO(pro, m2.key, m2.w || 0.6);
     }
     // 修97b：仁德送进主忠手里的张数（每张一条），反贼视角满 2 张就算主忠打手。
     for (const hm2 of game && game._smartHelpMain || []) {
       if (!hm2 || !hm2.key) continue;
-      bump(helpM, hm2.key, hm2.n || 1);
+      bumpO(helpM, hm2.key, hm2.n || 1);
     }
     const stance = {};
     for (const p of (game.players || []).concat(game.dead || [])) {
       if (!p) continue;
-      const k = key(p);
+      const k = keyO(p);
       stance[k] = Math.max(-1, Math.min(1, ((pro[k] || 0) - (anti[k] || 0)) / 2));
     }
     // 修216：把出牌流水直接落账的【突袭】夺牌记录灌进 _smartTheftDir（供身份状态机 acts151 消费）。
@@ -16276,8 +18398,182 @@ ${str}`);
       }
     } catch (x216th) {
     }
-    game._smartHist = { version, stance, hit, anti, pro, helpM, first, soft, combo, sell, chain, dir, dirMain, giftDir, trans, loyalFight };
+    // （事件驱动模式无常驻草稿，累加器本身即常驻状态；输出是拷贝，不受后续折叠影响。）
+    game._smartHist = { version, stance, hit, anti, pro, helpM, helpF, refuseM, refuseF, first, soft, combo, sell, chain, dir, dirMain, giftDir, trans, loyalFight };
     return game._smartHist;
+  }
+  // 修217阶段6.2：结算收尾钩子调用——把账本里 seq 大于游标的新账目立刻并入常驻累加器（定格在结算完成时）。
+  smartHistPump217() {
+    if (typeof game === "undefined" || !game) return 0;
+    const L = game._smartLedger || [];
+    let F = game._smartHist217Fold;
+    if (!F) {
+      const mk = game._smartHist217NewFolder;
+      if (typeof mk !== "function") return 0;
+      F = mk(); F.ledgerRef = L; game._smartHist217Fold = F; game._smartTheftDir = [];
+    } else if (F.ledgerRef !== L) return 0;
+    let n = 0;
+    for (const en of L) {
+      if (!en || typeof en.seq !== "number" || en.seq <= (F.lastSeq || 0)) continue;
+      F.lastSeq = en.seq;
+      try { F.foldEntry(en); } catch (x217pm) { }
+      n++;
+    }
+    // 4.0.0：结算折叠可能改写了证据累加器（例如送牌/缔盟当场记 pro/anti/helpM/helpF），
+    // 让 smartHistoryCache 下次重新拷贝输出，避免命中旧的 _smartHist 缓存。
+    if (n > 0) { try { game._smartHist = null; } catch (x400hc) { } }
+    return n;
+  }
+  // 修217阶段6.3a 对拍（只读）：身份引擎直读账本搭的轮槽 vs 账本按轮视图，逐轮逐对象引用一致才算 MATCH。
+  smartLedgerAuditId217() {
+    if (typeof game === "undefined" || !game) return null;
+    try { get.smartIdEngine(); } catch (x217id0) { return null; }
+    const on = game._smartLedgerView217On;
+    const L = game._smartLedger || [];
+    const arr = [];
+    for (const en of L) {
+      if (!en || !en._ev || typeof en.ri !== "number" || en.ri < 0) continue;
+      let s = arr[en.ri];
+      if (!s) s = arr[en.ri] = { useCard: [], damage: [], cardMove: [] };
+      if (en.kind === "useCard") s.useCard.push(en._ev);
+      else if (en.kind === "lose") s.cardMove.push(en._ev);
+    }
+    for (let i = 0; i < arr.length; i++) if (!arr[i]) arr[i] = { useCard: [], damage: [], cardMove: [] };
+    const v = get.smartLedgerRounds217();
+    let bad = [];
+    let uL = 0, mL = 0, uV = 0, mV = 0;
+    if (v) {
+      if (v.length !== arr.length) bad.push({ len: [v.length, arr.length] });
+      const n = Math.min(v.length, arr.length);
+      for (let i = 0; i < n; i++) {
+        const a = arr[i], b = v[i];
+        uL += a.useCard.length; mL += a.cardMove.length;
+        uV += (b.useCard || []).length; mV += (b.cardMove || []).length;
+        let ok = a.useCard.length === (b.useCard || []).length && a.cardMove.length === (b.cardMove || []).length;
+        if (ok) {
+          for (let j = 0; j < a.useCard.length; j++) if (a.useCard[j] !== b.useCard[j]) { ok = false; break; }
+          if (ok) for (let j = 0; j < a.cardMove.length; j++) if (a.cardMove[j] !== b.cardMove[j]) { ok = false; break; }
+        }
+        if (!ok) bad.push({ ri: i, u: [a.useCard.length, (b.useCard || []).length], m: [a.cardMove.length, (b.cardMove || []).length] });
+      }
+    }
+    const eng = game._smartIdEng || {};
+    const out = {
+      verdict: (on === 2 && v && !bad.length) ? "MATCH" : (on === 2 && !v ? "LEDGER_ONLY" : "DIFF"),
+      on: on, rounds: arr.length, useL: uL, useV: uV, loseL: mL, loseV: mV,
+      bad: bad.slice(0, 10), role: Object.keys(eng.cls || eng.role || {}).length
+    };
+    game._smartLedgerAuditId217 = out;
+    return out;
+  }
+  // 修217阶段6.3b-2 对拍审计（只读外部状态，尾部会重建快照）：
+  // 把「常驻事实快照增量构建」的结果与「丢掉快照、从零全量扫一遍」的结果按角色表 / ev 逐键对比。
+  smartLedgerAuditIdState217() {
+    if (typeof game === "undefined" || !game) return null;
+    const pick = (e) => {
+      if (!e) return null;
+      return JSON.stringify({ role: e.role || {}, ev: e.ev || {}, last: e.last151 || {}, rev: e.rev166 || {}, nei: e.nei ? get.smartIdKey(e.nei) : null });
+    };
+    try { get.smartIdEngine(); } catch (x217s0) { return { verdict: "ERR", msg: String(x217s0 && x217s0.message || x217s0) }; }
+    const st0 = game._smartIdSnap217;
+    if (!st0) return { verdict: "NOSNAP" };
+    const info = {
+      doneEv: st0.doneEv, doneActs: st0.doneActs, doneWux: st0.doneWux,
+      acts: (st0.acts || []).length, extra: (st0.extra || []).length,
+      h55: Object.keys(st0.H55 || {}).length, cur: JSON.parse(JSON.stringify(st0.cur || {})),
+    };
+    const rounds = (game._smartIdEng && true) ? ((_status.globalHistory || []).length) : 0;
+    // 增量侧也必须强制真重建（只清引擎结果、保留快照），否则 get.smartIdEngine 可能直接命中 ver 缓存返回旧结论。
+    game._smartIdEng = null;
+    let mid = null;
+    try { mid = get.smartIdEngineBuild(); } catch (x217s0b) { return { verdict: "ERR", state: info, msg: String(x217s0b && x217s0b.message || x217s0b) }; }
+    const a = pick(mid);
+    game._smartIdSnap217 = null;
+    // 同时清掉引擎结果缓存，否则 smartIdEngineBuild 会在 ver 命中后直接返回旧对象，根本不是从零全量重扫。
+    game._smartIdEng = null;
+    let after = null;
+    try { after = get.smartIdEngineBuild(); } catch (x217s1) { return { verdict: "ERR", state: info, msg: String(x217s1 && x217s1.message || x217s1) }; }
+    const b = pick(after);
+    let verdict = a === b ? "MATCH" : "DIFF";
+    const st1 = game._smartIdSnap217 || {};
+    const state2 = { doneEv: st1.doneEv, doneActs: st1.doneActs, doneWux: st1.doneWux, acts: (st1.acts || []).length, extra: (st1.extra || []).length, h55: Object.keys(st1.H55 || {}).length };
+    const out = {
+      verdict: verdict, rounds: rounds, inc: info, fresh: state2,
+      roles: Object.keys((after && after.role) || {}).length,
+      histOn: game._smartLedgerView217On, view: game._smartLedgerView217On,
+    };
+    if (verdict === "DIFF") {
+      try {
+        const A = JSON.parse(a), B = JSON.parse(b);
+        const rd = [];
+        for (const k in Object.assign({}, A.role, B.role)) if ((A.role[k] || "") !== (B.role[k] || "")) rd.push(k + ":" + (A.role[k] || "-") + "/" + (B.role[k] || "-"));
+        const ed = [];
+        for (const k in Object.assign({}, A.ev, B.ev)) if (JSON.stringify(A.ev[k] || null) !== JSON.stringify(B.ev[k] || null)) {
+          ed.push(k + " " + ((A.ev[k] || {}).good) + "/" + ((A.ev[k] || {}).bad) + " vs " + ((B.ev[k] || {}).good) + "/" + ((B.ev[k] || {}).bad));
+        }
+        out.roleDiff = rd.slice(0, 10); out.evDiff = ed.slice(0, 10);
+      } catch (x217s2) { }
+    }
+    game._smartLedgerAuditIdState217 = out;
+    return out;
+  }
+  // 阶段6.2 对拍审计（只读）：增量折叠（常驻累加器 + 草稿折尾轮） vs 从零全量折叠同一批轮记录。
+  // MATCH 才说明「只折新增」与「每回全重放」逐键逐值一致；DIFF 列出第一处分歧。
+  smartLedgerAuditFold217() {
+    if (typeof game === "undefined" || !game) return null;
+    try { get.smartHistoryCache(); } catch (x217af0) { return null; }
+    const cur = game._smartHist, mk = game._smartHist217NewFolder;
+    if (!cur || typeof mk !== "function") return { verdict: "NODATA" };
+    let rounds = null;
+    try { rounds = get.smartLedgerRounds217() || null; } catch (x217af1) { rounds = null; }
+    const histOn = !!rounds;
+    if (!rounds) rounds = _status.globalHistory || [];
+    const keepTheft = (game._smartTheftDir || []).slice();
+    const keepDiag = { gift: game._smartGiftDiag, combo: game._smartComboLog };
+    const F0 = mk();
+    game._smartTheftDir = [];
+    try { for (let i = 0; i < rounds.length; i++) F0.fold(rounds[i], i); } catch (x217af2) { }
+    const keptTheft0 = (game._smartTheftDir || []).slice();
+    game._smartTheftDir = keepTheft;
+    const D = F0.dicts();
+    const R = {};
+    for (const k in D) R[k] = Object.assign({}, D[k]);
+    const keyO = (p) => p && (p.playerid || p.name) || "?";
+    const bumpO = (o, k, v) => { o[k] = (o[k] || 0) + v; };
+    for (const sh of game._smartSkillHits || []) {
+      if (!sh || !sh.s) continue;
+      bumpO(R.anti, sh.s, sh.w || 1.2);
+      if (game.zhu && sh.t === keyO(game.zhu)) bumpO(R.dirMain, sh.s, 1);
+    }
+    for (const m2 of game._smartMarks || []) {
+      if (!m2 || !m2.key) continue;
+      if (m2.kind === "anti") bumpO(R.anti, m2.key, m2.w || 1);
+      else bumpO(R.pro, m2.key, m2.w || 0.6);
+    }
+    for (const hm2 of game._smartHelpMain || []) {
+      if (!hm2 || !hm2.key) continue;
+      bumpO(R.helpM, hm2.key, hm2.n || 1);
+    }
+    const FIELDS = ["anti", "pro", "hit", "first", "soft", "combo", "sell", "chain", "dir", "dirMain", "giftDir", "helpM", "helpF", "refuseM", "refuseF", "trans", "loyalFight"];
+    const diffs = [];
+    let keys = 0;
+    for (const f of FIELDS) {
+      const a = cur[f] || {}, b = R[f] || {};
+      for (const k of new Set(Object.keys(a).concat(Object.keys(b)))) {
+        keys++;
+        const va = a[k], vb = b[k];
+        if (va !== vb) { if (diffs.length < 12) diffs.push({ f, k, inc: va, full: vb }); }
+      }
+    }
+    const out = {
+      verdict: diffs.length ? "DIFF" : "MATCH",
+      histOn: histOn ? 1 : 0, rounds: rounds.length,
+      done: game._smartHist217Fold ? (game._smartHist217Fold.lastSeq || 0) : -1,
+      keys, diffs, theft: [(cur && game._smartTheftDir || []).length, keptTheft0.length, keepTheft.length],
+      stance: Object.keys(cur.stance || {}).length
+    };
+    game._smartLedgerAuditFold217 = out;
+    return out;
   }
   /**
    * 修36：主忠互砍卖血将（奸雄/反馈/刚烈/遗计/放逐/节命…），砍一下换技能——不按结仇算。
@@ -16356,6 +18652,27 @@ ${str}`);
     const c = get.smartHistoryCache();
     if (!c || !c.helpM) return 0;
     return c.helpM[p.playerid || p.name] || 0;
+  }
+  /** 4.0.0：他帮反（送牌给已定反贼 / 缔盟让已定反贼净得牌）的条数——身份引擎 base 的 bad 证据。 */
+  smartHelpFan(p) {
+    if (!p) return 0;
+    const c = get.smartHistoryCache();
+    if (!c || !c.helpF) return 0;
+    return c.helpF[p.playerid || p.name] || 0;
+  }
+  /** 4.0.0：拒不帮主忠（可选固定受益技能能帮主忠却选择不发动）的条数——引擎 base 的 bad 证据。 */
+  smartRefuseM(p) {
+    if (!p) return 0;
+    const c = get.smartHistoryCache();
+    if (!c || !c.refuseM) return 0;
+    return c.refuseM[p.playerid || p.name] || 0;
+  }
+  /** 4.0.0：拒不帮反（可选固定受益技能能帮反贼却选择不发动）的条数——引擎 base 的 good 证据。 */
+  smartRefuseF(p) {
+    if (!p) return 0;
+    const c = get.smartHistoryCache();
+    if (!c || !c.refuseF) return 0;
+    return c.refuseF[p.playerid || p.name] || 0;
   }
   /**
    * 谁打过我：被谁用杀/决斗这类定向牌打过、被谁造成过伤害——这是当事人一定知道的信息。
@@ -21600,6 +23917,16 @@ ${str}`);
       const ord193 = Math.max(0, h193 - 1) * 1000 + 900 + Math.min(same193 + 1, 40) * 0.01;
       arr193.push({ a: a193, t: t193, k: "help", h: h193, ord: ord193 });
       if (arr193.length > 500) arr193.shift();
+      // 修217阶段4：节命给牌帮助同步入账。
+      try {
+        get.smartLedgerEntry({
+          round: game.roundNumber || 0,
+          actor: a193,
+          target: t193,
+          kind: "jiemingHelp",
+          snap: { h: h193, ord: ord193 },
+        });
+      } catch (x217m3) { }
       try {
         get.smartBump("jiemingHelp193");
       } catch (x193b) {
@@ -22848,4 +25175,3 @@ try {
     }
   }
 } catch (e) {}
-
