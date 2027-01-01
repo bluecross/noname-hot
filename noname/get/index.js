@@ -21,7 +21,7 @@ class Get {
   promises = new Promises();
   Audio = Audio;
   /** 修185：实际加载的 get/index.js 代码修订号；日志/热更面板直接显示，避免把版本号当代码指纹 */
-  smartAICodeRev = "215";
+  smartAICodeRev = "216";
   /**
    * 获取一张延时锦囊牌实际占用的延时栏
    *
@@ -7653,6 +7653,72 @@ ${str}`);
       }
     } catch (e) {
     }
+    // 修216（用户口径·只认公开流水）：【突袭】夺牌改从出牌流水文本直接落账。
+    // 之前靠 cardMove 的 lose 事件往父事件链上爬找 gain 获得者（修211/212/215），实战全程零命中
+    //（「技能夺牌记敌/越主表忠」恒 0、张辽第1轮突袭王平/华佗两条全丢，张辽零证据被排除法推成内奸）。
+    // 现在：紧跟在「X对A、B发动了【突袭】」快照后面、同一回合 history 内的「X从Y获得了…」流水
+    //（Y 必须在突袭目标名单里、且还没进入出牌阶段——出了出牌阶段之后的「从…获得了」是顺手牵羊等牌的结算），
+    // 就记一条夺牌账进 game._smartTheftLog216（只存原始事实 + 事发当时的公开身份/主公手牌快照，不回溯），
+    // 再由 smartHistoryCache 重放时灌进 _smartTheftDir 给身份状态机用。
+    try {
+      if (game && text.indexOf("从") >= 0 && text.indexOf("获得了") >= 0) {
+        const plain216 = String(text || "").replace(/<[^>]+>/g, "").replace(/#[a-z]/g, "");
+        const mg216 = plain216.match(/^(.+?)从(.+?)获得了/);
+        if (mg216) {
+          const thNm216 = String(mg216[1] || "").trim();
+          const vtNm216 = String(mg216[2] || "").trim();
+          const findp216 = (nm216) => {
+            for (const q216 of (game.players || []).concat(game.dead || [])) {
+              if (!q216) continue;
+              let qn216 = "";
+              try { qn216 = get.translation(q216) || q216.name || ""; } catch (x216q) { qn216 = ""; }
+              if (qn216 === nm216 || q216.name === nm216) return q216;
+            }
+            return null;
+          };
+          const thp216 = thNm216 ? findp216(thNm216) : null;
+          const vtp216 = vtNm216 ? findp216(vtNm216) : null;
+          if (thp216 && vtp216 && thp216 !== vtp216) {
+            const thK216 = get.smartIdKey(thp216);
+            const vtK216 = get.smartIdKey(vtp216);
+            const h216 = ((typeof _status !== "undefined" && _status.globalHistory) || []).length;
+            const tsl216 = game._smartTuxiSnap || [];
+            for (let i216 = tsl216.length - 1; i216 >= 0; i216--) {
+              const s216 = tsl216[i216];
+              if (!s216 || s216.h !== h216 || s216.a !== thK216) continue;
+              // 出了出牌阶段后的「从…获得了」不是突袭（是顺手牵羊/借刀等牌的结算）
+              if (game._smartTurnUseSeen === thK216) break;
+              if ((s216.tg || []).indexOf(vtK216) < 0) break;
+              const got216 = s216.got || (s216.got = []);
+              if (got216.indexOf(vtK216) >= 0) break;
+              got216.push(vtK216);
+              // 事发当时（首次见证）的公开身份，事后翻牌不回溯改判
+              let vSide216 = "?";
+              try {
+                if (vtp216 === game.zhu || vtp216.identity === "zhu") vSide216 = "M";
+                else if (vtp216.identityShown || (typeof vtp216.isAlive === "function" && !vtp216.isAlive())) {
+                  if (vtp216.identity === "zhong" || vtp216.identity === "mingzhong") vSide216 = "M";
+                  else if (vtp216.identity === "fan") vSide216 = "F";
+                }
+              } catch (x216s) { vSide216 = "?"; }
+              let zhuSkip216 = 0;
+              try {
+                if ((s216.zc || 0) > 0 && (s216.tg || []).indexOf(get.smartIdKey(game.zhu)) < 0) zhuSkip216 = 1;
+              } catch (x216z) { zhuSkip216 = 0; }
+              const tl216 = game._smartTheftLog216 || (game._smartTheftLog216 = []);
+              tl216.push({
+                h: h216, round: round || s216.r || 1, r: s216.r || round || 1,
+                thiefKey: thK216, victimKey: vtK216, thief: thNm216, victim: vtNm216,
+                skill: "tuxi", vSide: vSide216, zhuSkip: zhuSkip216
+              });
+              if (tl216.length > 80) tl216.shift();
+              break;
+            }
+          }
+        }
+      }
+    } catch (x216t) {
+    }
     const seen = ["sha", "juedou", "huogong", "guohe", "shunshou", "jiedao", "nanman", "wanjian", "luanwu"];
     if (actor && cardName && seen.indexOf(cardName) >= 0 && game && game.players) {
       const list = [];
@@ -7821,6 +7887,8 @@ ${str}`);
   smartHotNotes188() {
     return {
       "3.2.10": [
+        "※ 3.2.10-hot（修216 突袭夺牌改从出牌流水直接落账：张辽第1轮突袭王平/华佗被漏记、零证据被排除法推成内奸）※",
+        "修216【张辽突袭没记忠】：修211/212/215 一路靠 cardMove 的 lose 事件往父事件链上爬找 gain 获得者，实战从未命中（技能夺牌记敌/越主表忠恒 0、张辽第1轮对王平/华佗突袭两条全丢）。现在改为只认公开流水：日志钩子看到「X对A、B发动了【突袭】」拍快照（修212 已有），紧跟其后、同一回合 history 条目内、还没进入出牌阶段之前的「X从Y获得了…」（Y 在突袭目标名单里）就落一条夺牌账进 game._smartTheftLog216（键统一 smartIdKey pN；被夺者当时的公开身份 vSide 与「主当时有手牌却没偷主」的 zhuSkip 都在事发当场定格，事后翻牌不回溯）。smartHistoryCache 重放时把它灌进 _smartTheftDir 供身份状态机 acts151 消费：夺主忠→anti、夺已定反→pro、越主偷未定→pro（修212 口径不变）。事件链配对路径不再处理 tuxi（避免同一次夺牌记两遍），巧变/反馈/劫营/奇袭保留原路径。行为缓存升到216，旧缓存清一次按新口径重放定格。",
         "※ 3.2.10-hot（修215 技能夺牌取证改读事发轮次：第 1 轮突袭越主表忠不再因结算时轮次错位被跳过；重建前清空夺牌账本防重复累积）※",
         "修215【张辽突袭越主表忠没记上（第2轮才生成日志时轮次错位）】：修212 的「突袭当时主有手牌却没偷主、改偷未定者→表忠」在结算时用「现在的 game.roundNumber」去比「快照里事发当场的轮次」——快照存的是第 1 轮、结算发生在第 2 轮，一比就 continue 跳过，于是张辽第1轮对孙尚香、袁绍突袭（主孟获当时4手牌）没记成忠。现在夺牌取证改用这批 cardMove 事件所属 history 条目上钉好的真实轮次（修199 的 _smartRoundNo，缺时退回 game.roundNumber），快照比对的 rn212 与 _smartTheftDir 条目的 round 字段都用它，第1轮行为落回第1轮序号。同时 smartHistoryCache 重建前先清空 game._smartTheftDir 再重放填充，修掉同一批夺牌跨多次重放反复 push 累积、acts151 的 _td211 引用去重挡不住不同对象的问题。行为缓存升到215，旧缓存清一次按新口径重放定格。",
         "※ 3.2.10-hot（修214 用出去的借刀杀人也进身份行为序列：C 已定按「想杀 C」记（C 主/忠→anti、C 反→pro）；C 未定按「想抢被借刀人 B 的武器」记到 B；B 也未定→中性）※",
@@ -14044,8 +14112,8 @@ ${str}`);
       return rs;
     };
     // 修195/197/199/200/201/205/206/207/208/209/210/211/212/213/214/215：缓存规则升级；修215升到215（夺牌取证改读事发轮次 _smartRoundNo，修「第 1 轮突袭越主表忠因结算时轮次错位被跳过」；重建前清空 _smartTheftDir 防重复累积）清一次旧缓存。
-    if (game && game._smartActDir195 !== 215) {
-      game._smartActDir195 = 215;
+    if (game && game._smartActDir195 !== 216) {
+      game._smartActDir195 = 216;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
@@ -14065,6 +14133,7 @@ ${str}`);
         return keyOf(p) + ":" + (t ? (t.pts || 0) + "/" + (t.round || 0) : "-");
       }).join(",");
       ver = rounds.length + "|" + uc + "|" + dc + "|" + mc + "|" + toss + "|" + (game._smartSkillHitRev || 0) + "|" + (game._smartTheftDir ? game._smartTheftDir.length : 0) + "|" +
+        "TL" + ((game._smartTheftLog216 || []).length) + "|" +
         "T" + all.map((p) => ((p && p.storage && p.storage.smartTossMain && p.storage.smartTossMain.hits) || 0)).join(".") + "|" +
         all.map((p) => (p && typeof p.isAlive === "function" && p.isAlive() ? 1 : 0)).join("") + "|" +
         "D" + all.map((p) => ((p && p.storage && p.storage.smartDiscDir && p.storage.smartDiscDir.length) || 0)).join(".") + "|" +
@@ -14944,8 +15013,8 @@ ${str}`);
       game._smartIdEng = null;
     }
     // 修195/200/201/205/206/207/208/209/210/211/212/213/214：身份简化后同步守卫到214（修214：用出去的借刀杀人入行为序列：C 已定按想杀 C、C 未定按想抢被借刀人 B 武器），旧缓存清一次按新口径重放并定格。
-    if (game && game._smartActDir195 !== 215) {
-      game._smartActDir195 = 215;
+    if (game && game._smartActDir195 !== 216) {
+      game._smartActDir195 = 216;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
@@ -15661,7 +15730,7 @@ ${str}`);
       if (r.damage) dmgCount += r.damage.length;
       if (r.cardMove) moveCount += r.cardMove.length;
     }
-    const version = rounds.length + "|" + useCount + "|" + dmgCount + "|" + moveCount + "|" + (game && game._smartMarkRev || 0) + "|" + (game && game._smartSkillHitRev || 0);
+    const version = rounds.length + "|" + useCount + "|" + dmgCount + "|" + moveCount + "|" + (game && game._smartMarkRev || 0) + "|" + (game && game._smartSkillHitRev || 0) + "|TL" + ((game && game._smartTheftLog216) ? game._smartTheftLog216.length : 0);
     if (game._smartHist && game._smartHist.version === version) return game._smartHist;
     // 修215：_smartTheftDir 是本次流水重放的派生结果，重建前先清空，
     // 避免跨多次重放把同一批夺牌条目反复 push 累积（acts151 的 _td211 引用去重挡不住不同对象）。
@@ -16066,6 +16135,9 @@ ${str}`);
           const sk = moveSkill(lev);
           if (String(sk).indexOf("fangzhu") >= 0 || String(sk).indexOf("放逐") >= 0) return;
           if (THEFT.indexOf(sk) < 0) return;
+          // 修216：【突袭】夺牌改由出牌流水直接落账（见 smartLogFlow 的 _smartTheftLog216），
+          // 这里的事件链配对路径只留给巧变/反馈/劫营/奇袭，避免同一次夺牌两边各记一条。
+          if (sk === "tuxi") return;
           // 修129（口径修正）：只有"对身份不明的人试探"才减半，身份明确（主公／已亮明／已阵亡公开）
           // 的照旧整条算。12-14 那局张辽(反) 突袭同时抽了大乔(未亮明)和主公，大乔当场把他从
           // 4.75 打到 −4.00 又贴兵粮——抽未亮明的人只记半条，要两次才凑够 1 分。
@@ -16171,6 +16243,38 @@ ${str}`);
       if (!p) continue;
       const k = key(p);
       stance[k] = Math.max(-1, Math.min(1, ((pro[k] || 0) - (anti[k] || 0)) / 2));
+    }
+    // 修216：把出牌流水直接落账的【突袭】夺牌记录灌进 _smartTheftDir（供身份状态机 acts151 消费）。
+    // 条目字段与旧配对路径完全一致：{ round, victim, thief, skill, thiefKey, victimKey, vSide, zhuSkip }。
+    // 键统一用 smartIdKey（pN）；vSide / zhuSkip 都是事发当时定格的值（不回溯）。
+    try {
+      const tl216s = (game && game._smartTheftLog216) || [];
+      if (tl216s.length) {
+        const th216s = game._smartTheftDir || (game._smartTheftDir = []);
+        for (const rec216 of tl216s) {
+          if (!rec216 || !rec216.thiefKey || !rec216.victimKey) continue;
+          if (rec216.thiefKey === rec216.victimKey) continue;
+          let dup216 = false;
+          for (const old216 of th216s) {
+            if (!old216) continue;
+            if (old216.thiefKey === rec216.thiefKey && old216.victimKey === rec216.victimKey &&
+              old216.skill === "tuxi" && old216.round === (rec216.round || 1)) { dup216 = true; break; }
+          }
+          if (dup216) continue;
+          if (th216s.length >= 40) break;
+          th216s.push({
+            round: rec216.round || 1,
+            victim: rec216.victim || "",
+            thief: rec216.thief || "",
+            skill: "tuxi",
+            thiefKey: rec216.thiefKey,
+            victimKey: rec216.victimKey,
+            vSide: rec216.vSide || "?",
+            zhuSkip: rec216.zhuSkip ? 1 : 0
+          });
+        }
+      }
+    } catch (x216th) {
     }
     game._smartHist = { version, stance, hit, anti, pro, helpM, first, soft, combo, sell, chain, dir, dirMain, giftDir, trans, loyalFight };
     return game._smartHist;
