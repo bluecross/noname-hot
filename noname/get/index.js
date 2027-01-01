@@ -21,7 +21,7 @@ class Get {
   promises = new Promises();
   Audio = Audio;
   /** 修185：实际加载的 get/index.js 代码修订号；日志/热更面板直接显示，避免把版本号当代码指纹 */
-  smartAICodeRev = "214";
+  smartAICodeRev = "215";
   /**
    * 获取一张延时锦囊牌实际占用的延时栏
    *
@@ -7821,6 +7821,8 @@ ${str}`);
   smartHotNotes188() {
     return {
       "3.2.10": [
+        "※ 3.2.10-hot（修215 技能夺牌取证改读事发轮次：第 1 轮突袭越主表忠不再因结算时轮次错位被跳过；重建前清空夺牌账本防重复累积）※",
+        "修215【张辽突袭越主表忠没记上（第2轮才生成日志时轮次错位）】：修212 的「突袭当时主有手牌却没偷主、改偷未定者→表忠」在结算时用「现在的 game.roundNumber」去比「快照里事发当场的轮次」——快照存的是第 1 轮、结算发生在第 2 轮，一比就 continue 跳过，于是张辽第1轮对孙尚香、袁绍突袭（主孟获当时4手牌）没记成忠。现在夺牌取证改用这批 cardMove 事件所属 history 条目上钉好的真实轮次（修199 的 _smartRoundNo，缺时退回 game.roundNumber），快照比对的 rn212 与 _smartTheftDir 条目的 round 字段都用它，第1轮行为落回第1轮序号。同时 smartHistoryCache 重建前先清空 game._smartTheftDir 再重放填充，修掉同一批夺牌跨多次重放反复 push 累积、acts151 的 _td211 引用去重挡不住不同对象的问题。行为缓存升到215，旧缓存清一次按新口径重放定格。",
         "※ 3.2.10-hot（修214 用出去的借刀杀人也进身份行为序列：C 已定按「想杀 C」记（C 主/忠→anti、C 反→pro）；C 未定按「想抢被借刀人 B 的武器」记到 B；B 也未定→中性）※",
         "修214【借刀打出去时的身份方向】：出牌流水快照给借刀单独拍「被杀目标 C」（complexTarget 的 addedTarget 不在 targets 里）；行为序列不再整条跳过用出去的借刀：有 C 时先挂 t=C、jb=[B]，结算时按当时公开身份现算落点——C 已定性就按 C 记（主/忠→anti、反→pro），C 未定就落到被借刀人 B（主/忠→anti、反→pro、B 也未定→中性不记方向）；用出去的牌是直接行为方向，不按弃牌反向取证反转。旧账本里「被迫伤害给借刀者记 0.5 半权」保留但会被状态机结果覆盖，不重复计分。行为缓存升到214，旧缓存清一次按新口径重放定格。",
         "※ 3.2.10-hot（修213 修正借刀杀人弃牌口径：弃掉的借刀没指定被杀目标，只按被借刀人 B（有武器、合法可被借刀）算落点，方向照弃牌反向取证）※",
@@ -14041,9 +14043,9 @@ ${str}`);
       }
       return rs;
     };
-    // 修195/197/199/200/201/205/206/207/208/209/210/211/212/213/214：缓存规则升级；修214升到214（用出去的借刀杀人入行为序列：C 已定按想杀 C、C 未定按想抢被借刀人 B 武器）清一次旧缓存。
-    if (game && game._smartActDir195 !== 214) {
-      game._smartActDir195 = 214;
+    // 修195/197/199/200/201/205/206/207/208/209/210/211/212/213/214/215：缓存规则升级；修215升到215（夺牌取证改读事发轮次 _smartRoundNo，修「第 1 轮突袭越主表忠因结算时轮次错位被跳过」；重建前清空 _smartTheftDir 防重复累积）清一次旧缓存。
+    if (game && game._smartActDir195 !== 215) {
+      game._smartActDir195 = 215;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
@@ -14942,8 +14944,8 @@ ${str}`);
       game._smartIdEng = null;
     }
     // 修195/200/201/205/206/207/208/209/210/211/212/213/214：身份简化后同步守卫到214（修214：用出去的借刀杀人入行为序列：C 已定按想杀 C、C 未定按想抢被借刀人 B 武器），旧缓存清一次按新口径重放并定格。
-    if (game && game._smartActDir195 !== 214) {
-      game._smartActDir195 = 214;
+    if (game && game._smartActDir195 !== 215) {
+      game._smartActDir195 = 215;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
@@ -15661,6 +15663,9 @@ ${str}`);
     }
     const version = rounds.length + "|" + useCount + "|" + dmgCount + "|" + moveCount + "|" + (game && game._smartMarkRev || 0) + "|" + (game && game._smartSkillHitRev || 0);
     if (game._smartHist && game._smartHist.version === version) return game._smartHist;
+    // 修215：_smartTheftDir 是本次流水重放的派生结果，重建前先清空，
+    // 避免跨多次重放把同一批夺牌条目反复 push 累积（acts151 的 _td211 引用去重挡不住不同对象）。
+    try { if (game) game._smartTheftDir = []; } catch (x215c) { }
     const ATK = ["sha", "huosha", "leisha", "bingsha", "juedou", "huogong", "jiedao", "qizha", "jinglei", "tiaoxin", "luanwu"];
     const anti = {}, pro = {}, hit = {}, first = {}, soft = {}, combo = {}, sell = {}, chain = {};
     // 修64：拆/顺/乐/兵这类定向控制牌不进 ATK，但它糊在谁身上，挨的人一定知道是敌意。
@@ -16103,7 +16108,10 @@ ${str}`);
             if (sk === "tuxi" && vSide98 === "?") {
               const ak212 = get.smartIdKey(gainer);
               const zk212 = get.smartIdKey(game.zhu);
-              const rn212 = game.roundNumber || 0;
+              // 修215：突袭快照比对轮次不再用「现在打到第几轮」（game.roundNumber），
+              // 改用这批 cardMove 事件所属 history 条目上钉好的真实轮次（修199 的 _smartRoundNo），
+              // 否则日志不是第 1 轮当场生成时，快照 r=1 对不上结算时的 game.roundNumber=2，越主表忠被静默跳过。
+              const rn212 = (round && round._smartRoundNo != null) ? round._smartRoundNo : (game.roundNumber || 0);
               const ts212 = game._smartTuxiSnap || [];
               for (let i212 = ts212.length - 1; i212 >= 0; i212--) {
                 const s212 = ts212[i212];
@@ -16115,7 +16123,7 @@ ${str}`);
           } catch (x212t) { }
           const th = game._smartTheftDir || (game._smartTheftDir = []);
           if (th.length < 40) th.push({
-            round: game.roundNumber || 0,
+            round: (round && round._smartRoundNo != null) ? round._smartRoundNo : (game.roundNumber || 0),
             victim: get.translation(lev.player) || lev.player.name,
             thief: get.translation(gainer) || gainer.name,
             skill: get.translation(sk) || sk,
