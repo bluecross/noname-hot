@@ -21,7 +21,7 @@ class Get {
   promises = new Promises();
   Audio = Audio;
   /** 修185：实际加载的 get/index.js 代码修订号；日志/热更面板直接显示，避免把版本号当代码指纹 */
-  smartAICodeRev = "211";
+  smartAICodeRev = "212";
   /**
    * 获取一张延时锦囊牌实际占用的延时栏
    *
@@ -7534,6 +7534,35 @@ ${str}`);
           }
         } catch (e) {
         }
+        // 修212：突袭拍快照——记下发动者、当时选的目标名单、以及发动瞬间主公手牌数。
+        // 技能夺牌入账时要判断「当时主公手里有牌（本来能偷）却被跳过、改偷身份未定的人」＝表忠（pro），
+        // 这个判断必须用发动当时的公开信息，不能等事后主忠/反翻牌再回头算。
+        try {
+          const plain212 = String(text || "").replace(/<[^>]+>/g, "").replace(/#[a-z]/g, "");
+          if (plain212.indexOf("发动了【突袭】") >= 0 && game) {
+            const m212 = plain212.match(/^(.+?)对(.+?)发动了【突袭】/);
+            const tg212 = [];
+            if (m212) {
+              for (const tn212 of String(m212[2] || "").split("、")) {
+                const nm212 = tn212.trim();
+                if (!nm212) continue;
+                for (const q212 of (game.players || []).concat(game.dead || [])) {
+                  if (!q212 || q212 === actor) continue;
+                  let qn212 = "";
+                  try { qn212 = get.translation(q212) || q212.name || ""; } catch (x212n) { qn212 = ""; }
+                  if (qn212 === nm212 || q212.name === nm212) { tg212.push(get.smartIdKey(q212)); break; }
+                }
+              }
+            }
+            let zc212 = 0;
+            try {
+              if (game.zhu && (!game.zhu.isAlive || game.zhu.isAlive())) zc212 = game.zhu.countCards("h") || 0;
+            } catch (x212z) { zc212 = 0; }
+            const tsl212 = game._smartTuxiSnap || (game._smartTuxiSnap = []);
+            tsl212.push({ h: ((typeof _status !== "undefined" && _status.globalHistory) || []).length, r: round, a: get.smartIdKey(actor), tg: tg212, zc: zc212 });
+            if (tsl212.length > 80) tsl212.shift();
+          }
+        } catch (x212s) { }
         const SKILLS = ["骁果", "反间", "离间", "天义", "强袭"];
         let hit = null;
         for (const sn of SKILLS) {
@@ -7757,6 +7786,8 @@ ${str}`);
   smartHotNotes188() {
     return {
       "3.2.10": [
+        "※ 3.2.10-hot（修212 弃借刀杀人/突袭没记忠：借刀弃牌入弃牌方向取证（被杀目标已定按想杀谁、未定按想抢被借刀人武器）；技能夺牌键归一 pN；突袭当时主有手牌却偷未定→记忠）※",
+        "修212【典韦弃借刀杀人没记忠、张辽突袭郭嘉许攸没记忠】：①弃牌方向取证名单（ddNames152 与「主公够得着却弃攻击牌」atkMain）补上借刀杀人 jiedao；合法对 (被借刀人 B, 被杀目标 C) 在弃牌时枚举存进 smartDiscDir.jpair，状态机结算时按用户口径定方向：C 已定性→按「想杀 C」算（C 主/忠→pro、C 反→anti），C 未定→按「想抢 B 的武器」算（B 主/忠→anti、B 反→pro、B 也未定→半分）；②技能夺牌 _smartTheftDir 的 thiefKey/victimKey 改用 smartIdKey（\"p\"+playerid），修掉原来存 playerid 与 acts151/labNow 的 pN 键对不上、条目落不到人头的 bug；③日志钩子遇到「发动了【突袭】」拍快照（发动者、目标名单、当时主公手牌数），夺牌配对时：若发动瞬间主公手里有牌（突袭合法目标）却不在目标名单、被夺者身份未定，该条按 pro（表忠）入身份行为序列；夺主忠→anti、夺已定反→pro 不变。行为缓存升到212，旧缓存清一次按新口径重放定格。",
         "※ 3.2.10-hot（修211 顺手/兵粮等控制牌补可达快照：放着已定反不打改打未定→记表反；技能夺牌修复 gain 配对；驱虎范围内没有正收益目标不出）※",
         "修211【袁绍顺手打未定黄忠没定性、徐晃兵粮误贴未定张郃、荀彧驱虎反伤队友】：①过河/顺手/乐/兵（CTRL55）入行为序列时补带出牌瞬间的可达目标快照 alt（原来只有杀/决斗/火攻等 ATTK55 带），修205/修207 的「打未定」分支就能看到「当时攻击范围内有没有已定反/已定忠可打」——袁绍顺手牵羊/兵粮都打未定的黄忠、放着已定反姜维不打，记 anti 表反（原来 a.alt 为空，走了修207 中性不记）；②技能夺牌配对修复：globalHistory.cardMove 里只有 lose 事件，gain 只写进 player.getHistory(\"gain\")，原代码在 cardMove 里找 name===\"gain\" 永远配不到（「技能夺牌记敌」恒为 0），现改为顺着 lose 事件的父事件链找 gain/gainMultiple 的获得者（旧 gain 分支保留做兜底）；同时把 game._smartTheftDir 的技能夺牌并入行为序列（harmCtrl，夺主忠→anti、夺已定反→pro），张郃巧变抢主公刘禅的桃被记成打主忠→定性为反，徐晃不会再把兵粮贴给未定队友；③get.order 遇到 quhu 时惰性包一层 ai.result.target（幂等）：拼点对象攻击范围内有人可打、但没有任何 get.damageEffect>0 的正收益目标时返回 −1（原版返回 0，0 分技仍会出，赢了拼点后强制 chooseTarget 只能挑队友吃 1 点伤害），没有正收益目标就不驱虎。行为缓存升到211，旧缓存清一次按新口径重放定格。",
         "※ 3.2.10-hot（修210 行为记录改局外公共刻度：按当前公开身份自己估算刻度（不借真实反贼玩家），打未定前提取公共账本；无懈挡掉打主公/已定忠的负面锦囊记一条帮主）※",
@@ -9650,7 +9681,7 @@ ${str}`);
       }
     } catch (e) {
     }
-    lines.push(`【规则触发】主公守卫 ${gstats.zhu || 0} 次、AOE 判负 ${gstats.zhuAoe || 0} 次、AOE 主公让行 ${gstats.zhuAoeFree || 0} 次、救人守卫 ${gstats.tao || 0} 次、打内奸守卫 ${gstats.nei || 0} 次、打内奸拦截 ${gstats.neiUse || 0} 次、内奸已咬我方放行 ${gstats.neiPass || 0} 次、内奸残血收人放行 ${gstats.neiOpen || 0} 次、团体牌拦截 ${gstats.group || 0} 次、集智锦囊加成 ${gstats.trickDraw || 0} 次、仁德桃自食压制 ${gstats.rendeTao || 0} 次、酒前置压制 ${gstats.jiuHold || 0} 次、火攻让位无中 ${gstats.huogongWuzhong || 0} 次、反悔 ${gstats.undo || 0} 次、延时锦囊放行 ${gstats.delayFree || 0} 次、延时锦囊出手 ${gstats.delayUse || 0} 次、延时锦囊让位 ${gstats.delayHold || 0} 次、团体牌让位 ${gstats.groupHold || 0} 次、AOE 净收益放行 ${gstats.aoeNet || 0} 次、AOE 净收益拦下 ${gstats.aoeNetNo || 0} 次、仁德溢出送牌 ${gstats.rendeOverflow || 0} 次、狂斧自伤拦截 ${gstats.kuangGuard || 0} 次、防具免疫让位 ${gstats.armor || 0} 次、团体无懈判定 ${gstats.wuxieGroup || 0} 次、残血吃桃 ${gstats.taoEat || 0} 次、身份未明缓手 ${gstats.unknownHold || 0} 次、内奸证据放行 ${gstats.neiEvidence || 0} 次、排除法收内 ${gstats.clearNeiBlow || 0} 次、内奸收益压 ${gstats.neiProfitPush || 0} 次、内奸收益护 ${gstats.neiProfitHold || 0} 次、内奸打主放开 ${gstats.neiZhu || 0} 次、内奸护盾 ${gstats.neiShield || 0} 次、内奸不拆盾 ${gstats.neiLoyalSave || 0} 次、内奸放弃打主 ${gstats.neiZhuHold || 0} 次、内奸装忠收残 ${gstats.neiEndLoyal || 0} 次、内奸压忠 ${gstats.neiPressureLoyal || 0} 次、内奸清忠 ${gstats.neiClearLoyal || 0} 次、内奸收尾护主 ${gstats.neiClearZhuHold || 0} 次、内奸锁定集火 ${gstats.neiLockHit || 0} 次、内奸锁定护忠 ${gstats.neiLockHold || 0} 次、友伤闸门拦下 ${gstats.friendFire || 0} 次、反贼认队友 ${gstats.fanMate || 0} 次、反贼无据不谈同伙 ${gstats.fanNoEviMate || 0} 次、内奸火攻点主忠 ${gstats.neiPoke || 0} 次、内奸兜底被真打否决 ${gstats.neiHoldHit || 0} 次、拆顺记敌 ${gstats.fanCtrl || 0} 次、技能夺牌记敌 ${gstats.theftDir || 0} 次、转移伤害忽略 ${gstats.transIgnore || 0} 次、友方延时控制降级 ${gstats.allyDelay || 0} 次、表忠减罚 ${gstats.loyalDef || 0} 次、技能伤害入账 ${gstats.skillHit || 0} 次、打主明证 ${gstats.eviAntiMain || 0} 次、打反明证 ${gstats.eviLoyalFight || 0} 次、帮主明证（送牌给主忠）${gstats.eviHelpMain || 0} 次、打我方还手 ${gstats.hitOurSide97 || 0} 次、摩擦弱证 ${gstats.mateHurt93 || 0} 次、反贼排除法 ${gstats.fanSweep93 || 0} 次、反贼无明证弃手 ${gstats.fanNoTarget || 0} 次、反贼摩擦熔断 ${gstats.fanFrictionCap || 0} 次、送技能豁免 ${gstats.giftStrike || 0} 次、无据不兜底 ${gstats.foeFloor || 0} 次、反见帮主 ${gstats.fanSeesLoyal || 0} 次、反贼清空收内 ${gstats.neiLockHit || 0} 次（按候选目标计数，不是出牌次数）、反清前不压内 ${gstats.preClearHold || 0} 次、友军摩擦豁免 ${gstats.allyScuffle || 0} 次、内奸不缓手 ${gstats.neiFree || 0} 次、忠不救主公打的人 ${gstats.taoMainFoe || 0} 次、拆敌判定区拦下 ${gstats.delayUnhelp || 0} 次、火攻放行 ${gstats.huogongFree || 0} 次、帮反送牌降为敌档 ${gstats.helpFan || 0} 次、资敌者放行 ${gstats.gateGiftF || 0} 次、无懈阵营拦下 ${gstats.wuxieVeto || 0} 次、顺盾回血 ${gstats.lionGift || 0} 次、内奸护住残反 ${gstats.neiShieldFan || 0} 次、火攻解禁 ${gstats.huogongUnlock || 0} 次、主忠不给内送牌 ${gstats.rendeNeiHold || 0} 次、只无懈弱敌 ${gstats.wuxieWeakFoe || 0} 次、有敌人不打路人 ${gstats.noFoeHold || 0} 次、反配额满转敌 ${gstats.fanQuotaFull || 0} 次、反贼还手 ${gstats.fanRetaliate || 0} 次、身份引擎生效 ${gstats.idEngine || 0} 次、身份溢出改判 ${gstats.idOverflow || 0} 次、反清点完 ${gstats.idFanFull || 0} 次、反内点齐 ${gstats.idFanNeiFull || 0} 次、帮拆判定区 ${gstats.judgeHelp19 || 0} 次、配合主公技 ${gstats.zhuSkillHelp || 0} 次、技能强制跳过 ${gstats.forcedUse || 0} 次、试探半权 ${gstats.halfEvi || 0} 次、内奸平衡 ${gstats.neiBalance || 0} 次、内奸还手 ${gstats.neiHitBack || 0} 次、强制牌豁免 ${gstats.forced136 || 0} 次、提前点名内 ${gstats.neiEarly138 || 0} 次、嫌疑点名内 ${gstats.neiLean130 || 0} 次、内奸挤忠位 ${gstats.mateLean140 || 0} 次、排除法点名内 ${gstats.neiElim141 || 0} 次、排除法按敌意点名 ${gstats.neiElim142 || 0} 次、借刀跳过敌意 ${gstats.jdSkip142 || 0} 次、借刀被迫出牌 ${gstats.jdForced142 || 0} 次、借刀归因还权 ${gstats.jdCredit142 || 0} 次、借刀伤害见到 ${gstats.jdDmgSeen142 || 0} 次、内奸定性对齐 ${gstats.neiAnchor143 || 0} 次、嫌疑口径统一 ${gstats.neiSuspectSync143 || 0} 次、内亡不点名 ${gstats.neiDeadNoName144 || 0} 次、借刀配对遗留 ${gstats.jdPairUnused144 || 0} 次、借刀配对空集 ${gstats.jdPairEmpty144 || 0} 次、借刀配对错人 ${gstats.jdPairMiss144 || 0} 次、借刀配对命中 ${gstats.jdPairHit144 || 0} 次、伤害事件源 ${gstats.dmgShadow145 || 0} 次、伤害源可用 ${gstats.dmgUsable145 || 0} 次、扣血事件 ${gstats.dmgHpDown145 || 0} 次、配合取数轮 ${gstats.dmgSrc133 || 0} 次、送闪不锚反 ${gstats.giftAnchor147 || 0} 次、AOE不入证据 ${gstats.aoeNoEvi148 || 0} 次、硬拦截已关 ${gstats.gateOff148 || 0} 次、铁索连锁记证 ${gstats.tieLock154 || 0} 次、铁索解锁反向记证 ${gstats.tieUnlock154 || 0} 次、防具弃杀豁免 ${gstats.discDefSkip158 || 0} 次、打未定记忠 ${gstats.hitUnknownPro158 || 0} 次、打未定中性 ${gstats.hitUnknownNeutral207 || 0} 次、无懈保主记忠 ${gstats.wuxieHelp209 || 0} 次、已打主弃牌豁免 ${gstats.discHitMainSkip159 || 0} 次、出牌阶段被跳过弃牌豁免 ${gstats.discSkipUse173 || 0} 次、友军伤害压负 ${gstats.allyDmgClamp152 || 0} 次、友军顺拆压负 ${gstats.allyCtrlClamp152 || 0} 次、弃牌方向取证 ${gstats.discDir152 || 0} 次、弃牌方向-单侧 ${gstats.discDirOneSide153 || 0} 次、弃牌方向-双面 ${gstats.discDirMixed153 || 0} 次、弃牌方向-未定半分 ${gstats.discDirHalf153 || 0} 次、有杀不出明牌 ${gstats.idleHalf171 || 0} 次、青囊护栏拦资敌 ${gstats.healGuard152 || 0} 次、反配额满不再转敌 ${gstats.fanQuotaFullSkip || 0} 次、smartIsFoe ${gstats.smartIsFoe || 0} 次、smartRank96 ${gstats.smartRank96 || 0} 次、期望态度 ${gstats.expAtt163 || 0} 次、驱虎无正收益目标不出 ${gstats.quhuNoPos211 || 0} 次`);
+    lines.push(`【规则触发】主公守卫 ${gstats.zhu || 0} 次、AOE 判负 ${gstats.zhuAoe || 0} 次、AOE 主公让行 ${gstats.zhuAoeFree || 0} 次、救人守卫 ${gstats.tao || 0} 次、打内奸守卫 ${gstats.nei || 0} 次、打内奸拦截 ${gstats.neiUse || 0} 次、内奸已咬我方放行 ${gstats.neiPass || 0} 次、内奸残血收人放行 ${gstats.neiOpen || 0} 次、团体牌拦截 ${gstats.group || 0} 次、集智锦囊加成 ${gstats.trickDraw || 0} 次、仁德桃自食压制 ${gstats.rendeTao || 0} 次、酒前置压制 ${gstats.jiuHold || 0} 次、火攻让位无中 ${gstats.huogongWuzhong || 0} 次、反悔 ${gstats.undo || 0} 次、延时锦囊放行 ${gstats.delayFree || 0} 次、延时锦囊出手 ${gstats.delayUse || 0} 次、延时锦囊让位 ${gstats.delayHold || 0} 次、团体牌让位 ${gstats.groupHold || 0} 次、AOE 净收益放行 ${gstats.aoeNet || 0} 次、AOE 净收益拦下 ${gstats.aoeNetNo || 0} 次、仁德溢出送牌 ${gstats.rendeOverflow || 0} 次、狂斧自伤拦截 ${gstats.kuangGuard || 0} 次、防具免疫让位 ${gstats.armor || 0} 次、团体无懈判定 ${gstats.wuxieGroup || 0} 次、残血吃桃 ${gstats.taoEat || 0} 次、身份未明缓手 ${gstats.unknownHold || 0} 次、内奸证据放行 ${gstats.neiEvidence || 0} 次、排除法收内 ${gstats.clearNeiBlow || 0} 次、内奸收益压 ${gstats.neiProfitPush || 0} 次、内奸收益护 ${gstats.neiProfitHold || 0} 次、内奸打主放开 ${gstats.neiZhu || 0} 次、内奸护盾 ${gstats.neiShield || 0} 次、内奸不拆盾 ${gstats.neiLoyalSave || 0} 次、内奸放弃打主 ${gstats.neiZhuHold || 0} 次、内奸装忠收残 ${gstats.neiEndLoyal || 0} 次、内奸压忠 ${gstats.neiPressureLoyal || 0} 次、内奸清忠 ${gstats.neiClearLoyal || 0} 次、内奸收尾护主 ${gstats.neiClearZhuHold || 0} 次、内奸锁定集火 ${gstats.neiLockHit || 0} 次、内奸锁定护忠 ${gstats.neiLockHold || 0} 次、友伤闸门拦下 ${gstats.friendFire || 0} 次、反贼认队友 ${gstats.fanMate || 0} 次、反贼无据不谈同伙 ${gstats.fanNoEviMate || 0} 次、内奸火攻点主忠 ${gstats.neiPoke || 0} 次、内奸兜底被真打否决 ${gstats.neiHoldHit || 0} 次、拆顺记敌 ${gstats.fanCtrl || 0} 次、技能夺牌记敌 ${gstats.theftDir || 0} 次、技能夺牌越主表忠 ${gstats.theftZhuSkip212 || 0} 次、转移伤害忽略 ${gstats.transIgnore || 0} 次、友方延时控制降级 ${gstats.allyDelay || 0} 次、表忠减罚 ${gstats.loyalDef || 0} 次、技能伤害入账 ${gstats.skillHit || 0} 次、打主明证 ${gstats.eviAntiMain || 0} 次、打反明证 ${gstats.eviLoyalFight || 0} 次、帮主明证（送牌给主忠）${gstats.eviHelpMain || 0} 次、打我方还手 ${gstats.hitOurSide97 || 0} 次、摩擦弱证 ${gstats.mateHurt93 || 0} 次、反贼排除法 ${gstats.fanSweep93 || 0} 次、反贼无明证弃手 ${gstats.fanNoTarget || 0} 次、反贼摩擦熔断 ${gstats.fanFrictionCap || 0} 次、送技能豁免 ${gstats.giftStrike || 0} 次、无据不兜底 ${gstats.foeFloor || 0} 次、反见帮主 ${gstats.fanSeesLoyal || 0} 次、反贼清空收内 ${gstats.neiLockHit || 0} 次（按候选目标计数，不是出牌次数）、反清前不压内 ${gstats.preClearHold || 0} 次、友军摩擦豁免 ${gstats.allyScuffle || 0} 次、内奸不缓手 ${gstats.neiFree || 0} 次、忠不救主公打的人 ${gstats.taoMainFoe || 0} 次、拆敌判定区拦下 ${gstats.delayUnhelp || 0} 次、火攻放行 ${gstats.huogongFree || 0} 次、帮反送牌降为敌档 ${gstats.helpFan || 0} 次、资敌者放行 ${gstats.gateGiftF || 0} 次、无懈阵营拦下 ${gstats.wuxieVeto || 0} 次、顺盾回血 ${gstats.lionGift || 0} 次、内奸护住残反 ${gstats.neiShieldFan || 0} 次、火攻解禁 ${gstats.huogongUnlock || 0} 次、主忠不给内送牌 ${gstats.rendeNeiHold || 0} 次、只无懈弱敌 ${gstats.wuxieWeakFoe || 0} 次、有敌人不打路人 ${gstats.noFoeHold || 0} 次、反配额满转敌 ${gstats.fanQuotaFull || 0} 次、反贼还手 ${gstats.fanRetaliate || 0} 次、身份引擎生效 ${gstats.idEngine || 0} 次、身份溢出改判 ${gstats.idOverflow || 0} 次、反清点完 ${gstats.idFanFull || 0} 次、反内点齐 ${gstats.idFanNeiFull || 0} 次、帮拆判定区 ${gstats.judgeHelp19 || 0} 次、配合主公技 ${gstats.zhuSkillHelp || 0} 次、技能强制跳过 ${gstats.forcedUse || 0} 次、试探半权 ${gstats.halfEvi || 0} 次、内奸平衡 ${gstats.neiBalance || 0} 次、内奸还手 ${gstats.neiHitBack || 0} 次、强制牌豁免 ${gstats.forced136 || 0} 次、提前点名内 ${gstats.neiEarly138 || 0} 次、嫌疑点名内 ${gstats.neiLean130 || 0} 次、内奸挤忠位 ${gstats.mateLean140 || 0} 次、排除法点名内 ${gstats.neiElim141 || 0} 次、排除法按敌意点名 ${gstats.neiElim142 || 0} 次、借刀跳过敌意 ${gstats.jdSkip142 || 0} 次、借刀被迫出牌 ${gstats.jdForced142 || 0} 次、借刀归因还权 ${gstats.jdCredit142 || 0} 次、借刀伤害见到 ${gstats.jdDmgSeen142 || 0} 次、内奸定性对齐 ${gstats.neiAnchor143 || 0} 次、嫌疑口径统一 ${gstats.neiSuspectSync143 || 0} 次、内亡不点名 ${gstats.neiDeadNoName144 || 0} 次、借刀配对遗留 ${gstats.jdPairUnused144 || 0} 次、借刀配对空集 ${gstats.jdPairEmpty144 || 0} 次、借刀配对错人 ${gstats.jdPairMiss144 || 0} 次、借刀配对命中 ${gstats.jdPairHit144 || 0} 次、伤害事件源 ${gstats.dmgShadow145 || 0} 次、伤害源可用 ${gstats.dmgUsable145 || 0} 次、扣血事件 ${gstats.dmgHpDown145 || 0} 次、配合取数轮 ${gstats.dmgSrc133 || 0} 次、送闪不锚反 ${gstats.giftAnchor147 || 0} 次、AOE不入证据 ${gstats.aoeNoEvi148 || 0} 次、硬拦截已关 ${gstats.gateOff148 || 0} 次、铁索连锁记证 ${gstats.tieLock154 || 0} 次、铁索解锁反向记证 ${gstats.tieUnlock154 || 0} 次、防具弃杀豁免 ${gstats.discDefSkip158 || 0} 次、打未定记忠 ${gstats.hitUnknownPro158 || 0} 次、打未定中性 ${gstats.hitUnknownNeutral207 || 0} 次、无懈保主记忠 ${gstats.wuxieHelp209 || 0} 次、已打主弃牌豁免 ${gstats.discHitMainSkip159 || 0} 次、出牌阶段被跳过弃牌豁免 ${gstats.discSkipUse173 || 0} 次、友军伤害压负 ${gstats.allyDmgClamp152 || 0} 次、友军顺拆压负 ${gstats.allyCtrlClamp152 || 0} 次、弃牌方向取证 ${gstats.discDir152 || 0} 次、借刀弃牌取证 ${gstats.discJiedao212 || 0} 次、弃牌方向-单侧 ${gstats.discDirOneSide153 || 0} 次、弃牌方向-双面 ${gstats.discDirMixed153 || 0} 次、弃牌方向-未定半分 ${gstats.discDirHalf153 || 0} 次、有杀不出明牌 ${gstats.idleHalf171 || 0} 次、青囊护栏拦资敌 ${gstats.healGuard152 || 0} 次、反配额满不再转敌 ${gstats.fanQuotaFullSkip || 0} 次、smartIsFoe ${gstats.smartIsFoe || 0} 次、smartRank96 ${gstats.smartRank96 || 0} 次、期望态度 ${gstats.expAtt163 || 0} 次、驱虎无正收益目标不出 ${gstats.quhuNoPos211 || 0} 次`);
       // 修59：把"排除法当场定死了谁"写进报告，方便对照日志核账
       try {
         const label59 = { zhu: "主", zhong: "忠", fan: "反", nei: "内" };
@@ -11533,7 +11564,7 @@ ${str}`);
     // 修152g（用户口径）：弃牌方向并入身份证据——记下弃牌阶段扔掉的进攻牌「本来能打到谁」，
     // 身份引擎按当时已定性的目标方向入账：弃掉能打忠的＝忠，弃掉能打反的＝反。
     try {
-      const ddNames152 = ["sha", "huosha", "leisha", "bingsha", "juedou", "huogong", "guohe", "shunshou"];
+      const ddNames152 = ["sha", "huosha", "leisha", "bingsha", "juedou", "huogong", "guohe", "shunshou", "jiedao"];
       const ddSet152 = {};
       for (const c152 of cards || []) {
         const cn152 = c152 && c152.name;
@@ -11561,6 +11592,7 @@ ${str}`);
       }
       if (Object.keys(ddSet152).length && game.players && !skip158 && !hitMain159) {
         const reach152 = [];
+        const jpair212 = [];
         for (const q152 of game.players) {
           if (!q152 || q152 === player) continue;
           if (typeof q152.isAlive === "function" && !q152.isAlive()) continue;
@@ -11581,12 +11613,36 @@ ${str}`);
             }
           }
         }
-        if (reach152.length) {
+        // 修212（用户口径）：借刀杀人弃牌取证——方向按「指定的被杀目标」算：被杀目标已定性就记「想杀他」；
+        // 被杀目标还没定性，就按「想抢被借刀人（武器持有者）的武器」算，记到被借刀人头上。
+        // 合法性条件：B 有武器且是借刀的合法目标；C 在 B 攻击范围内且能被 B 杀。
+        // 这里只把 (B,C) 合法对存下来，最终用 C 还是 B 由身份状态机按当时 labNow 现算（见 calcPlaced151）。
+        if (ddSet152.jiedao && lib && lib.card && lib.card.jiedao && typeof lib.card.jiedao.filterTarget === "function") {
+          const jdCard212 = { name: "jiedao", isCard: true };
+          const shaCard212 = { name: "sha", isCard: true };
+          for (const b212 of game.players) {
+            if (!b212 || b212 === player) continue;
+            if (typeof b212.isAlive === "function" && !b212.isAlive()) continue;
+            let okB212 = false;
+            try { okB212 = lib.card.jiedao.filterTarget(jdCard212, player, b212); } catch (x212b) { okB212 = false; }
+            if (!okB212) continue;
+            for (const c212 of game.players) {
+              if (!c212 || c212 === b212 || c212 === player) continue;
+              if (typeof c212.isAlive === "function" && !c212.isAlive()) continue;
+              let okC212 = false;
+              try { okC212 = b212.inRange(c212) && lib.filter.targetEnabled(shaCard212, b212, c212); } catch (x212c) { okC212 = false; }
+              if (!okC212) continue;
+              try { jpair212.push({ b: get.smartIdKey(b212), c: get.smartIdKey(c212) }); } catch (x212k) { }
+            }
+          }
+        }
+        if (reach152.length || jpair212.length) {
           const arr152 = player.storage.smartDiscDir || (player.storage.smartDiscDir = []);
-          arr152.push({ h: (_status && _status.globalHistory ? _status.globalHistory.length : 0), r: (game && game.roundNumber) || 0, reach: reach152, names: Object.keys(ddSet152) });
+          arr152.push({ h: (_status && _status.globalHistory ? _status.globalHistory.length : 0), r: (game && game.roundNumber) || 0, reach: reach152, jpair: jpair212, names: Object.keys(ddSet152) });
           if (arr152.length > 30) arr152.shift();
           try { get.smartBump("discDir152"); } catch (x152) {
           }
+          if (jpair212.length) { try { get.smartBump("discJiedao212"); } catch (x212j) { } }
         }
       } else if (hitMain159 && Object.keys(ddSet152).length) {
         try { get.smartBump("discHitMainSkip159"); } catch (x159) {
@@ -11666,6 +11722,38 @@ ${str}`);
                   ok55s = true;
                 }
                 if (d55 <= 1 && ok55s) atkMain.push(nm);
+              } else if (nm === "jiedao") {
+                // 修212：借刀杀人按「想杀谁/抢谁武器」判定能否算到主公头上——
+                // 被杀目标 C 是主公 → 算；C 未定且被借刀人 B 是主公 → 按想抢主公武器算。
+                let jdHit212 = false;
+                try {
+                  const jdCard212 = { name: "jiedao", isCard: true };
+                  const shaCard212 = { name: "sha", isCard: true };
+                  if (lib && lib.card && lib.card.jiedao && typeof lib.card.jiedao.filterTarget === "function") {
+                    for (const b212 of game.players || []) {
+                      if (!b212 || b212 === player) continue;
+                      if (typeof b212.isAlive === "function" && !b212.isAlive()) continue;
+                      let okB212 = false;
+                      try { okB212 = lib.card.jiedao.filterTarget(jdCard212, player, b212); } catch (x212b) { okB212 = false; }
+                      if (!okB212) continue;
+                      for (const c212 of game.players || []) {
+                        if (!c212 || c212 === b212 || c212 === player) continue;
+                        if (typeof c212.isAlive === "function" && !c212.isAlive()) continue;
+                        let okC212 = false;
+                        try { okC212 = b212.inRange(c212) && lib.filter.targetEnabled(shaCard212, b212, c212); } catch (x212c) { okC212 = false; }
+                        if (!okC212) continue;
+                        const cKnown212 = c212 === game.zhu || c212.identity === "zhu" || c212.identityShown || (typeof c212.isAlive === "function" && !c212.isAlive());
+                        if (cKnown212) {
+                          if (c212 === game.zhu || c212.identity === "zhu") { jdHit212 = true; break; }
+                        } else if (b212 === game.zhu || b212.identity === "zhu") {
+                          jdHit212 = true; break;
+                        }
+                      }
+                      if (jdHit212) break;
+                    }
+                  }
+                } catch (x212jd) { jdHit212 = false; }
+                if (jdHit212) atkMain.push(nm);
               }
             }
             if (atkMain.length) {
@@ -13952,9 +14040,9 @@ ${str}`);
       }
       return rs;
     };
-    // 修195/197/199/200/201/205/206/207/208/209/210/211：缓存规则升级；修211升到211（CTRL 控制牌补 alt 可达快照、技能夺牌并入行为序列、驱虎无正收益目标不出）清一次旧缓存。
-    if (game && game._smartActDir195 !== 211) {
-      game._smartActDir195 = 211;
+    // 修195/197/199/200/201/205/206/207/208/209/210/211/212：缓存规则升级；修212升到212（借刀杀人弃牌取证、突袭越主表忠、夺牌键归一）清一次旧缓存。
+    if (game && game._smartActDir195 !== 212) {
+      game._smartActDir195 = 212;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
@@ -14641,6 +14729,15 @@ ${str}`);
             if (!tk152 || tk152 === keyOf(p152)) continue;
             acts151.push({ a: keyOf(p152), t: tk152, k: "disc", g: gid152, ord: ord152 });
           }
+          // 修212：借刀杀人弃牌的 (被借刀人 B, 被杀目标 C) 合法对。
+          // t 先放 C，alt 放 B；状态机结算时：C 已定性→按杀 C 算，C 未定→按抢 B 武器算。
+          if (rec152.jpair && rec152.jpair.length) {
+            for (const jp152 of rec152.jpair) {
+              if (!jp152 || !jp152.c || !jp152.b) continue;
+              if (jp152.c === keyOf(p152)) continue;
+              acts151.push({ a: keyOf(p152), t: jp152.c, alt: [jp152.b], jd212: 1, k: "disc", g: gid152, ord: ord152 });
+            }
+          }
         }
       }
       // 修193a：把运行时记下的节命给牌（help）并入同一行为序列；状态机按目标身份自动给 pro/anti。
@@ -14744,7 +14841,7 @@ ${str}`);
             acts151.push({
               a: td211.thiefKey, t: td211.victimKey, k: "harmCtrl",
               ord: Math.max(0, (td211.round || 1) - 1) * 1000 + 0.15,
-              ez207: null, _td211: td211
+              ez207: null, tdZhuPro212: td211.zhuSkip ? 1 : 0, _td211: td211
             });
           }
         }
@@ -14818,9 +14915,9 @@ ${str}`);
       game._smartActDir151 = {};
       game._smartIdEng = null;
     }
-    // 修195/200/201/205/206/207/208/209/210/211：身份简化后同步守卫到211（修211：CTRL 控制牌补 alt 可达快照、技能夺牌并入行为序列、驱虎无正收益目标不出），旧缓存清一次按新口径重放并定格。
-    if (game && game._smartActDir195 !== 211) {
-      game._smartActDir195 = 211;
+    // 修195/200/201/205/206/207/208/209/210/211/212：身份简化后同步守卫到212（修212：借刀杀人弃牌取证、突袭越主表忠、夺牌键归一），旧缓存清一次按新口径重放并定格。
+    if (game && game._smartActDir195 !== 212) {
+      game._smartActDir195 = 212;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
@@ -14858,7 +14955,13 @@ ${str}`);
         if (skipUnknown177(a153)) continue;
         if (!Object.prototype.hasOwnProperty.call(discOwner153, a153.g)) discOwner153[a153.g] = a153.a;
         discEligible177[a153.g] = 1;
-        const lt153 = a153.t === zk151 ? "zhu" : (labNow[a153.t] || "");
+        // 修212（用户口径）：借刀杀人弃牌——被杀目标 C 已定性就按「想杀 C」算；C 未定就改按「想抢被借刀人 B 的武器」算。
+        let tkUse153 = a153.t;
+        if (a153.jd212 && a153.alt && a153.alt.length) {
+          const ck153 = tkUse153 === zk151 ? "zhu" : (labNow[tkUse153] || "");
+          if (ck153 !== "zhu" && ck153 !== "zhong" && ck153 !== "fan") tkUse153 = a153.alt[0];
+        }
+        const lt153 = tkUse153 === zk151 ? "zhu" : (labNow[tkUse153] || "");
         if (lt153 !== "zhu" && lt153 !== "zhong" && lt153 !== "fan") continue;
         discKnown153[a153.g] = 1;
         const c153 = (lt153 === "zhu" || lt153 === "zhong") ? "pro" : "anti";
@@ -14941,18 +15044,25 @@ ${str}`);
               // 修209/210（用户口径）：上面两个效益值一律按局外视角的公共刻度算（effZhu/effTgt 在出牌瞬间由
               // get.smartPubAtt210 按当前公开身份给刻度：主/已定忠 −8、已定反 +4.5、已定内/未定 0，
               // 不借真实反贼玩家、也不用出牌者本人态度表）：别人觉得「你是因为打主不划算才去打的未定」→ 不记忠向。
-              let proOk207 = true;
-              if (typeof a.ez207 === "number") {
-                proOk207 = (typeof a.et207 === "number") && (a.ez207 > a.et207);
-              } else if (a.ez207 === null) {
-                proOk207 = false;
-              }
-              if (proOk207) {
+              if (a.tdZhuPro212) {
+                // 修212（用户口径）：突袭发动当时主公手里有牌、本是可以偷的合法目标，却跳过主公去偷未定者
+                // ＝放着主不打，按忠向记（不需要再比效益，偷一张牌本身价值相同，偷主更亏主忠）。
                 cls = "pro";
-                try { get.smartBump("hitUnknownPro158"); } catch (x158p) { }
+                try { get.smartBump("theftZhuSkip212"); } catch (x212p) { }
               } else {
-                cls = null;
-                try { get.smartBump("hitUnknownNeutral207"); } catch (x158n) { }
+                let proOk207 = true;
+                if (typeof a.ez207 === "number") {
+                  proOk207 = (typeof a.et207 === "number") && (a.ez207 > a.et207);
+                } else if (a.ez207 === null) {
+                  proOk207 = false;
+                }
+                if (proOk207) {
+                  cls = "pro";
+                  try { get.smartBump("hitUnknownPro158"); } catch (x158p) { }
+                } else {
+                  cls = null;
+                  try { get.smartBump("hitUnknownNeutral207"); } catch (x158n) { }
+                }
               }
             }
           }
@@ -15958,15 +16068,34 @@ ${str}`);
             }
           } catch (e) {
           }
+          // 修212：键统一成身份状态机的 smartIdKey（"p"+playerid），原来用 playerid 原值、
+          // 和 acts151/labNow 的 pN 键对不上，导致条目落不进对应角色头上（张辽突袭两条全丢）。
+          let zhuSkip212 = 0;
+          try {
+            // 修212（用户口径）：突袭发动当时主公手里有牌（本来可以偷主）却没偷、改偷身份未定的人 → 表忠（pro）。
+            if (sk === "tuxi" && vSide98 === "?") {
+              const ak212 = get.smartIdKey(gainer);
+              const zk212 = get.smartIdKey(game.zhu);
+              const rn212 = game.roundNumber || 0;
+              const ts212 = game._smartTuxiSnap || [];
+              for (let i212 = ts212.length - 1; i212 >= 0; i212--) {
+                const s212 = ts212[i212];
+                if (!s212 || s212.r !== rn212 || s212.a !== ak212) continue;
+                if ((s212.zc || 0) > 0 && (s212.tg || []).indexOf(zk212) < 0) zhuSkip212 = 1;
+                break;
+              }
+            }
+          } catch (x212t) { }
           const th = game._smartTheftDir || (game._smartTheftDir = []);
           if (th.length < 40) th.push({
             round: game.roundNumber || 0,
             victim: get.translation(lev.player) || lev.player.name,
             thief: get.translation(gainer) || gainer.name,
             skill: get.translation(sk) || sk,
-            thiefKey: key(gainer),
-            victimKey: key(lev.player),
-            vSide: vSide98
+            thiefKey: get.smartIdKey(gainer),
+            victimKey: get.smartIdKey(lev.player),
+            vSide: vSide98,
+            zhuSkip: zhuSkip212
           });
         });
         // 修97b：仁德/好施这类"主动给牌"把牌送进主忠手里，记成帮主证据。
@@ -22580,3 +22709,4 @@ try {
     }
   }
 } catch (e) {}
+
