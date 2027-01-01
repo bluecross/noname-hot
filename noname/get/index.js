@@ -21,7 +21,7 @@ class Get {
   promises = new Promises();
   Audio = Audio;
   /** 修185：实际加载的 get/index.js 代码修订号；日志/热更面板直接显示，避免把版本号当代码指纹 */
-  smartAICodeRev = "4.0.8";
+  smartAICodeRev = "4.0.9";
   /**
    * 获取一张延时锦囊牌实际占用的延时栏
    *
@@ -11852,7 +11852,9 @@ ${str}`);
         }
         if (reach152.length) {
           const arr152 = player.storage.smartDiscDir || (player.storage.smartDiscDir = []);
-          arr152.push({ h: (_status && _status.globalHistory ? _status.globalHistory.length : 0), r: (game && game.roundNumber) || 0, reach: reach152, names: Object.keys(ddSet152) });
+          // 4.0.9：同时钉死事发时的轮记录下标 ri（弃牌当下所在回合），排序时不再靠 h-1 猜下标。
+          const ri152d = Math.max(0, (typeof get.smartLedgerRi217 === "function") ? get.smartLedgerRi217() : ((_status && _status.globalHistory ? _status.globalHistory.length : 1) - 1));
+          arr152.push({ h: (_status && _status.globalHistory ? _status.globalHistory.length : 0), ri: ri152d, r: (game && game.roundNumber) || 0, reach: reach152, names: Object.keys(ddSet152) });
           if (arr152.length > 30) arr152.shift();
           // 修217阶段5.2：弃牌取证（弃掉能打的牌，其可及目标 reach）双写入账。
           try {
@@ -14925,6 +14927,19 @@ ${str}`);
     } catch (e217sk) { }
     return "";
   }
+  // 4.0.9：顺着 gain/lose 的父事件链找到指定技能的发动者（技能事件上的 player 是技能拥有者，
+  // 而 gain 事件自己的 player 是摸牌受益者，两者不能混用）。
+  smartLedgerSkillActor217(ev, re) {
+    try {
+      let cur = ev, guard = 0;
+      while (cur && guard++ < 18) {
+        const nm = String(cur.name || "");
+        if (nm && re.test(nm) && cur.player && typeof cur.player !== "string") return cur.player;
+        cur = typeof cur.getParent === "function" ? cur.getParent() : null;
+      }
+    } catch (xKZA409) { }
+    return null;
+  }
   // 4.0.7（用户口径）：事发当场用公开信息判断“目标张角当前明知道没闪”（空手，或手牌已全部公开且没有闪）。
   // 结果钉在 useCard 事件上冻结，之后手牌变化不回溯；只有公开明牌/空手，不读取隐藏手牌。
   smartStampNoShan404(event) {
@@ -15162,6 +15177,14 @@ ${str}`);
       if (rec) {
         event._smartLedger217Gain = rec;
         try { get.smartBump("ledgerGain217"); } catch (x217gb) { }
+        // 4.0.9（用户口径）：【溃诛】选择摸牌分支实际摸到牌后，按受益者记一条身份 help 行为。
+        // 只认真正落到手的 gain（伤害分支不产生 help），自己摸牌不记，未定目标不记方向。
+        try {
+          if (num > 0) {
+            const kzActor409 = get.smartLedgerSkillActor217(event, /nzry_kuizhu|kuizhu/i);
+            if (kzActor409 && kzActor409 !== gainer) get.smartRecordKuizhuHelp409(kzActor409, gainer);
+          }
+        } catch (xKZ409) { }
       }
     } catch (e217g) { }
   }
@@ -15592,8 +15615,10 @@ ${str}`);
     // 4.0.1 升级到 402：同一遍状态机 side165（alt/弃牌也看同遍刚定的身份）、快照缺失不再默认记忠、
     // 清除真实身份跳过与私有知情记证，旧缓存清一次按新口径重算定格。
     // 4.0.8 升级到 409：【鞬出】弃目标牌按掣政同口径入身份行为账本，旧缓存/快照清一次重算。
-    if (game && game._smartActDir195 !== 409) {
-      game._smartActDir195 = 409;
+    // 4.0.9 升级到 410：去掉 _smartSkillHits 旧 anti 重复累加（统一 harmCtrl 定方向）、
+    // 补【溃诛】摸牌 help 入账、修弃牌方向同遍已知身份/事发轮次，旧缓存与快照清一次重算定格。
+    if (game && game._smartActDir195 !== 410) {
+      game._smartActDir195 = 410;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
@@ -15602,6 +15627,8 @@ ${str}`);
       game._smartHist = null;
       game._smartHist217Fold = null;
       game._smartTheftDir = [];
+      game._smartKuizhuHelp409 = [];
+      game._smartKuizhuKeys409 = {};
     }
     let ver = "";
     try {
@@ -15627,7 +15654,8 @@ ${str}`);
         all.map((p) => (p && typeof p.isAlive === "function" && p.isAlive() ? 1 : 0)).join("") + "|" +
         "D" + all.map((p) => ((p && p.storage && p.storage.smartDiscDir && p.storage.smartDiscDir.length) || 0)).join(".") + "|" +
         // 修194：黄天帮主、节命给牌、实时技能伤害日志变化时也必须让 ver 失效，否则会命中旧引擎缓存。
-        "X" + ((game._smartDmgLog194 || []).length) + "/" + (game._smartZhuHelpRev || 0) + "/" + ((game._smartJiemingHelp193 || []).length);
+        // 4.0.9：溃诛给牌日志同样纳入版本号。
+        "X" + ((game._smartDmgLog194 || []).length) + "/" + (game._smartZhuHelpRev || 0) + "/" + ((game._smartJiemingHelp193 || []).length) + "/" + ((game._smartKuizhuHelp409 || []).length);
     } catch (e) {
       ver = "";
     }
@@ -15674,7 +15702,7 @@ ${str}`);
       doneEv: 0, doneActs: 0, doneWux: 0,
       H55: {}, T55: {}, J55: {}, comboZhu: {}, comboEvts: [], tieUsed: {},
       acts: [], extra: [],
-      cur: { jm: 0, zhu: 0, dmg: 0, sk: 0, th: 0, mv: 0, dm: 0, disc: {} },
+      cur: { jm: 0, kz: 0, zhu: 0, dmg: 0, sk: 0, th: 0, mv: 0, dm: 0, disc: {} },
     });
     let S217 = game._smartIdSnap217;
     let bad217 = !S217;
@@ -15685,6 +15713,7 @@ ${str}`);
         else if (GH217.length < S217.ghLen) bad217 = true;
         else if (S217.doneEv > GH217.length || S217.doneActs > GH217.length || S217.doneWux > GH217.length) bad217 = true;
         else if ((game._smartJiemingHelp193 || []).length < S217.cur.jm) bad217 = true;
+        else if ((game._smartKuizhuHelp409 || []).length < (S217.cur.kz || 0)) bad217 = true;
         else if ((game._smartZhuHelp || []).length < S217.cur.zhu) bad217 = true;
         else if ((game._smartDmgLog194 || []).length < S217.cur.dmg) bad217 = true;
         else if ((game._smartSkillHits || []).length < S217.cur.sk) bad217 = true;
@@ -16479,7 +16508,9 @@ ${str}`);
         for (let di152 = fromD217; di152 < dd152.length; di152++) {
           const rec152 = dd152[di152];
           if (!rec152 || !rec152.reach) continue;
-          const ord152 = Math.max(0, (rec152.h || 0) - 1) * 1000 + 950;
+          // 4.0.9：优先用弃牌当下钉死的轮下标 ri，缺失时才退回 h-1，避免跨轮/无 flush 时 ord 落错轮。
+          const ri152o = (typeof rec152.ri === "number" && rec152.ri >= 0) ? rec152.ri : Math.max(0, (rec152.h || 1) - 1);
+          const ord152 = ri152o * 1000 + 950;
           const gid152 = keyOf(p152) + "#" + di152;
           for (const tk152 of rec152.reach) {
             if (!tk152 || tk152 === keyOf(p152)) continue;
@@ -16500,6 +16531,19 @@ ${str}`);
         S217.cur.jm = jmLog193.length;
       } catch (x193acts) {
       }
+      // 4.0.9：【溃诛】实际令非自己目标摸牌 → 并入同一身份行为序列，按受益者当时公开/推定身份定 pro/anti。
+      try {
+        const kzLog409 = (game && game._smartKuizhuHelp409) || [];
+        const fromKZ409 = S217.cur.kz || 0;
+        for (let kzIdx409 = fromKZ409; kzIdx409 < kzLog409.length; kzIdx409++) {
+          const kz409 = kzLog409[kzIdx409];
+          if (!kz409 || !kz409.a || !kz409.t || kz409.a === kz409.t) continue;
+          const ordKZ409 = typeof kz409.ord === "number" ? kz409.ord : (Math.max(0, (kz409.h || 1) - 1) * 1000 + 960);
+          pushExtra217({ a: kz409.a, t: kz409.t, k: "help", ord: ordKZ409 });
+        }
+        S217.cur.kz = kzLog409.length;
+      } catch (x409acts) {
+      }
       // 修195（用户口径）：黄天给闪直接记一条忠向行为（help 指向主公），状态机第一条即 pro，
       // 身份引擎据此把给闪者归到张角一方，张角雷击目标评估自然拿到正态度，不再电刚送闪的人。
       try {
@@ -16509,7 +16553,9 @@ ${str}`);
           const zh195 = zhuLog195[zi195];
           const zp195 = normZhuKey195(zh195 && zh195.p);
           if (!zh195 || !zh195.p || zp195 === zhuKey195) continue;
-          if (!/黄天|给闪/.test(String(zh195.n || ""))) continue;
+          // 4.0.9（同遍身份认知）：不仅黄天给闪，所有“配合主公技”的公开帮主动作都按发生顺序入同一行为序列。
+          // 这样同一遍扫描里，标甘夫人这类先配合主公技的人会先被 st 定成忠，后面孙亮弃牌时 side165 能认出她是已知忠，
+          // 不会把「弃牌只打得到已定忠」误判成反；而本回合更晚才行动的人尚未扫描到，不会被当成事前已知。
           const h195 = typeof zh195.h === "number" ? zh195.h : 0;
           const u195 = typeof zh195.u === "number" ? zh195.u : 0;
           const ord195 = h195 > 0
@@ -16727,8 +16773,10 @@ ${str}`);
     // 4.0.1 升级到 402：同一遍状态机 side165（alt/弃牌也看同遍刚定的身份）、快照缺失不再默认记忠、
     // 清除真实身份跳过与私有知情记证，旧缓存清一次按新口径重算定格。
     // 4.0.8 升级到 409：【鞬出】弃目标牌按掣政同口径入身份行为账本，旧缓存/快照清一次重算。
-    if (game && game._smartActDir195 !== 409) {
-      game._smartActDir195 = 409;
+    // 4.0.9 升级到 410：去掉 _smartSkillHits 旧 anti 重复累加（统一 harmCtrl 定方向）、
+    // 补【溃诛】摸牌 help 入账、修弃牌方向同遍已知身份/事发轮次，旧缓存与快照清一次重算定格。
+    if (game && game._smartActDir195 !== 410) {
+      game._smartActDir195 = 410;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
@@ -16737,6 +16785,8 @@ ${str}`);
       game._smartHist = null;
       game._smartHist217Fold = null;
       game._smartTheftDir = [];
+      game._smartKuizhuHelp409 = [];
+      game._smartKuizhuKeys409 = {};
     }
     const turnQuota177 = (game && game._smartTurnQuotaSnap) || {};
     const quotaSnapOfOrd177 = (ord) => {
@@ -17554,7 +17604,10 @@ ${str}`);
     let rounds = gh;
     try { const v217h = get.smartLedgerRounds217 ? get.smartLedgerRounds217() : null; if (v217h) rounds = v217h; } catch (x217hr) { }
     try { game._smartLedgerHist217On = rounds === gh ? 0 : 1; } catch (x217ho) { }
-    const version = gh.length + "|" + useCount + "|" + dmgCount + "|" + moveCount + "|" + (game && game._smartMarkRev || 0) + "|" + (game && game._smartSkillHitRev || 0) + "|TL" + ((game && game._smartTheftLog216) ? game._smartTheftLog216.length : 0);
+    // 4.0.9：旁路日志（节命/溃诛/主公技配合/伤害日志）长度与修订号也纳入历史缓存版本，
+    // 否则新摸牌/新配合发生后会命中旧 _smartHist，S217 的游标与 extra 永远不追加。
+    const version = gh.length + "|" + useCount + "|" + dmgCount + "|" + moveCount + "|" + (game && game._smartMarkRev || 0) + "|" + (game && game._smartSkillHitRev || 0) + "|TL" + ((game && game._smartTheftLog216) ? game._smartTheftLog216.length : 0) +
+      "|ZH" + ((game && game._smartZhuHelpRev) || 0) + "|JM" + (((game && game._smartJiemingHelp193) || []).length) + "|DMG" + (((game && game._smartDmgLog194) || []).length) + "|KZ" + (((game && game._smartKuizhuHelp409) || []).length);
     if (game._smartHist && game._smartHist.version === version) return game._smartHist;
     // 修215：_smartTheftDir 是本次流水重放的派生结果，重建前先清空，
     // 避免跨多次重放把同一批夺牌条目反复 push 累积（acts151 的 _td211 引用去重挡不住不同对象）。
@@ -18341,15 +18394,11 @@ ${str}`);
     const anti = cp(DD.anti), pro = cp(DD.pro), helpM = cp(DD.helpM), helpF = cp(DD.helpF), refuseM = cp(DD.refuseM), refuseF = cp(DD.refuseF);
     const hit = cp(DD.hit), first = cp(DD.first), soft = cp(DD.soft), combo = cp(DD.combo), sell = cp(DD.sell), chain = cp(DD.chain),
       dir = cp(DD.dir), dirMain = cp(DD.dirMain), giftDir = cp(DD.giftDir), trans = cp(DD.trans), loyalFight = cp(DD.loyalFight);
+    // 4.0.9（用户口径）：不再把 _smartSkillHits 无条件折进旧 anti/dirMain。
+    // 技能打人/弃目标牌（含掣政、鞬出、骁果等）已经统一由 acts151 的 harmCtrl 按目标公开/推定身份定方向，
+    // 这里再累加一份会让打未定/已定反的中性、忠向技能也被旧账本误记成反。
     const keyO = (p) => p && (p.playerid || p.name) || "?";
     const bumpO = (obj, k, v) => { obj[k] = (obj[k] || 0) + v; };
-    // 修67：技能打人的证据并进敌意账本；打的是主公时同时记进 dirMain，
-    // 这样"队友兜底"的豁免条件（dirMain >= 1）对技能同样生效。
-    for (const sh67 of game && game._smartSkillHits || []) {
-      if (!sh67 || !sh67.s) continue;
-      bumpO(anti, sh67.s, sh67.w || 1.2);
-      if (game.zhu && sh67.t === keyO(game.zhu)) bumpO(dirMain, sh67.s, 1);
-    }
     for (const m2 of game && game._smartMarks || []) {
       if (!m2 || !m2.key) continue;
       if (m2.kind === "anti") bumpO(anti, m2.key, m2.w || 1);
@@ -18540,11 +18589,7 @@ ${str}`);
     for (const k in D) R[k] = Object.assign({}, D[k]);
     const keyO = (p) => p && (p.playerid || p.name) || "?";
     const bumpO = (o, k, v) => { o[k] = (o[k] || 0) + v; };
-    for (const sh of game._smartSkillHits || []) {
-      if (!sh || !sh.s) continue;
-      bumpO(R.anti, sh.s, sh.w || 1.2);
-      if (game.zhu && sh.t === keyO(game.zhu)) bumpO(R.dirMain, sh.s, 1);
-    }
+    // 4.0.9：对拍同样不再把 _smartSkillHits 无条件累进 anti/dirMain（统一由 acts151 harmCtrl 定方向）。
     for (const m2 of game._smartMarks || []) {
       if (!m2 || !m2.key) continue;
       if (m2.kind === "anti") bumpO(R.anti, m2.key, m2.w || 1);
@@ -23933,6 +23978,41 @@ ${str}`);
       }
     } catch (e193) {
     }
+  }
+  // 4.0.9（用户口径）：【溃诛】令主忠摸牌按实际摸到牌的受益者记 help。
+  // 与节命同一口径：只记帮助行为，方向由身份状态机按受益者当时公开/推定身份给出（主忠→pro，已定反→anti，未定不记）。
+  smartRecordKuizhuHelp409(player, target) {
+    try {
+      if (!game || !player || !target || player === target) return;
+      const a409 = get.smartIdKey(player);
+      const t409 = get.smartIdKey(target);
+      if (!a409 || !t409 || a409 === t409) return;
+      const r409 = game.roundNumber || 0;
+      const h409 = ((typeof _status !== "undefined" && _status.globalHistory) || []).length;
+      const sig409 = a409 + "|" + t409 + "|" + r409 + "|" + h409;
+      const keys409 = game._smartKuizhuKeys409 || (game._smartKuizhuKeys409 = {});
+      if (keys409[sig409]) return;
+      keys409[sig409] = 1;
+      const arr409 = game._smartKuizhuHelp409 || (game._smartKuizhuHelp409 = []);
+      let same409 = 0;
+      for (let i409 = 0; i409 < arr409.length; i409++) {
+        if (arr409[i409] && arr409[i409].h === h409) same409++;
+      }
+      // 溃诛在弃牌阶段结束后结算：ord 放在 950 之后，仍属于同一回合。
+      const ord409 = Math.max(0, h409 - 1) * 1000 + 960 + Math.min(same409 + 1, 30) * 0.01;
+      arr409.push({ a: a409, t: t409, k: "help", h: h409, r: r409, ord: ord409 });
+      if (arr409.length > 300) arr409.splice(0, 80);
+      try {
+        get.smartLedgerEntry({
+          round: r409,
+          actor: a409,
+          target: t409,
+          kind: "kuizhuHelp",
+          snap: { h: h409, ord: ord409 },
+        });
+      } catch (x217kz) { }
+      try { get.smartBump("kuizhuHelp409"); } catch (x409b) { }
+    } catch (e409) { }
   }
   // 修180：朱雀羽扇的 check 自己用两次 get.effect 比"火杀收益 - 普杀收益"。
   // 修175 的档位分+tanh+两位小数会把这两次估值压成同分（尤其残血+藤甲饱和时 eff=0 不发动），

@@ -1,20 +1,20 @@
 {
-  "ver": "4.0.8",
-  "aiRev": "4.0.8",
-  "note": "4.0.8 热更（鞬出弃牌按掣政同口径接入身份行为账本；累计包含4.0.0~4.0.8：事件驱动增量记账、局外公开视角、pro/anti取大定忠反、内奸rev换位、不发动反向证据、张角杀不记/送闪记忠/烈弓与明牌无闪记敌对、掣政与鞬出弃牌入账）",
-  "built": "2027-01-01 23:18:25",
+  "ver": "4.0.9",
+  "aiRev": "4.0.9",
+  "note": "4.0.9 热更（去掉技能打人重复累加统一 harmCtrl 定方向、溃诛摸牌 help 入账、弃牌方向看同遍已知身份与事发轮次；累计包含4.0.0~4.0.9）",
+  "built": "2027-01-02 06:59:02",
   "files": {
     "noname/get/index.js": {
-      "sha256": "e2478f3d725cabba960551b713d2935308ac94c4d2669719a56f9c84afc60bba",
-      "size": 1158609
+      "sha256": "27112852ea304af90e23c0c63e5b5ad0f8b1f425248d1583bf660d5d07e5beb4",
+      "size": 1164394
     },
     "noname/get/audio.js": {
       "sha256": "915f03c5943631a9945f1f8a2b9af536f9f3caa8ed339782e5aadb1e4a0f9fa9",
       "size": 13239
     },
     "game/update.js": {
-      "sha256": "ab168cf1f0458786b0768380356c5765a9a01ad63d38fa9411e8b8fd2bdec442",
-      "size": 80122
+      "sha256": "dd7a23cd648ca6b1ef05cf4ee13b64e058fbebf1ac69d33748a29db3c3cc9739",
+      "size": 81696
     },
     "card/standard.js": {
       "sha256": "3c25198833006619efd6db276d83b085241ce267cfb92107a819a79c9c3419ec",
