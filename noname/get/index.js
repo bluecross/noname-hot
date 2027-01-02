@@ -21,7 +21,7 @@ class Get {
   promises = new Promises();
   Audio = Audio;
   /** 修185：实际加载的 get/index.js 代码修订号；日志/热更面板直接显示，避免把版本号当代码指纹 */
-  smartAICodeRev = "4.0.10";
+  smartAICodeRev = "4.0.11";
   /**
    * 获取一张延时锦囊牌实际占用的延时栏
    *
@@ -7335,6 +7335,12 @@ ${str}`);
               if (ev165.name === "useCard" && ev165.player === actor && Array.isArray(ev165.targets)) {
                 if (!cardObj165 || ev165.card === cardObj165 || (ev165.card && ev165.card.name === cardName)) {
                   tgtSnap165 = ev165.targets.filter(Boolean).map((q165) => get.smartIdKey(q165));
+                  // 4.0.11：把出牌声明时的原始目标钉在事件对象上，后续同疾/流离改目标也不丢。
+                  try {
+                    if (!Array.isArray(ev165._smartOrigTgts165) || !ev165._smartOrigTgts165.length) {
+                      ev165._smartOrigTgts165 = tgtSnap165.slice();
+                    }
+                  } catch (x165o) { }
                   break;
                 }
               }
@@ -7387,7 +7393,14 @@ ${str}`);
                 const arr214 = [];
                 if (ev214.addedTarget) arr214.push(get.smartIdKey(ev214.addedTarget));
                 if (Array.isArray(ev214.addedTargets)) for (const q214 of ev214.addedTargets) if (q214) arr214.push(get.smartIdKey(q214));
-                if (arr214.length) return arr214;
+                if (arr214.length) {
+                  try {
+                    if (!Array.isArray(ev214._smartAddedTgts165) || !ev214._smartAddedTgts165.length) {
+                      ev214._smartAddedTgts165 = arr214.slice();
+                    }
+                  } catch (x214o) { }
+                  return arr214;
+                }
                 break;
               }
               if (typeof ev214.getParent === "function") ev214 = ev214.getParent();
@@ -13604,7 +13617,13 @@ ${str}`);
             }
             continue;
           }
-          const targets = evt.targets || [];
+          let targets = get.smartOrigTargets165(evt);
+          // 4.0.11：借刀杀人的 targets 是被借刀人 B，不是真正想杀的人 C；
+          // 旧账本不能把它记成「打 B」。有 C 就按 C 记，没 C 才退回 B。
+          if (name === "jiedao") {
+            const cTgts135 = get.smartOrigAddedTargets165(evt);
+            if (cTgts135 && cTgts135.length) targets = cTgts135;
+          }
           if (name === "shandian" || name === "fulei") {
             // 修73：这里原来数的是"把闪电贴给自己"，和内奸证据的方向正好相反——
             // 自己给自己贴闪电是自保/换牌的常规动作。实测 r21:10 夏侯惇(zhong) 贴自己闪电后
@@ -13669,6 +13688,8 @@ ${str}`);
           const cn2 = e2.card && e2.card.name;
           if (!cn2 || (ATK.indexOf(cn2) < 0 && CTRL.indexOf(cn2) < 0)) continue;
           if (cn2 === "nanman" || cn2 === "wanjian" || cn2 === "luanwu" || cn2 === "luanji") continue;
+          // 4.0.11：借刀本身不直接造成伤害（被迫出杀的是被借刀人 B），不进 directT。
+          if (cn2 === "jiedao") continue;
           // 修124：虚拟牌（离间/驱虎逼出来的决斗等）不算"他自己直接对这个人出的牌"，
           // 否则下面的伤害循环会把这一下的掉血也归到他头上。
           const cs2 = e2.card && e2.card.cards;
@@ -13681,7 +13702,7 @@ ${str}`);
             forced126b = null;
           }
           if (forced126b) continue;
-          for (const t2 of e2.targets || []) if (t2) directT[keyOf(t2)] = 1;
+          for (const t2 of get.smartOrigTargets165(e2)) if (t2) directT[keyOf(t2)] = 1;
         }
         for (const evt of dmgList145) {
           if (!evt || evt.source !== player) continue;
@@ -15102,6 +15123,11 @@ ${str}`);
         }
       } catch (x217ut) { }
       try { get.smartStampNoShan404(event); } catch (eNS404u) { }
+      const addKeys217u = [];
+      try {
+        if (event.addedTarget) addKeys217u.push(get.smartIdKey(event.addedTarget));
+        if (Array.isArray(event.addedTargets)) for (const q of event.addedTargets) if (q) addKeys217u.push(get.smartIdKey(q));
+      } catch (x217ua) { }
       const rec = get.smartLedgerEntry({
         round: game.roundNumber || 0,
         ri: get.smartLedgerRi217(),
@@ -15110,13 +15136,81 @@ ${str}`);
         card: cname,
         targets: tkeys,
         ev: event,
-        snap: { virtual: virtual ? 1 : 0, skill: event.skill ? String(event.skill) : "" },
+        snap: { virtual: virtual ? 1 : 0, skill: event.skill ? String(event.skill) : "", added: addKeys217u },
       });
       if (rec) {
         event._smartLedger217Use = rec;
         try { get.smartBump("ledgerUseCard217"); } catch (x217ub) { }
       }
     } catch (e217u) { }
+  }
+  // 4.0.11：取出牌事件「宣告时的原始目标键」。同疾/流离等会在结算中改写 evt.targets，
+  // 新账本(snap)和旧账本都必须按原始目标认人，不能拿改过的 targets。
+  // 优先级：账本重定向时保存的 snap.origTargets → 日志钩子钉在事件上的 _smartOrigTgts165。
+  smartOrigTargetKeys165(ev) {
+    try {
+      const sn = ev && ev._smartLedger217Use && ev._smartLedger217Use.snap;
+      if (sn && Array.isArray(sn.origTargets) && sn.origTargets.length) return sn.origTargets.slice();
+    } catch (x165k1) { }
+    try {
+      if (ev && Array.isArray(ev._smartOrigTgts165) && ev._smartOrigTgts165.length) return ev._smartOrigTgts165.slice();
+    } catch (x165k2) { }
+    return null;
+  }
+  smartOrigTargets165(ev) {
+    try {
+      const ks = get.smartOrigTargetKeys165(ev);
+      if (ks && ks.length) {
+        const arr = [];
+        const all = (game && (game.players || []).concat(game.dead || [])) || [];
+        for (const k of ks) {
+          let found = null;
+          for (const q of all) {
+            if (q && get.smartIdKey(q) === k) { found = q; break; }
+          }
+          if (found) arr.push(found);
+        }
+        if (arr.length) return arr;
+      }
+    } catch (x165t3) { }
+    return (ev && ev.targets) ? ev.targets.slice() : [];
+  }
+  // 4.0.11：借刀杀人的「真正想杀目标 C」（addedTarget），原始记录优先级同目标快照。
+  smartOrigAddedKeys165(ev) {
+    try {
+      const sn = ev && ev._smartLedger217Use && ev._smartLedger217Use.snap;
+      if (sn && Array.isArray(sn.added) && sn.added.length) return sn.added.slice();
+    } catch (x165a1) { }
+    try {
+      if (ev && Array.isArray(ev._smartAddedTgts165) && ev._smartAddedTgts165.length) return ev._smartAddedTgts165.slice();
+    } catch (x165a2) { }
+    try {
+      const arr = [];
+      if (ev && ev.addedTarget) arr.push(get.smartIdKey(ev.addedTarget));
+      if (ev && Array.isArray(ev.addedTargets)) {
+        for (const q of ev.addedTargets) if (q) arr.push(get.smartIdKey(q));
+      }
+      if (arr.length) return arr;
+    } catch (x165a3) { }
+    return null;
+  }
+  smartOrigAddedTargets165(ev) {
+    try {
+      const ks = get.smartOrigAddedKeys165(ev);
+      if (ks && ks.length) {
+        const arr = [];
+        const all = (game && (game.players || []).concat(game.dead || [])) || [];
+        for (const k of ks) {
+          let found = null;
+          for (const q of all) {
+            if (q && get.smartIdKey(q) === k) { found = q; break; }
+          }
+          if (found) arr.push(found);
+        }
+        if (arr.length) return arr;
+      }
+    } catch (x165a4) { }
+    return null;
   }
   // 阶段2 对拍审计（只读）：账本 useCard 账目 vs 引擎真实记录 _status.globalHistory[i].useCard
   // （引擎在 useCard step0 里把同一个事件对象 push 进去，是权威基线）。
@@ -15668,8 +15762,9 @@ ${str}`);
     // 4.0.9 升级到 410：去掉 _smartSkillHits 旧 anti 重复累加（统一 harmCtrl 定方向）、
     // 补【溃诛】摸牌 help 入账、修弃牌方向同遍已知身份/事发轮次，旧缓存与快照清一次重算定格。
     // 4.0.10 升级到 411：送闪改 Player.give 当场记；反清完后忠内互砍不再入方向/不 rev++。
-    if (game && game._smartActDir195 !== 411) {
-      game._smartActDir195 = 411;
+    // 4.0.11 升级到 412：旧账本直接牌与伤害归因改用出牌原始目标/借刀真正目标 C，同疾/流离改目标不再把荀彧火杀袁术算成打反。
+    if (game && game._smartActDir195 !== 412) {
+      game._smartActDir195 = 412;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
@@ -15880,6 +15975,11 @@ ${str}`);
     }
     // 修202（同疾改目标）：优先取出牌声明时记录的原始目标键；缺快照时才退回结算后的 e.targets。
     const snapTgtKeys165 = (ev) => {
+      try {
+        const ks165 = get.smartOrigTargetKeys165(ev);
+        if (ks165 && ks165.length) return ks165.slice();
+      } catch (x165sk) {
+      }
       try {
         const sn = snapByEvt165.get(ev);
         if (sn && Array.isArray(sn.targets) && sn.targets.length) return sn.targets.slice();
@@ -16827,8 +16927,9 @@ ${str}`);
     // 4.0.9 升级到 410：去掉 _smartSkillHits 旧 anti 重复累加（统一 harmCtrl 定方向）、
     // 补【溃诛】摸牌 help 入账、修弃牌方向同遍已知身份/事发轮次，旧缓存与快照清一次重算定格。
     // 4.0.10 升级到 411：送闪改 Player.give 当场记；反清完后忠内互砍不再入方向/不 rev++。
-    if (game && game._smartActDir195 !== 411) {
-      game._smartActDir195 = 411;
+    // 4.0.11 升级到 412：旧账本直接牌与伤害归因改用出牌原始目标/借刀真正目标 C，同疾/流离改目标不再把荀彧火杀袁术算成打反。
+    if (game && game._smartActDir195 !== 412) {
+      game._smartActDir195 = 412;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
@@ -17866,7 +17967,7 @@ ${str}`);
           virtualCard = false;
         }
         if (virtualCard) {
-          for (const t of evt.targets || []) {
+          for (const t of get.smartOrigTargets165(evt)) {
             if (t && t !== src) forcedHere.push(key(src) + ">" + key(t));
           }
           continue;
@@ -17882,7 +17983,12 @@ ${str}`);
           }
           continue;
         }
-        for (const t of evt.targets || []) {
+        let loopTgts1657 = get.smartOrigTargets165(evt);
+        if (name === "jiedao") {
+          const cTgts177 = get.smartOrigAddedTargets165(evt);
+          if (cTgts177 && cTgts177.length) loopTgts1657 = cTgts177;
+        }
+        for (const t of loopTgts1657) {
           if (!t || t === src) continue;
           // 4.0.4：张角（无论身份）被“杀/火杀/雷杀/兵杀”命中时，出杀者这条行为整条不记（不含配合、表忠、反水）。
           // 4.0.6/4.0.7：但烈弓等 directHit 不可闪、或公开信息明知张角当前没闪时，这刀是敌对行为，照常记录。

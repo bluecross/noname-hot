@@ -1,20 +1,20 @@
 {
-  "ver": "4.0.10",
-  "aiRev": "4.0.10",
-  "note": "4.0.10 热更（送闪改 Player.give 当场记；反清完立刻进入内斗、忠内互砍不再 rev++；主忠放开压制但留最后一手到主内单挑；累计包含4.0.0~4.0.10）",
-  "built": "2027-01-02 08:58:05",
+  "ver": "4.0.11",
+  "aiRev": "4.0.11",
+  "note": "4.0.11 热更（旧账本改用出牌原始目标与借刀真正目标 C，同疾/流离转移伤害不再误记表忠；累计包含4.0.0~4.0.11）",
+  "built": "2027-01-02 09:05:07",
   "files": {
     "noname/get/index.js": {
-      "sha256": "f4649cd43bb2ed844306ef9e9156e945324c8ac7a512418b61e6d32f84fece0b",
-      "size": 1171432
+      "sha256": "440f95dbfb25d7a58a476d79526acf4070a45618a6d15a0f7187b2a30564684a",
+      "size": 1176373
     },
     "noname/get/audio.js": {
       "sha256": "915f03c5943631a9945f1f8a2b9af536f9f3caa8ed339782e5aadb1e4a0f9fa9",
       "size": 13239
     },
     "game/update.js": {
-      "sha256": "2d39a4d0421750bea79515559fc9e1cfe124b193e86e6ebaf5aa6a17f29c4e63",
-      "size": 83390
+      "sha256": "edcc6777969004af3eb2bf098341c374f68a65fc3246b2e85c05c892e98eba22",
+      "size": 84514
     },
     "card/standard.js": {
       "sha256": "3c25198833006619efd6db276d83b085241ce267cfb92107a819a79c9c3419ec",
