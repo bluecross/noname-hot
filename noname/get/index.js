@@ -21,7 +21,7 @@ class Get {
   promises = new Promises();
   Audio = Audio;
   /** 修185：实际加载的 get/index.js 代码修订号；日志/热更面板直接显示，避免把版本号当代码指纹 */
-  smartAICodeRev = "4.0.15";
+  smartAICodeRev = "4.0.16";
   /**
    * 获取一张延时锦囊牌实际占用的延时栏
    *
@@ -7347,6 +7347,12 @@ ${str}`);
                       ev165._smartFanShown404 = get.smartAnyFanShown404() ? 1 : 0;
                     }
                   } catch (x404f) { }
+                  // 4.0.16（用户口径）：在出牌声明这一刻定格每个张角是否“没有可雷击对象”，替换4.0.13的“是否有人表反”前提。
+                  try {
+                    if (!ev165._smartZjNoLeiji416) {
+                      ev165._smartZjNoLeiji416 = get.smartZjNoLeijiMap416();
+                    }
+                  } catch (x416f) { }
                   break;
                 }
               }
@@ -7432,6 +7438,8 @@ ${str}`);
           return [];
         })(), fanShown404: (() => {
           try { return get.smartAnyFanShown404() ? 1 : 0; } catch (x404p) { return 0; }
+        })(), zjNoLeiji416: (() => {
+          try { return get.smartZjNoLeijiMap416(); } catch (x416p) { return {}; }
         })() });
         if (us165.length > 1200) us165.shift();
         // 修217阶段5.2：出牌瞬间快照（reach 可达目标 / own 回合归属 / targets 声明目标 / added 借刀被杀目标 /
@@ -7445,7 +7453,7 @@ ${str}`);
               snap: {
                 h: sn217u.h, r: sn217u.r, own: sn217u.own || "",
                 reach: sn217u.reach || [], targets: sn217u.targets || [], added: sn217u.added || [],
-                linked: sn217u.linked || {},
+                linked: sn217u.linked || {}, zjNoLeiji416: sn217u.zjNoLeiji416 || {},
               },
             });
             if (recU217) sn217u._smartLedgerRec217 = recU217;
@@ -15206,7 +15214,9 @@ ${str}`);
         card: cname,
         targets: tkeys,
         ev: event,
-        snap: { virtual: virtual ? 1 : 0, skill: event.skill ? String(event.skill) : "", added: addKeys217u, fanShown: fanShown217u },
+        snap: { virtual: virtual ? 1 : 0, skill: event.skill ? String(event.skill) : "", added: addKeys217u, fanShown: fanShown217u, zjNoLeiji416: (() => {
+          try { return (event && event._smartZjNoLeiji416) || get.smartZjNoLeijiMap416() || {}; } catch (x416l) { return {}; }
+        })() },
       });
       if (rec) {
         event._smartLedger217Use = rec;
@@ -15905,9 +15915,9 @@ ${str}`);
     // 4.0.9 升级到 410：去掉 _smartSkillHits 旧 anti 重复累加（统一 harmCtrl 定方向）、
     // 补【溃诛】摸牌 help 入账、修弃牌方向同遍已知身份/事发轮次，旧缓存与快照清一次重算定格。
     // 4.0.10 升级到 411：送闪改 Player.give 当场记；反清完后忠内互砍不再入方向/不 rev++。
-    // 4.0.15 升级到 416：修 smartPostFanNoNei410 开局误判反已清（改用 smartFansWiped），主忠不再开局互压 -3.2 内斗。
-    if (game && game._smartActDir195 !== 416) {
-      game._smartActDir195 = 416;
+    // 4.0.16 升级到 417：杀张角豁免前提改为“张角没有可雷击对象”（出牌时定格，按公开/身份引擎口径）。
+    if (game && game._smartActDir195 !== 417) {
+      game._smartActDir195 = 417;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
@@ -16130,8 +16140,20 @@ ${str}`);
       }
       return null;
     };
-    // 4.0.13：杀张角时此前是否已有人表过反。先读出牌/伤害事件上的定格值，再查日志快照；
-    // 旧流水完全没有定格时返回 true（沿用旧规则跳过，避免把旧局历史倒灌成表反）。
+    // 4.0.16：杀张角时张角是否“没有可雷击的对象”（按身份引擎/公开信息口径，在出牌声明时定格）。
+    // 先读事件/账本快照；旧流水没有该定格时返回 false（沿用旧规则：当作张角有雷击对象而跳过）。
+    const zjNoLeijiAt416 = (ev, tk) => {
+      try {
+        const v416 = get.smartZjNoLeijiAt416(ev, tk);
+        if (v416 !== null) return !!v416;
+      } catch (x416a) { }
+      try {
+        const sn416 = snapByEvt165.get(ev);
+        if (sn416 && sn416.zjNoLeiji416 && sn416.zjNoLeiji416[tk] != null) return !!sn416.zjNoLeiji416[tk];
+      } catch (x416b) { }
+      return false;
+    };
+    // 4.0.13（已由4.0.16替换）：保留给旧调试/兼容用，不再作为张角杀豁免条件。
     const fanShownAt404 = (ev) => {
       try {
         const v404 = get.smartFanShownAt404(ev);
@@ -16276,7 +16298,7 @@ ${str}`);
             if (!tkey55 || tkey55 === s55) continue;
             // 4.0.4：张角无论什么身份，被“杀/火杀/雷杀/兵杀”打中都不进 H55、不算送闪配合、不进任何身份证据；
             // 4.0.6/4.0.7：但烈弓等 directHit 不可闪、或公开信息明知张角当前没闪时，这刀是敌对行为，照常记录。
-            if (zjKeys404[tkey55] && isSha404(nm55) && !directHitKey404(e, tkey55) && !noShanKey404(e, tkey55) && fanShownAt404(e)) {
+            if (zjKeys404[tkey55] && isSha404(nm55) && !directHitKey404(e, tkey55) && !noShanKey404(e, tkey55) && !zjNoLeijiAt416(e, tkey55)) {
               try { get.smartBump("shaZhangjiaoSkip404"); } catch (e404s) { }
               continue;
             }
@@ -16681,7 +16703,7 @@ ${str}`);
             const tKey151 = t151 ? keyOf(t151) : tRaw151;
             if (!tKey151 || tKey151 === keyOf(e.player)) continue;
             // 4.0.7：目标张角吃“杀”整条不记行为；但 directHit 命中（烈弓等不能闪）或公开信息明知张角当前没闪时，算敌对行为照常记。
-            if (zjKeys404[tKey151] && isSha404(nm151) && !directHitKey404(e, tKey151) && !noShanKey404(e, tKey151) && fanShownAt404(e)) {
+            if (zjKeys404[tKey151] && isSha404(nm151) && !directHitKey404(e, tKey151) && !noShanKey404(e, tKey151) && !zjNoLeijiAt416(e, tKey151)) {
               try { get.smartBump("shaZhangjiaoSkip404"); } catch (e404c) { }
               continue;
             }
@@ -16734,7 +16756,7 @@ ${str}`);
               if (typeof e.getParent === "function") pu404 = e.getParent("useCard");
               if (!dnm404 && pu404 && pu404.card) dnm404 = pu404.card.name || "";
             } catch (e404dmg) { dnm404 = ""; }
-            if (isSha404(dnm404) && !(pu404 && (directHitKey404(pu404, keyOf(e.player)) || noShanKey404(pu404, keyOf(e.player)))) && fanShownAt404(pu404 || e)) continue;
+            if (isSha404(dnm404) && !(pu404 && (directHitKey404(pu404, keyOf(e.player)) || noShanKey404(pu404, keyOf(e.player)))) && !zjNoLeijiAt416(pu404 || e, keyOf(e.player))) continue;
           }
           const own151b = turnLog165[ri151 + 1] || "";
           if (own151b && own151b !== keyOf(e.source)) {
@@ -17116,9 +17138,9 @@ ${str}`);
     // 4.0.9 升级到 410：去掉 _smartSkillHits 旧 anti 重复累加（统一 harmCtrl 定方向）、
     // 补【溃诛】摸牌 help 入账、修弃牌方向同遍已知身份/事发轮次，旧缓存与快照清一次重算定格。
     // 4.0.10 升级到 411：送闪改 Player.give 当场记；反清完后忠内互砍不再入方向/不 rev++。
-    // 4.0.15 升级到 416：修 smartPostFanNoNei410 开局误判反已清（改用 smartFansWiped），主忠不再开局互压 -3.2 内斗。
-    if (game && game._smartActDir195 !== 416) {
-      game._smartActDir195 = 416;
+    // 4.0.16 升级到 417：杀张角豁免前提改为“张角没有可雷击对象”（出牌时定格，按公开/身份引擎口径）。
+    if (game && game._smartActDir195 !== 417) {
+      game._smartActDir195 = 417;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
@@ -18057,6 +18079,13 @@ ${str}`);
       } catch (eNS404o) { }
       return false;
     };
+    const zjNoLeijiFolder416 = (ev, t) => {
+      try {
+        const v416 = get.smartZjNoLeijiAt416(ev, key(t));
+        if (v416 !== null) return !!v416;
+      } catch (x416fa) { }
+      return false;
+    };
     const fanShownFolder404 = (ev) => {
       try {
         const v404 = get.smartFanShownAt404(ev);
@@ -18193,7 +18222,7 @@ ${str}`);
           if (!t || t === src) continue;
           // 4.0.4：张角（无论身份）被“杀/火杀/雷杀/兵杀”命中时，出杀者这条行为整条不记（不含配合、表忠、反水）。
           // 4.0.6/4.0.7：但烈弓等 directHit 不可闪、或公开信息明知张角当前没闪时，这刀是敌对行为，照常记录。
-          if (isZjFolder404(t) && isSha404(name) && !directHitObj404(evt, t) && !noShanObj404(evt, t) && fanShownFolder404(evt)) {
+          if (isZjFolder404(t) && isSha404(name) && !directHitObj404(evt, t) && !noShanObj404(evt, t) && !zjNoLeijiFolder416(evt, t)) {
             try { get.smartBump("shaZhangjiaoSkip404"); } catch (e404a) { }
             continue;
           }
@@ -18355,7 +18384,7 @@ ${str}`);
             if (typeof evt.getParent === "function") pu404 = evt.getParent("useCard");
             if (!dnm404 && pu404 && pu404.card) dnm404 = pu404.card.name || "";
           } catch (e404d) { dnm404 = ""; }
-          if (isSha404(dnm404) && !(pu404 && (directHitObj404(pu404, t) || noShanObj404(pu404, t))) && fanShownFolder404(pu404 || evt)) {
+          if (isSha404(dnm404) && !(pu404 && (directHitObj404(pu404, t) || noShanObj404(pu404, t))) && !zjNoLeijiFolder416(pu404 || evt, t)) {
             try { get.smartBump("shaZhangjiaoSkip404"); } catch (e404d2) { }
             continue;
           }
@@ -24337,6 +24366,60 @@ ${str}`);
     } catch (e411z) {
       return false;
     }
+  }
+  // 4.0.16（用户口径，替换 4.0.13 的“有人表过反”前提）：杀张角时，根据身份引擎中大家能观察到的信息，
+  // 如果张角没有任何“可雷击对象”，这次普通杀就算作对张角的敌对行为；只有张角还有可雷击对象时才沿用旧规则跳过。
+  // 口径同原版【雷击】AI：活着的其他角色里，张角对其态度为负、非红颜（雷击对其无效）、且能造成正雷属性伤害收益。
+  smartZjCanLeijiTarget416(zj) {
+    if (!zj || !game) return false;
+    try {
+      const pool = (game.players || []).concat(game.dead || []);
+      for (const p of pool) {
+        if (!p || p === zj) continue;
+        try {
+          if (typeof p.isAlive === "function" && !p.isAlive()) continue;
+        } catch (eAlive416) { continue; }
+        try {
+          if (typeof p.hasSkill === "function" && p.hasSkill("hongyan")) continue;
+        } catch (eHong416) { }
+        let att416 = 0;
+        try { att416 = get.attitude(zj, p); } catch (eAtt416) { att416 = 0; }
+        if (!(att416 < 0)) continue;
+        let eff416 = 0;
+        try { eff416 = get.damageEffect(p, zj, zj, "thunder"); } catch (eEff416) { eff416 = 0; }
+        if (eff416 > 0) return true;
+      }
+    } catch (eLeiji416) { }
+    return false;
+  }
+  smartZjNoLeijiTarget416(zj) {
+    return !get.smartZjCanLeijiTarget416(zj);
+  }
+  smartZjNoLeijiMap416() {
+    const map416 = {};
+    try {
+      for (const p of (game.players || [])) {
+        if (!p || !get.smartIsZhangjiao411(p)) continue;
+        try {
+          if (typeof p.isAlive === "function" && !p.isAlive()) continue;
+        } catch (eMap416) { continue; }
+        map416[get.smartIdKey(p)] = get.smartZjNoLeijiTarget416(p) ? 1 : 0;
+      }
+    } catch (eMapOut416) { }
+    return map416;
+  }
+  smartZjNoLeijiAt416(ev, tk) {
+    try {
+      if (ev && tk) {
+        const m416 = ev._smartZjNoLeiji416;
+        if (m416 && Object.prototype.hasOwnProperty.call(m416, tk)) return !!m416[tk];
+        const sn416 = ev._smartLedger217Use && ev._smartLedger217Use.snap;
+        if (sn416 && sn416.zjNoLeiji416 && Object.prototype.hasOwnProperty.call(sn416.zjNoLeiji416, tk)) {
+          return !!sn416.zjNoLeiji416[tk];
+        }
+      }
+    } catch (eAt416) { }
+    return null;
   }
   smartNoteGiveShan411(giver, target, cards) {
     if (!giver || !target || giver === target || !game || typeof game === "undefined") return;
