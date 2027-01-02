@@ -804,6 +804,13 @@ const skills = {
           if (!aicheck) {
             return 0;
           }
+          // 修90：不许偷同伙。张辽局：标乐进(反)用【骁果】打主公已经跳反，但账本没记，
+          // 张辽(fan)对他仍是 0.00，【突袭】就顺手从自己人手里摸走一张牌。
+          // 阵营纪律优先于收益：同伙一律 −100，绝不参与排名。
+          try {
+            if (get.smartIsMate(player2, target, true)) return -100;
+          } catch (e) {
+          }
           const att = get.attitude(player2, target);
           if (target.hasSkill("tuntian")) {
             return att / 10;
@@ -2295,15 +2302,15 @@ const skills = {
           } catch (e) {
             att = 0;
           }
-          // 修22：残局只剩两人时绝不把回血送给对手；对敌一律不治（原版会小额负分，仍可能被选中）
+          // 修22/182：残局只剩两人时绝不把回血送给对手。注意 effect_use 会乘目标态度，这里返回 0 才是无收益；负数会被负态度乘成正收益。
           try {
             if (game && game.players && game.players.filter((p) => p && p.isAlive()).length <= 2 && target !== player) {
-              return -99;
+              return 0;
             }
           } catch (e) {
           }
           if (player !== target && att < 0) {
-            return -99;
+            return 0;
           }
           if (target.hp === 1) {
             return 5;
@@ -2497,6 +2504,14 @@ const skills = {
       return game.countPlayer((current) => current !== player && current.hasSex("male")) > 1;
     },
     check(card) {
+      try {
+        const p = (typeof get.player === "function" && get.player()) || (_status && _status.event && _status.event.player);
+        if (p && typeof get.smartLijianBestPair401 === "function") {
+          const bp = get.smartLijianBestPair401(p);
+          if (!bp || !(bp.score > 0)) return -1;
+          return 10 + Math.min(4, bp.score) - get.value(card);
+        }
+      } catch (e) { }
       return 10 - get.value(card);
     },
     filterCard: true,
@@ -2529,7 +2544,31 @@ const skills = {
     ai: {
       order: 8,
       result: {
+        // 4.0.24：离间整对收益是「貂蝉视角」，必须放 player（乘自己对自己的态度≈1）；
+        // 放 target 的话外层 get.effect_use 还会再乘一次对目标的态度，会把方向翻反。
+        player(player, target) {
+          // 4.0.18：按有序对估值——targets[0] 先出杀，targets[1] 后出杀/使用决斗。
+          // 允许未知男性当工具人，也允许在收益足够时选友方；不再由 smartFoeGuard 一刀切。
+          try {
+            if (player && target && typeof get.smartLijianPairScore401 === "function") {
+              if (ui.selected.targets.length === 0) {
+                let best = -999;
+                for (const q of (game.players || [])) {
+                  if (!q || q === player || q === target) continue;
+                  if (typeof q.isAlive === "function" && !q.isAlive()) continue;
+                  if (!(q.hasSex && q.hasSex("male"))) continue;
+                  const s = get.smartLijianPairScore401(player, target, q);
+                  if (s > best) best = s;
+                }
+                return best;
+              }
+              return get.smartLijianPairScore401(player, ui.selected.targets[0], target);
+            }
+          } catch (e) { }
+          return 0;
+        },
         target(player, target) {
+          if (player && target && typeof get.smartLijianPairScore401 === "function") return 0;
           if (ui.selected.targets.length === 0) {
             return -3;
           } else {

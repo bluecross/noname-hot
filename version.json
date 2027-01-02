@@ -1,20 +1,20 @@
 {
-  "ver": "4.0.16",
-  "aiRev": "4.0.16",
-  "note": "4.0.16 热更（杀张角豁免前提改为看张角有没有可雷击对象；累计包含4.0.0~4.0.16）",
-  "built": "2027-01-02 16:48:03",
+  "ver": "4.0.24",
+  "aiRev": "4.0.24",
+  "note": "4.0.24 热更（离间 AI 收益改放 ai.result.player；累计包含4.0.0~4.0.24）",
+  "built": "2027-01-02 23:02:09",
   "files": {
     "noname/get/index.js": {
-      "sha256": "3d6b8441cd4bda7b5d3f1dd3858abecd86b49e3014826d50d8f3217e28d5e46b",
-      "size": 1193575
+      "sha256": "0fffb2984f57b8fc4d5c5f9e0bf75b9160689625fa6d772e574ab453675d8ef3",
+      "size": 1214916
     },
     "noname/get/audio.js": {
       "sha256": "915f03c5943631a9945f1f8a2b9af536f9f3caa8ed339782e5aadb1e4a0f9fa9",
       "size": 13239
     },
     "game/update.js": {
-      "sha256": "c7f468023d8712776aa19ceae072c2f20f3c84e749d3edf4c15ed4c6feb5b287",
-      "size": 89084
+      "sha256": "bd33a8c5a93bdab7c13e632487daf70dc89afbde7d1cd94d15b8734d07197f3d",
+      "size": 96121
     },
     "card/standard.js": {
       "sha256": "3c25198833006619efd6db276d83b085241ce267cfb92107a819a79c9c3419ec",
