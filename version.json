@@ -1,20 +1,20 @@
 {
-  "ver": "4.0.9",
-  "aiRev": "4.0.9",
-  "note": "4.0.9 热更（去掉技能打人重复累加统一 harmCtrl 定方向、溃诛摸牌 help 入账、弃牌方向看同遍已知身份与事发轮次；累计包含4.0.0~4.0.9）",
-  "built": "2027-01-02 06:59:02",
+  "ver": "4.0.10",
+  "aiRev": "4.0.10",
+  "note": "4.0.10 热更（送闪改 Player.give 当场记；反清完立刻进入内斗、忠内互砍不再 rev++；主忠放开压制但留最后一手到主内单挑；累计包含4.0.0~4.0.10）",
+  "built": "2027-01-02 08:58:05",
   "files": {
     "noname/get/index.js": {
-      "sha256": "27112852ea304af90e23c0c63e5b5ad0f8b1f425248d1583bf660d5d07e5beb4",
-      "size": 1164394
+      "sha256": "f4649cd43bb2ed844306ef9e9156e945324c8ac7a512418b61e6d32f84fece0b",
+      "size": 1171432
     },
     "noname/get/audio.js": {
       "sha256": "915f03c5943631a9945f1f8a2b9af536f9f3caa8ed339782e5aadb1e4a0f9fa9",
       "size": 13239
     },
     "game/update.js": {
-      "sha256": "dd7a23cd648ca6b1ef05cf4ee13b64e058fbebf1ac69d33748a29db3c3cc9739",
-      "size": 81696
+      "sha256": "2d39a4d0421750bea79515559fc9e1cfe124b193e86e6ebaf5aa6a17f29c4e63",
+      "size": 83390
     },
     "card/standard.js": {
       "sha256": "3c25198833006619efd6db276d83b085241ce267cfb92107a819a79c9c3419ec",

@@ -21,7 +21,7 @@ class Get {
   promises = new Promises();
   Audio = Audio;
   /** 修185：实际加载的 get/index.js 代码修订号；日志/热更面板直接显示，避免把版本号当代码指纹 */
-  smartAICodeRev = "4.0.9";
+  smartAICodeRev = "4.0.10";
   /**
    * 获取一张延时锦囊牌实际占用的延时栏
    *
@@ -7153,6 +7153,11 @@ ${str}`);
       get.smartInitHuangtian194();
     } catch (e194l) {
     }
+    // 4.0.10：给张角主公送闪改为在 Player.give 当场记，避免顺手牵羊的 gain 被误认成送闪。
+    try {
+      get.smartInitGiveShan411();
+    } catch (e411l) {
+    }
     // 修199：刚烈 AI 弃牌/受伤选择修正（避免先扣血再照样弃两张）。
     try {
       get.smartInitGanglie199();
@@ -7870,6 +7875,10 @@ ${str}`);
         get.smartInitHuangtian194();
       } catch (e194h) {
       }
+      try {
+        get.smartInitGiveShan411();
+      } catch (e411h) {
+      }
       return;
     }
     try {
@@ -7879,6 +7888,10 @@ ${str}`);
     try {
       get.smartInitHuangtian194();
     } catch (e194h2) {
+    }
+    try {
+      get.smartInitGiveShan411();
+    } catch (e411h2) {
     }
     game._smartLogHooked = true;
     const orig = game.log;
@@ -11092,7 +11105,75 @@ ${str}`);
     if (quota <= 0) return false;
     if (get.smartFansLeft(viewer) > 0) return false;
     const deadFan = get.smartFanDeadTally(viewer);
-    return deadFan >= quota;
+    const wiped = deadFan >= quota;
+    if (wiped && game) {
+      // 4.0.10（用户口径）：反贼清完这一刻起立即进入内斗阶段，记录分界序号，
+      // 之后忠内互砍不再计入方向/逆转（calcPlaced151 对该序号之后的行为直接记 none）。
+      if (game._smartFanClearOrd == null) {
+        try {
+          const hs410 = _status.globalHistory || [];
+          const h410 = hs410.length;
+          const last410 = h410 > 0 ? hs410[h410 - 1] : null;
+          // acts151 的轮内序号只数非 AOE、非借刀的 useCard，和 fixOrd194 同一口径；
+          // 当前这张杀死最后一个反贼的牌仍算清反前，下一张牌起进入内斗。
+          let cnt410 = 0;
+          const aoe410 = ["nanman", "wanjian", "luanwu", "luanji", "wugu", "taoyuan"];
+          for (const u410 of (last410 && last410.useCard) || []) {
+            if (!u410 || !u410.player || !u410.card) continue;
+            const un410 = u410.card.name;
+            if (!un410 || aoe410.indexOf(un410) >= 0 || un410 === "jiedao") continue;
+            cnt410++;
+          }
+          game._smartFanClearOrd = Math.max(0, h410 - 1) * 1000 + Math.max(0, cnt410 - 0.5);
+        } catch (e410f) {
+          game._smartFanClearOrd = 0;
+        }
+      }
+    }
+    return wiped;
+  }
+  smartAfterFanClear410(ord) {
+    try {
+      if (!game || game._smartFanClearOrd == null) return false;
+      const n410 = Number(ord) || 0;
+      if (n410 < game._smartFanClearOrd) return false;
+      // 同一轮里 900+ 的伤害/技能/弃牌桶无法再细分先后（最后一下打死反贼的那张牌也落在这里），
+      // 保留这一轮桶内记录，只从下一张 useCard（轮内序号 >= 清反点）起屏蔽，避免丢掉清反那一刀的 pro。
+      const cr410 = Math.floor(game._smartFanClearOrd / 1000);
+      if (Math.floor(n410 / 1000) === cr410 && (n410 % 1000) >= 0.85) return false;
+      return true;
+    } catch (e410a) {
+      return false;
+    }
+  }
+  // 4.0.10：反清完且没有明确内奸——主忠可以放开压制其他非主公，但最后一手要留到主内单挑。
+  smartPostFanNoNei410(viewer) {
+    if (!viewer || !game || !game.players) return false;
+    try {
+      if (get.smartSideOf && get.smartSideOf(viewer) !== "M") return false;
+    } catch (e410s) {
+      return false;
+    }
+    try {
+      if ((get.smartFansLeft(viewer) || 0) > 0) return false;
+      if (get.smartNeiDeadPublic151 && get.smartNeiDeadPublic151()) return false;
+      for (const p410 of game.players || []) {
+        if (!p410 || p410 === viewer) continue;
+        if (typeof p410.isAlive === "function" && !p410.isAlive()) continue;
+        if (p410.identityShown && p410.identity === "nei") return false;
+      }
+      if (get.smartRankNei && get.smartRankNei(viewer)) return false;
+    } catch (e410n) {
+      return false;
+    }
+    return true;
+  }
+  smartPublicZhong410(p) {
+    try {
+      return !!(p && p.identityShown && (p.identity === "zhong" || p.identity === "mingzhong"));
+    } catch (e410z) {
+      return false;
+    }
   }
   /**
    * 修34：场上有没有"明确知道是敌人、而且够得着"的目标。
@@ -14092,11 +14173,13 @@ ${str}`);
     return set;
   }
   smartRecordZhuSkillHelp(p, name, weight) {
-    if (!p || !game) return;
+    if (!p || !game) return false;
     const k = get.smartIdKey(p);
-    const sig = k + "|" + name + "|" + (game.roundNumber || 0);
+    // 4.0.10：黄天给闪与普通交牌给张角统一按“同一个送闪动作”去重，避免同一张闪记两条忠向。
+    const nKey = (name === "黄天" || name === "给闪") ? "给闪" : name;
+    const sig = k + "|" + nKey + "|" + (game.roundNumber || 0);
     const keys = game._smartZhuHelpKeys || (game._smartZhuHelpKeys = {});
-    if (keys[sig]) return;
+    if (keys[sig]) return false;
     keys[sig] = 1;
     const arr = game._smartZhuHelp || (game._smartZhuHelp = []);
     // 修195：记下发生时的历史轮次与轮内用牌序号，身份状态机才能把“黄天给闪”按真实先后排到出杀之前。
@@ -14122,6 +14205,7 @@ ${str}`);
     } catch (x217m2) { }
     game._smartZhuHelpRev = (game._smartZhuHelpRev || 0) + 1;
     try { get.smartBump("zhuSkillHelp"); } catch (e) { }
+    return true;
   }
   smartZhuSkillHelpOf(p) {
     if (!p || !game) return 0;
@@ -15129,42 +15213,8 @@ ${str}`);
         }
       } catch (x217gf) { }
       const sk = get.smartLedgerSkillOf217(event);
-      // 4.0.5（用户口径）：给张角主公送“闪”要算忠向行为（help 指向主公 → pro）。
-      // 黄天/好施/遗计/节命/仁德等已有送牌帮主证据的通道不重复记；顺手/巧变等夺取牌不算送闪。
-      try {
-        const gz404 = game.zhu;
-        if (gz404 && gainer === gz404) {
-          const nmz404 = String(gz404.name || "").toLowerCase();
-          const trz404 = String(get.translation(gz404) || "");
-          const isZj404 = nmz404.indexOf("zhangjiao") >= 0 || trz404.indexOf("张角") >= 0;
-          if (isZj404) {
-            const cards404 = event.cards || [];
-            let hasShan404 = false;
-            for (const c404 of cards404) {
-              if (!c404) continue;
-              const cn404 = String(c404.name || "");
-              const ct404 = String(get.translation(c404) || "");
-              if (cn404 === "shan" || cn404 === "闪" || ct404 === "闪") { hasShan404 = true; break; }
-            }
-            const skn404 = String(sk || "");
-            const already404 = /huangtian|haoshi|yiji|jieming|rende/i.test(skn404);
-            const taking404 = /shunshou|guohe|qiaobian|tuxi|fankui|jieying|jixi|qianxi|fanjian|wugu|taoyuan/i.test(skn404);
-            if (hasShan404 && !already404 && !taking404) {
-              for (const gp404 of fromPlayers) {
-                if (!gp404 || gp404 === gainer) continue;
-                get.smartRecordZhuSkillHelp(gp404, "给闪", 1);
-                // 同步记入 pro/helpM 累加器，保证身份引擎后续按 pro/anti 取大时也认这条忠向行为。
-                try {
-                  const pk404 = gp404.playerid || gp404.name || "?";
-                  (game._smartMarks = game._smartMarks || []).push({ key: pk404, kind: "pro", w: 2.0 });
-                  (game._smartHelpMain = game._smartHelpMain || []).push({ key: pk404, n: 1, round: game.roundNumber || 0 });
-                  game._smartMarkRev = (game._smartMarkRev || 0) + 1;
-                } catch (xZs404b) { }
-              }
-            }
-          }
-        }
-      } catch (xZs404) { }
+      // 4.0.10（用户口径）：送闪表忠改为在真正交牌动作 Player.give 当场记，不再在通用 gain 里猜来源。
+      // 旧写法的把“顺手牵羊拿到张角的闪”误认成主动送闪，导致太史慈被定忠、卢植被反推成内。
       const rec = get.smartLedgerEntry({
         round: game.roundNumber || 0,
         actor: get.smartIdKey(gainer),
@@ -15617,8 +15667,9 @@ ${str}`);
     // 4.0.8 升级到 409：【鞬出】弃目标牌按掣政同口径入身份行为账本，旧缓存/快照清一次重算。
     // 4.0.9 升级到 410：去掉 _smartSkillHits 旧 anti 重复累加（统一 harmCtrl 定方向）、
     // 补【溃诛】摸牌 help 入账、修弃牌方向同遍已知身份/事发轮次，旧缓存与快照清一次重算定格。
-    if (game && game._smartActDir195 !== 410) {
-      game._smartActDir195 = 410;
+    // 4.0.10 升级到 411：送闪改 Player.give 当场记；反清完后忠内互砍不再入方向/不 rev++。
+    if (game && game._smartActDir195 !== 411) {
+      game._smartActDir195 = 411;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
@@ -16775,8 +16826,9 @@ ${str}`);
     // 4.0.8 升级到 409：【鞬出】弃目标牌按掣政同口径入身份行为账本，旧缓存/快照清一次重算。
     // 4.0.9 升级到 410：去掉 _smartSkillHits 旧 anti 重复累加（统一 harmCtrl 定方向）、
     // 补【溃诛】摸牌 help 入账、修弃牌方向同遍已知身份/事发轮次，旧缓存与快照清一次重算定格。
-    if (game && game._smartActDir195 !== 410) {
-      game._smartActDir195 = 410;
+    // 4.0.10 升级到 411：送闪改 Player.give 当场记；反清完后忠内互砍不再入方向/不 rev++。
+    if (game && game._smartActDir195 !== 411) {
+      game._smartActDir195 = 411;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
@@ -16857,6 +16909,12 @@ ${str}`);
         if (!a || !a.a || !a.t) continue;
         if (a.a === zk151) continue;
         const actKey158 = (a.k || "") + "|" + a.a + "|" + a.t + "|" + (a.ord || 0);
+        // 4.0.10（用户口径）：杀完反立刻进入内斗，之后忠/内互砍不再记方向、不再 rev++。
+        // 只跳过反清完分界点之后的行为；分界点之前的证据继续按首次定格保留。
+        if (get.smartAfterFanClear410(a.ord)) {
+          if (cache158) cache158[actKey158] = "none";
+          continue;
+        }
         // 修177：回合开始已有某方差 1 人满额 → 对未知身份者的行为整条不记（缓存 none）。
         if (skipUnknown177(a)) {
           if (cache158) cache158[actKey158] = "none";
@@ -19379,9 +19437,11 @@ ${str}`);
       }
     }
     if (rebelAlive <= 0) {
-      // 反贼已经清空：反贼没价值了，该拆忠臣给最后单挑铺路
+      // 反贼已经清空：反贼没价值了，该拆忠臣给最后单挑铺路。
+      // 4.0.10：原 0.8 折成态度只有 −1.76，内奸出牌估值仍为 0，会在残局和主忠对耗；
+      // 提到 2.2 让内奸真正先拆忠，忠死光后 smartNeiMayHitZhu 自动放行收主。
       if (isF) return 0;
-      return mainAlive >= 2 ? 0.8 : 0.4;
+      return 2.2;
     }
     if (total <= 0) return 0;
     const m2 = isM ? Math.max(0, main - tgtPow) : main;
@@ -19559,7 +19619,11 @@ ${str}`);
       } catch (e) {
         hgKid100 = null;
       }
-      if (target === game.zhu || hgKid100 === "zhong" || hgKid100 === "mingzhong" || (sv === "M" && hgKid100 === "fan")) {
+      if (target === game.zhu || hgKid100 === "fan" || (sv === "M" && hgKid100 === "fan")) {
+        get.smartBump("huogongFree");
+        return null;
+      }
+      if ((hgKid100 === "zhong" || hgKid100 === "mingzhong") && !(sv === "M" && get.smartPostFanNoNei410(viewer))) {
         get.smartBump("huogongFree");
         return null;
       }
@@ -19577,6 +19641,32 @@ ${str}`);
         return null;
       }
     } catch (e) {
+    }
+    // 4.0.10（用户口径）：反贼清完、没有明确内奸时，主忠立刻进入内斗逻辑：
+    // 可以放开打任何其他非主公目标来压制，但不能在只剩主内单挑之前打最后一手。
+    if (get.smartPostFanNoNei410(viewer) && target !== game.zhu && !get.smartPublicZhong410(target)) {
+      let dmg410 = 0;
+      try {
+        dmg410 = get.tag(card, "damage") ? 1 : 0;
+      } catch (e410d) {
+        dmg410 = 0;
+      }
+      if (name === "juedou" || name === "huogong" || name === "huosha" || name === "leisha") dmg410 = Math.max(dmg410, 1);
+      const lethal410 = dmg410 >= 1 && typeof target.hp === "number" && target.hp <= dmg410;
+      let alive410 = 0;
+      try {
+        for (const q410 of game.players || []) {
+          if (q410 && (typeof q410.isAlive !== "function" || q410.isAlive())) alive410++;
+        }
+      } catch (e410a) {
+        alive410 = 99;
+      }
+      if (alive410 > 2 && lethal410) {
+        get.smartBump("noLastBlow");
+        return hardBase + pen;
+      }
+      get.smartBump("postFanScuffle410");
+      return null;
     }
     // ② 同阵营（含未确认队友）不许动手
     if (get.smartIsMate(viewer, target)) {
@@ -19836,6 +19926,17 @@ ${str}`);
         }
       }
     } catch (e143) {
+    }
+    // 4.0.10（用户口径）：反清完且没有明确内奸时，主忠不再把其他非主公都当铁队友保着；
+    // 放开压制其他人（具体“不能补最后一刀”由 smartCampGate 卡），直到只剩主内单挑才允许收人头。
+    try {
+      if ((idFrom === "zhu" || idFrom === "zhong" || idFrom === "mingzhong") && to !== game.zhu && to !== from) {
+        if (get.smartPostFanNoNei410(from) && !get.smartPublicZhong410(to)) {
+          get.smartBump("postFanScuffle410");
+          return -3.2;
+        }
+      }
+    } catch (e410att) {
     }
     const anchor54 = get.smartIdAnchor(from, to);
     if (anchor54 != null) return anchor54;
@@ -23863,6 +23964,62 @@ ${str}`);
     } catch (e199p) {
     }
   }
+  // 4.0.10（用户口径）：给张角主公送闪＝忠向行为，必须在真正交牌动作（Player.give）发生当下记，
+  // 不能等 gain 结算后从“张角从谁获得闪”的流水倒推——顺手牵羊/巧变也是 gain，会被误记成送闪。
+  smartInitGiveShan411() {
+    try {
+      if (get._smartPatchGiveShan411) return;
+      if (typeof lib === "undefined" || !lib || !lib.element || !lib.element.Player || !lib.element.Player.prototype) return;
+      const proto411 = lib.element.Player.prototype;
+      if (typeof proto411.give !== "function" || proto411.give._smartGiveShan411) return;
+      const orig411 = proto411.give;
+      const wrapped411 = function(cards, target, visible) {
+        try {
+          get.smartNoteGiveShan411(this, target, cards);
+        } catch (e411g) {
+        }
+        return orig411.apply(this, arguments);
+      };
+      wrapped411._smartGiveShan411 = true;
+      proto411.give = wrapped411;
+      get._smartPatchGiveShan411 = true;
+    } catch (e411p) {
+    }
+  }
+  smartIsZhangjiao411(p) {
+    if (!p) return false;
+    try {
+      const nm = String(p.name || "").toLowerCase();
+      const tr = String(get.translation(p) || "");
+      return nm.indexOf("zhangjiao") >= 0 || tr.indexOf("张角") >= 0;
+    } catch (e411z) {
+      return false;
+    }
+  }
+  smartNoteGiveShan411(giver, target, cards) {
+    if (!giver || !target || giver === target || !game || typeof game === "undefined") return;
+    if (!game.zhu || target !== game.zhu) return;
+    if (!get.smartIsZhangjiao411(target)) return;
+    const arr411 = Array.isArray(cards) ? cards : [cards];
+    let hasShan411 = false;
+    for (const c411 of arr411) {
+      if (!c411) continue;
+      const cn411 = String(c411.name || "");
+      const ct411 = typeof get.translation === "function" ? String(get.translation(c411) || "") : "";
+      if (cn411 === "shan" || cn411 === "闪" || ct411 === "闪") { hasShan411 = true; break; }
+    }
+    if (!hasShan411) return;
+    const added411 = get.smartRecordZhuSkillHelp(giver, "给闪", 1);
+    if (!added411) return;
+    // 同步补旧账本 pro/helpM，和原 4.0.5 的送闪口径保持同刻度；同一动作已做过去重，不会重复累加。
+    try {
+      const pk411 = giver.playerid || giver.name || "?";
+      (game._smartMarks = game._smartMarks || []).push({ key: pk411, kind: "pro", w: 2.0 });
+      (game._smartHelpMain = game._smartHelpMain || []).push({ key: pk411, n: 1, round: game.roundNumber || 0 });
+      game._smartMarkRev = (game._smartMarkRev || 0) + 1;
+    } catch (x411m) {
+    }
+  }
   // 修194a（用户口径）：黄天给闪记帮主证据。原版 prepare 用 targets[0].logSkill("huangtian")，
   // 日志行动者记成主公张角，smartZhuSkillLine 误以为主公自己发动；这里幂等包装黄天系技能 content，
   // 按实际给牌者直接记 smartRecordZhuSkillHelp，不改原版 character/shenhua.js。
@@ -25255,3 +25412,4 @@ try {
     }
   }
 } catch (e) {}
+
