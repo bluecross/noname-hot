@@ -1,20 +1,20 @@
 {
-  "ver": "4.0.13",
-  "aiRev": "4.0.13",
-  "note": "4.0.13 热更（杀张角豁免加前提：杀时无人表过反仍算敌对；反清后内奸不再给主送闪；累计包含4.0.0~4.0.13）",
-  "built": "2027-01-02 09:39:15",
+  "ver": "4.0.14",
+  "aiRev": "4.0.14",
+  "note": "4.0.14 热更（蔡琰【悲歌】记录为对出杀者的敌对行为；累计包含4.0.0~4.0.14）",
+  "built": "2027-01-02 09:44:37",
   "files": {
     "noname/get/index.js": {
-      "sha256": "2cd08ff1a2323c7e20aac1f507d444480e5d9df35ae43f18e503a34bc9db6159",
-      "size": 1187436
+      "sha256": "28beaf65baa86503838d27dd982ab314ff0175d0ec0c5f3f8238af05028077c5",
+      "size": 1189284
     },
     "noname/get/audio.js": {
       "sha256": "915f03c5943631a9945f1f8a2b9af536f9f3caa8ed339782e5aadb1e4a0f9fa9",
       "size": 13239
     },
     "game/update.js": {
-      "sha256": "8c16d731b08d2c59ba763d70a492a39eddb6928e891feca75e0ed7c6289fa13b",
-      "size": 86844
+      "sha256": "59799cf1944efa47ad1ee5bc5c8957bc623694c40a850a85485d510cb505e86e",
+      "size": 87510
     },
     "card/standard.js": {
       "sha256": "3c25198833006619efd6db276d83b085241ce267cfb92107a819a79c9c3419ec",

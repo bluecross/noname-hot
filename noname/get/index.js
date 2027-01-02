@@ -21,7 +21,7 @@ class Get {
   promises = new Promises();
   Audio = Audio;
   /** 修185：实际加载的 get/index.js 代码修订号；日志/热更面板直接显示，避免把版本号当代码指纹 */
-  smartAICodeRev = "4.0.13";
+  smartAICodeRev = "4.0.14";
   /**
    * 获取一张延时锦囊牌实际占用的延时栏
    *
@@ -7622,6 +7622,8 @@ ${str}`);
           }
         }
         if (tgt194 && src194 && tgt194 !== src194) {
+          // 4.0.14：记录本条伤害日志对应的 sha 伤害（来源=出杀者），供紧随其后的【悲歌】按“对出杀者敌对行为”入账。
+          try { if (game) game._smartLastShaDmg414 = null; } catch (x414clr) { }
           const hist194 = _status.globalHistory || [];
           const h194 = hist194.length;
           const rr194 = h194 > 0 ? hist194[h194 - 1] : null;
@@ -7638,6 +7640,14 @@ ${str}`);
             if (dev194) {
               prov194 = dev194._smartProv217 || get.smartDmgProv217(dev194);
               if (!dev194._smartProv217) try { dev194._smartProv217 = prov194; } catch (x194pv) { }
+              // 4.0.14：悲歌只由【杀】伤害触发；把导致本次伤害的出杀者对象钉下来，悲歌日志紧跟伤害日志。
+              try {
+                let dcn414 = "";
+                try { dcn414 = dev194.card && dev194.card.name ? String(dev194.card.name) : ""; } catch (x414cn) { dcn414 = ""; }
+                if (dcn414 === "sha" && dev194.source && dev194.player && dev194.source !== dev194.player) {
+                  game._smartLastShaDmg414 = { src: dev194.source, srcKey: get.smartIdKey(dev194.source), tgtKey: get.smartIdKey(dev194.player), r: round };
+                }
+              } catch (x414ds) { }
             }
           } catch (x194p) { prov194 = null; }
           arr194.push({
@@ -7680,6 +7690,18 @@ ${str}`);
       // 真正的表忠只有两条：把牌给别人、对敌人出手，都由 useCard/damage/skill 账本负责。
 
       if (actor && text.indexOf("发动了【") >= 0) {
+        // 4.0.14（用户口径）：蔡琰发动【悲歌】＝对导致这次杀伤害的【出杀者】做敌对行为。
+        // 悲歌是在别人回合响应杀伤害发动的（非自己回合），目标不是被杀的受伤者，而是伤害来源（出杀者）。
+        try {
+          const plain414b = String(text || "").replace(/<[^>]+>/g, "").replace(/#[a-z]/g, "");
+          if (plain414b.indexOf("发动了【悲歌】") >= 0 && actor && game) {
+            const ld414 = game._smartLastShaDmg414;
+            if (ld414 && ld414.src && ld414.src !== actor && (ld414.r == null || ld414.r === (game.roundNumber || 0))) {
+              get.smartRecordSkillHit(actor, ld414.src, "悲歌", 1.2);
+            }
+            game._smartLastShaDmg414 = null;
+          }
+        } catch (x414b) { }
         // 修19：技能使用方向统计（技能 × 施放方阵营 → 目标阵营），用来查"技能用反"
         try {
           const mm = text.match(/发动了【(.+?)】/);
@@ -14162,7 +14184,8 @@ ${str}`);
     // 修194b：骁果按设计就是别人结束阶段发动，不能被非自己回合守卫永久拦掉。
     try {
       const own165s = game && game._smartTurnCur;
-      const allowOut194 = name === "骁果";
+      // 4.0.14：悲歌是响应别人回合的【杀】伤害发动的，和骁果一样不受“非自己回合”守卫拦截。
+      const allowOut194 = name === "骁果" || name === "悲歌";
       if (!allowOut194 && own165s && own165s !== get.smartIdKey(src)) {
         get.smartBump("nonTurnDmg165");
         return;
@@ -15877,9 +15900,9 @@ ${str}`);
     // 4.0.9 升级到 410：去掉 _smartSkillHits 旧 anti 重复累加（统一 harmCtrl 定方向）、
     // 补【溃诛】摸牌 help 入账、修弃牌方向同遍已知身份/事发轮次，旧缓存与快照清一次重算定格。
     // 4.0.10 升级到 411：送闪改 Player.give 当场记；反清完后忠内互砍不再入方向/不 rev++。
-    // 4.0.13 升级到 414：杀张角豁免增加前提（杀时还没任何人表过反仍记敌对）；反清完内斗时内奸不再经黄天给主送闪。
-    if (game && game._smartActDir195 !== 414) {
-      game._smartActDir195 = 414;
+    // 4.0.14 升级到 415：蔡琰【悲歌】按对出杀者的敌对行为（harmCtrl）纳入身份行为账本，不受非自己回合守卫拦截。
+    if (game && game._smartActDir195 !== 415) {
+      game._smartActDir195 = 415;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
@@ -17088,9 +17111,9 @@ ${str}`);
     // 4.0.9 升级到 410：去掉 _smartSkillHits 旧 anti 重复累加（统一 harmCtrl 定方向）、
     // 补【溃诛】摸牌 help 入账、修弃牌方向同遍已知身份/事发轮次，旧缓存与快照清一次重算定格。
     // 4.0.10 升级到 411：送闪改 Player.give 当场记；反清完后忠内互砍不再入方向/不 rev++。
-    // 4.0.13 升级到 414：杀张角豁免增加前提（杀时还没任何人表过反仍记敌对）；反清完内斗时内奸不再经黄天给主送闪。
-    if (game && game._smartActDir195 !== 414) {
-      game._smartActDir195 = 414;
+    // 4.0.14 升级到 415：蔡琰【悲歌】按对出杀者的敌对行为（harmCtrl）纳入身份行为账本，不受非自己回合守卫拦截。
+    if (game && game._smartActDir195 !== 415) {
+      game._smartActDir195 = 415;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
