@@ -21,7 +21,7 @@ class Get {
   promises = new Promises();
   Audio = Audio;
   /** 修185：实际加载的 get/index.js 代码修订号；日志/热更面板直接显示，避免把版本号当代码指纹 */
-  smartAICodeRev = "4.0.14";
+  smartAICodeRev = "4.0.15";
   /**
    * 获取一张延时锦囊牌实际占用的延时栏
    *
@@ -11214,6 +11214,11 @@ ${str}`);
       return false;
     }
     try {
+      // 4.0.15（用户报“主为什么盯着曹丕打”）：这里原来用 smartFansLeft（只数“已经认出来的活反”），
+      // 开局谁都没认出来时它恒为 0，导致 smartPostFanNoNei410 开局就误判“反已清完、没有明确内奸”，
+      // 主忠把所有人（包括真忠臣曹丕）一律压成 -3.2 内斗目标。必须用 smartFansWiped（阵亡反达到配额）
+      // 才表示真的清完反。
+      if (!get.smartFansWiped(viewer)) return false;
       if ((get.smartFansLeft(viewer) || 0) > 0) return false;
       if (get.smartNeiDeadPublic151 && get.smartNeiDeadPublic151()) return false;
       for (const p410 of game.players || []) {
@@ -15900,9 +15905,9 @@ ${str}`);
     // 4.0.9 升级到 410：去掉 _smartSkillHits 旧 anti 重复累加（统一 harmCtrl 定方向）、
     // 补【溃诛】摸牌 help 入账、修弃牌方向同遍已知身份/事发轮次，旧缓存与快照清一次重算定格。
     // 4.0.10 升级到 411：送闪改 Player.give 当场记；反清完后忠内互砍不再入方向/不 rev++。
-    // 4.0.14 升级到 415：蔡琰【悲歌】按对出杀者的敌对行为（harmCtrl）纳入身份行为账本，不受非自己回合守卫拦截。
-    if (game && game._smartActDir195 !== 415) {
-      game._smartActDir195 = 415;
+    // 4.0.15 升级到 416：修 smartPostFanNoNei410 开局误判反已清（改用 smartFansWiped），主忠不再开局互压 -3.2 内斗。
+    if (game && game._smartActDir195 !== 416) {
+      game._smartActDir195 = 416;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
@@ -17111,9 +17116,9 @@ ${str}`);
     // 4.0.9 升级到 410：去掉 _smartSkillHits 旧 anti 重复累加（统一 harmCtrl 定方向）、
     // 补【溃诛】摸牌 help 入账、修弃牌方向同遍已知身份/事发轮次，旧缓存与快照清一次重算定格。
     // 4.0.10 升级到 411：送闪改 Player.give 当场记；反清完后忠内互砍不再入方向/不 rev++。
-    // 4.0.14 升级到 415：蔡琰【悲歌】按对出杀者的敌对行为（harmCtrl）纳入身份行为账本，不受非自己回合守卫拦截。
-    if (game && game._smartActDir195 !== 415) {
-      game._smartActDir195 = 415;
+    // 4.0.15 升级到 416：修 smartPostFanNoNei410 开局误判反已清（改用 smartFansWiped），主忠不再开局互压 -3.2 内斗。
+    if (game && game._smartActDir195 !== 416) {
+      game._smartActDir195 = 416;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;

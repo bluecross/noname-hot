@@ -1,20 +1,20 @@
 {
-  "ver": "4.0.14",
-  "aiRev": "4.0.14",
-  "note": "4.0.14 热更（蔡琰【悲歌】记录为对出杀者的敌对行为；累计包含4.0.0~4.0.14）",
-  "built": "2027-01-02 09:44:37",
+  "ver": "4.0.15",
+  "aiRev": "4.0.15",
+  "note": "4.0.15 热更（修复 smartPostFanNoNei410 开局误判反已清、主忠不再把所有人压成 -3.20 内斗目标；累计包含4.0.0~4.0.15）",
+  "built": "2027-01-02 16:32:20",
   "files": {
     "noname/get/index.js": {
-      "sha256": "28beaf65baa86503838d27dd982ab314ff0175d0ec0c5f3f8238af05028077c5",
-      "size": 1189284
+      "sha256": "99dbe6559976e4283c7a197269143203e6ceceb4429fe5330f285a604d2425a4",
+      "size": 1189770
     },
     "noname/get/audio.js": {
       "sha256": "915f03c5943631a9945f1f8a2b9af536f9f3caa8ed339782e5aadb1e4a0f9fa9",
       "size": 13239
     },
     "game/update.js": {
-      "sha256": "59799cf1944efa47ad1ee5bc5c8957bc623694c40a850a85485d510cb505e86e",
-      "size": 87510
+      "sha256": "f7c5cdd8a112ea1ef495a719d9e276eacf840ad9d6864af0c9ed4efe0956b2c4",
+      "size": 88184
     },
     "card/standard.js": {
       "sha256": "3c25198833006619efd6db276d83b085241ce267cfb92107a819a79c9c3419ec",
