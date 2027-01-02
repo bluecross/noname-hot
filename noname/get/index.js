@@ -21,7 +21,7 @@ class Get {
   promises = new Promises();
   Audio = Audio;
   /** 修185：实际加载的 get/index.js 代码修订号；日志/热更面板直接显示，避免把版本号当代码指纹 */
-  smartAICodeRev = "4.0.11";
+  smartAICodeRev = "4.0.12";
   /**
    * 获取一张延时锦囊牌实际占用的延时栏
    *
@@ -7619,13 +7619,29 @@ ${str}`);
           const rr194 = h194 > 0 ? hist194[h194 - 1] : null;
           const uc194 = rr194 && rr194.useCard ? rr194.useCard.length : 0;
           const arr194 = game._smartDmgLog194 || (game._smartDmgLog194 = []);
+          let prov194 = null;
+          try {
+            let dev194 = null;
+            let q194 = (typeof _status !== "undefined") ? _status.event : null;
+            for (let dep194 = 0; q194 && dep194 < 25; dep194++) {
+              if (q194.name === "damage" && q194.player === tgt194) { dev194 = q194; break; }
+              q194 = (typeof q194.getParent === "function") ? q194.getParent() : q194.parent;
+            }
+            if (dev194) {
+              prov194 = dev194._smartProv217 || get.smartDmgProv217(dev194);
+              if (!dev194._smartProv217) try { dev194._smartProv217 = prov194; } catch (x194pv) { }
+            }
+          } catch (x194p) { prov194 = null; }
           arr194.push({
             h: h194,
             r: round,
             uc: uc194,
             s: get.smartIdKey(src194),
             t: get.smartIdKey(tgt194),
-            ord: Math.max(0, h194 - 1) * 1000 + Math.min(uc194, 980) + 0.5 + (arr194.length % 100) * 0.001
+            ord: Math.max(0, h194 - 1) * 1000 + Math.min(uc194, 980) + 0.5 + (arr194.length % 100) * 0.001,
+            redirected: prov194 && prov194.redirected ? 1 : 0,
+            forceSkip: prov194 && prov194.forceSkip ? 1 : 0,
+            card: (prov194 && prov194.card) || ""
           });
           if (arr194.length > 600) arr194.shift();
           // 修217阶段5.2：实时伤害日志（技能/无原牌伤害）双写入账——事发顺序 ord 当场定格。
@@ -12901,7 +12917,12 @@ ${str}`);
           if (!evt || evt.player !== nei) continue;
           const card = evt.card;
           if (!card || atk.indexOf(card.name) < 0) continue;
-          for (const t of evt.targets || []) {
+          let mTgts165 = get.smartOrigTargets165(evt);
+          if (card.name === "jiedao") {
+            const mAdd165 = get.smartOrigAddedTargets165(evt);
+            if (mAdd165 && mAdd165.length) mTgts165 = mAdd165;
+          }
+          for (const t of mTgts165) {
             if (t && t !== nei && isCampPlayer(t)) return true;
           }
         }
@@ -13568,7 +13589,12 @@ ${str}`);
           // 原来它也会给全场发一张还手豁免：主公第一轮一个南蛮，夏侯惇反手拆主公就被
           // 当成"还手"抹掉，标乐进眼里他一直是 0.00，顺手牵羊转头去顺下家的路人。
           if (cn === "nanman" || cn === "wanjian" || cn === "luanwu" || cn === "luanji") continue;
-          if ((evt.targets || []).indexOf(player) >= 0) {
+          let retTgts135 = get.smartOrigTargets165(evt);
+          if (cn === "jiedao") {
+            const retAdd135 = get.smartOrigAddedTargets165(evt);
+            if (retAdd135 && retAdd135.length) retTgts135 = retAdd135;
+          }
+          if (retTgts135.indexOf(player) >= 0) {
             // 修181：拆/顺我的判定区乐/兵、闪电、孙尚香装备都不算攻击，不触发还手豁免。
             if (cn === "guohe" || cn === "shunshou") {
               let gr181 = "harm";
@@ -13709,6 +13735,9 @@ ${str}`);
           const tgt = evt.player;
           const num = typeof evt.num === "number" && isFinite(evt.num) ? evt.num : 1;
           if (!tgt || tgt === player || num <= 0) continue;
+          // 4.0.12：跳过转移/传导/被迫技能伤害（同疾、流离、天香、铁索、驱虎等）。
+          const pv145 = evt._smartProv217 || null;
+          if (pv145 && (pv145.redirected || pv145.forceSkip)) continue;
           // 修148：AOE 伤害不算判断依据。
           const cnD148 = (evt.card && evt.card.name) || "";
           if (cnD148 === "nanman" || cnD148 === "wanjian" || cnD148 === "luanwu" || cnD148 === "luanji") continue;
@@ -13817,7 +13846,7 @@ ${str}`);
             const loser = loseBy.get(card);
             if (!loser || loser === player) return;
             if (get.smartEvidenceSide(loser) !== "M") return;
-            if (round.useCard && round.useCard.some((e) => e && e.player === player && CTRL.indexOf(e.card && e.card.name) >= 0 && (e.targets || []).indexOf(loser) >= 0)) return;
+            if (round.useCard && round.useCard.some((e) => e && e.player === player && CTRL.indexOf(e.card && e.card.name) >= 0 && get.smartOrigTargets165(e).indexOf(loser) >= 0)) return;
             const lk = keyOf(loser) + "#" + ri;
             if (seen.has(lk)) return;
             seen.add(lk);
@@ -15655,6 +15684,77 @@ ${str}`);
     game._smartLedgerAuditMisc217 = out;
     return out;
   }
+  // 4.0.12：给每个伤害事件定格“这刀是怎么来的”。只看结果（谁伤谁）会把同疾/流离/天香/铁索
+  // 转移或传导的伤害算到落地目标头上，也会把驱虎/离间/埋祸等被别人逼出来的伤害算到动手的人头上。
+  smartDmgProv217(event) {
+    const prov = { card: "", skill: "", redirected: 0, forceSkip: 0 };
+    try {
+      if (!event) return prov;
+      let cardName = "";
+      try { cardName = (event.card && event.card.name) ? String(event.card.name) : ""; } catch (x) { }
+      // 找父链上的原始 useCard 事件
+      let pu = null;
+      try {
+        if (typeof event.getParent === "function") pu = event.getParent("useCard");
+      } catch (x) { }
+      if (!pu) {
+        let q = event, dep = 0;
+        while (q && dep++ < 18) {
+          try {
+            const nm = String(q.name || "");
+            if (nm === "useCard") { pu = q; break; }
+            if (nm === "phaseUse" || nm === "phase" || nm === "game") break;
+            q = (typeof q.getParent === "function") ? q.getParent(1) : q.parent;
+          } catch (x) { break; }
+        }
+      }
+      let tk = "";
+      try { tk = get.smartIdKey(event.player); } catch (x) { }
+      if (pu) {
+        const pk = get.smartOrigTargetKeys165(pu);
+        if (pk && pk.length && tk && pk.indexOf(tk) < 0) prov.redirected = 1;
+        if (!cardName && pu.card && pu.card.name) cardName = String(pu.card.name);
+      } else if (cardName && tk) {
+        // 父链断了（铁索/天香子伤害）时，用最近两轮里同来源同牌名的 useCard 原始目标兜底比对
+        try {
+          const gh = _status.globalHistory || [];
+          for (let ri = gh.length - 1; ri >= 0 && ri >= gh.length - 2; ri--) {
+            const rr = gh[ri];
+            if (!rr) continue;
+            for (let ui = (rr.useCard || []).length - 1; ui >= 0; ui--) {
+              const u = rr.useCard[ui];
+              if (!u || u.player !== event.source || !u.card || u.card.name !== cardName) continue;
+              const pk = get.smartOrigTargetKeys165(u);
+              if (pk && pk.length && pk.indexOf(tk) < 0) prov.redirected = 1;
+              break;
+            }
+            if (prov.redirected) break;
+          }
+        } catch (x) { }
+      }
+      prov.card = cardName;
+      let q = event, dep = 0, skills = [];
+      while (q && dep++ < 18) {
+        try {
+          const en = String(q.name || "");
+          const sn = String(q.skill || "");
+          if (sn) skills.push(sn);
+          if (en && en !== "damage" && en !== "useCard" && lib.skill && lib.skill[en]) skills.push(en);
+          if (en === "phaseUse" || en === "phase" || en === "game") break;
+          q = (typeof q.getParent === "function") ? q.getParent(1) : q.parent;
+        } catch (x) { break; }
+      }
+      const skAll = skills.join(",");
+      prov.skill = skAll;
+      if (/tianxiang/i.test(skAll)) prov.redirected = 1;
+      try {
+        if (get.smartForcedUse(event) || get.smartForceSrc(event)) prov.forceSkip = 1;
+      } catch (x) { }
+      // 驱虎按用户口径不入账；流离/离间由出牌条目或发动者记；借刀被迫出杀不记在被借刀人头上
+      if (/(^|[,_])(quhu|liuli|lijian)([,_]|$)/i.test(skAll)) prov.forceSkip = 1;
+    } catch (x) { }
+    return prov;
+  }
   smartDamageLedger217(event, option) {
     try {
       if (!event || !option || option.state !== "end") return;
@@ -15671,6 +15771,8 @@ ${str}`);
       // 修217勘误：步体里已 finish/cancel（天香在第一步就防止了伤害）→ 伤害没发生，不落账。
       // 正常伤害在上一步 afterExecute 时 finished 仍是 false（编译器跑完最后一步才置位），不会被误伤。
       if (event.finished || event._cancelled) return;
+      const prov217 = get.smartDmgProv217(event);
+      try { event._smartProv217 = prov217; } catch (x217pv) { }
       const src = event.source;
       const tgt = event.player;
       if (!src || !tgt || src === tgt) return;
@@ -15694,7 +15796,7 @@ ${str}`);
         num,
         card: card || void 0,
         ev: event,
-        snap: { tPub, nature: event.nature || "" },
+        snap: { tPub, nature: event.nature || "", prov: prov217 },
       });
       if (rec) {
         event._smartLedger217Rec = rec;
@@ -15762,9 +15864,9 @@ ${str}`);
     // 4.0.9 升级到 410：去掉 _smartSkillHits 旧 anti 重复累加（统一 harmCtrl 定方向）、
     // 补【溃诛】摸牌 help 入账、修弃牌方向同遍已知身份/事发轮次，旧缓存与快照清一次重算定格。
     // 4.0.10 升级到 411：送闪改 Player.give 当场记；反清完后忠内互砍不再入方向/不 rev++。
-    // 4.0.11 升级到 412：旧账本直接牌与伤害归因改用出牌原始目标/借刀真正目标 C，同疾/流离改目标不再把荀彧火杀袁术算成打反。
-    if (game && game._smartActDir195 !== 412) {
-      game._smartActDir195 = 412;
+    // 4.0.12 升级到 413：伤害来源定格（转移/传导/被迫技能伤害不再按落地目标记），全部用牌目标统一读原始快照。
+    if (game && game._smartActDir195 !== 413) {
+      game._smartActDir195 = 413;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
@@ -16008,7 +16110,7 @@ ${str}`);
           if (!e || !e.player) continue;
           const nm19 = e.card && e.card.name;
           if (nm19 !== "guohe" && nm19 !== "shunshou") continue;
-          for (const t of e.targets || []) {
+          for (const t of get.smartOrigTargets165(e)) {
             if (!t || t === e.player) continue;
             let gr19 = "harm";
             try { gr19 = get.smartGuoheShunResult181(e, e.player, t, r); } catch (x19) { gr19 = "harm"; }
@@ -16033,6 +16135,10 @@ ${str}`);
         for (const dm133 of dmgSrc146) {
           if (!dm133 || !dm133.source || !dm133.player || dm133.source === dm133.player) continue;
           if ((dm133.num || 1) <= 0) continue;
+          // 4.0.12：转移/传导伤害（同疾/流离/天香/铁索）和被迫技能伤害（驱虎/离间/埋祸）不是直接伤害，
+          // 不能拿来算「谁打了谁」或「主公本轮打过第三方」。
+          const pv133 = dm133._smartProv217 || null;
+          if (pv133 && (pv133.redirected || pv133.forceSkip)) continue;
           dmgIn55[keyOf(dm133.source) + ">" + keyOf(dm133.player)] = 1;
           const sk133 = keyOf(dm133.source);
           if (!dmgTgt55[sk133]) dmgTgt55[sk133] = [];
@@ -16063,7 +16169,7 @@ ${str}`);
             }
           }
           if (nm55 === "tao") {
-            for (const t of e.targets || []) put55(T55, s55, keyOf(t), 1);
+            for (const t of get.smartOrigTargets165(e)) put55(T55, s55, keyOf(t), 1);
             continue;
           }
           if (AOE55.indexOf(nm55) >= 0) continue;
@@ -16072,7 +16178,7 @@ ${str}`);
           // 左慈(忠) 借刀逼袁术(忠) 去打内奸颜良文丑，老账本记成「左慈打袁术」，
           // 主公对左慈 5.70→−5.00，反清完点名把真忠点成内。真正的账由 damage 那圈记到发动者头上。
           if (nm55 === "jiedao") {
-            const tt142 = (e.targets || []).find((q) => q && q !== e.player);
+            const tt142 = get.smartOrigTargets165(e).find((q) => q && q !== e.player);
             if (tt142) jdBy55[keyOf(tt142)] = { by: s55, n: fi55 };
             try { get.smartBump("jdSkip142"); } catch (x142) { }
             continue;
@@ -16103,14 +16209,14 @@ ${str}`);
             } catch (x136) {
             }
             const by136 = fs136.by;
-            for (const t of e.targets || []) {
+            for (const t of get.smartOrigTargets165(e)) {
               if (!t || t === e.player) continue;
               forcedPair136[s55 + ">" + keyOf(t)] = 1;
               if (by136 && by136 !== e.player && t !== by136) put55(H55, keyOf(by136), keyOf(t), 1);
             }
             continue;
           }
-          const snapTk55 = ATTK55.indexOf(nm55) >= 0 ? snapTgtKeys165(e) : null;
+          const snapTk55 = snapTgtKeys165(e);
           const loopKeys55 = snapTk55 || (e.targets || []).filter(Boolean).map((t) => keyOf(t));
           for (const tkey55 of loopKeys55) {
             if (!tkey55 || tkey55 === s55) continue;
@@ -16201,6 +16307,16 @@ ${str}`);
             }
             continue;
           }
+          // 4.0.12：伤害归因先看事发时定格的来源（转移/传导/被迫技能伤害直接跳过）。
+          const pv55 = e._smartProv217 || null;
+          if (pv55 && pv55.redirected) {
+            try { get.smartBump("redirectDmg202"); } catch (x55r) { }
+            continue;
+          }
+          if (pv55 && pv55.forceSkip) {
+            try { get.smartBump("forcedDmg411"); } catch (x55f) { }
+            continue;
+          }
           // 修129：群体牌（南蛮/万箭/乱武/乱击）扫出来的伤害只算半条证据。
           // 12-14 那局蔡琰(忠) 一张南蛮把主公也扫进去，主公掉 1 血 → H55 记满 1 分 →
           // 引擎把她定成"反"，反贼侧于是把她当 +2.50 同伙，鲁肃转头去砍自己人张飞。
@@ -16209,7 +16325,7 @@ ${str}`);
           for (const u of r.useCard || []) {
             if (!u || u.player !== e.source || !u.card) continue;
             if (AOE55.indexOf(u.card.name) < 0) continue;
-            if ((u.targets || []).indexOf(e.player) < 0) continue;
+            if (get.smartOrigTargets165(u).indexOf(e.player) < 0) continue;
             aoe55 = true;
             break;
           }
@@ -16373,7 +16489,7 @@ ${str}`);
         for (const r of GH217) {
           for (const e of (r && r.useCard) || []) {
             if (!e || e.player !== p || !e.card || e.card.name !== "tiesuo") continue;
-            for (const t of e.targets || []) {
+            for (const t of get.smartOrigTargets165(e)) {
               if (!t || t === p) continue;
               if (labNow[keyOf(t)]) continue;
               n++;
@@ -16492,7 +16608,7 @@ ${str}`);
             continue;
           }
           fi151++;
-          const snapTk151 = nm151 && ATTK55.indexOf(nm151) >= 0 ? snapTgtKeys165(e) : null;
+          const snapTk151 = snapTgtKeys165(e);
           let alt151 = null;
           try {
             if (sn151 && sn151.reach) {
@@ -16571,6 +16687,15 @@ ${str}`);
             try { get.smartBump("nonTurnDmg165"); } catch (x165f) { }
             continue;
           }
+          const pv151b = e._smartProv217 || null;
+          if (pv151b && pv151b.redirected) {
+            try { get.smartBump("redirectDmg202"); } catch (x151r) { }
+            continue;
+          }
+          if (pv151b && pv151b.forceSkip) {
+            try { get.smartBump("forcedDmg411"); } catch (x151f) { }
+            continue;
+          }
           let forced151b = false;
           try { forced151b = !!get.smartForceSrc(e); } catch (x151) { forced151b = false; }
           if (forced151b) continue;
@@ -16578,7 +16703,7 @@ ${str}`);
           for (const u of r.useCard || []) {
             if (!u || u.player !== e.source || !u.card) continue;
             if (AOE55.indexOf(u.card.name) < 0) continue;
-            if ((u.targets || []).indexOf(e.player) >= 0) { aoe151 = true; break; }
+            if (get.smartOrigTargets165(u).indexOf(e.player) >= 0) { aoe151 = true; break; }
           }
           if (aoe151) continue;
           // 修202（同疾改目标）：被转移目标后的伤害不按被转目标重复记 harm；原目标方向已由 useCard 快照入账。
@@ -16626,7 +16751,7 @@ ${str}`);
             if (!tg209 || tg209.name !== "useCard" || !tg209.card || neg209.indexOf(tg209.card.name) < 0) continue;
             const wu209 = keyOf(ue209.player);
             if (!wu209 || wu209 === zk151) continue;
-            for (const tgp209 of (tg209.targets || [])) {
+            for (const tgp209 of get.smartOrigTargets165(tg209)) {
               const tk209 = tgp209 ? keyOf(tgp209) : "";
               if (!tk209) continue;
               acts151.push({ a: wu209, t: tk209, k: "help", ord: ri209 * 1000 + idx209 + 0.6 });
@@ -16724,6 +16849,16 @@ ${str}`);
         for (let di194 = S217.cur.dmg; di194 < dmgLog194.length; di194++) {
           const de194 = dmgLog194[di194];
           if (!de194 || !de194.s || !de194.t || de194.s === de194.t || de194.s === zk151) continue;
+          // 4.0.12：转移/传导（同疾/流离/天香/铁索）和被迫技能伤害（驱虎/离间/埋祸/纵害）
+          // 不按落地目标算到动手者头上；否则同疾后的火杀、铁索链伤又会变成一条假 harm。
+          if (de194.redirected) {
+            try { get.smartBump("redirectDmg202"); } catch (x202e) { }
+            continue;
+          }
+          if (de194.forceSkip) {
+            try { get.smartBump("forcedDmg411"); } catch (x411f) { }
+            continue;
+          }
           const rIdx194 = Math.max(0, (de194.h || 1) - 1);
           const baseOrd194 = typeof de194.ord === "number" ? de194.ord : rIdx194 * 1000 + 900;
           const ord194 = typeof de194.uc === "number" ? fixOrd194(de194.h, de194.uc, baseOrd194) : baseOrd194;
@@ -16732,7 +16867,7 @@ ${str}`);
           for (const ue194 of (round194 && round194.useCard) || []) {
             if (!ue194 || !ue194.player || !ue194.card) continue;
             if (keyOf(ue194.player) !== de194.s) continue;
-            for (const ut194 of ue194.targets || []) {
+            for (const ut194 of get.smartOrigTargets165(ue194)) {
               if (ut194 && keyOf(ut194) === de194.t) { cardHit194 = true; break; }
             }
             if (cardHit194) break;
@@ -16927,9 +17062,9 @@ ${str}`);
     // 4.0.9 升级到 410：去掉 _smartSkillHits 旧 anti 重复累加（统一 harmCtrl 定方向）、
     // 补【溃诛】摸牌 help 入账、修弃牌方向同遍已知身份/事发轮次，旧缓存与快照清一次重算定格。
     // 4.0.10 升级到 411：送闪改 Player.give 当场记；反清完后忠内互砍不再入方向/不 rev++。
-    // 4.0.11 升级到 412：旧账本直接牌与伤害归因改用出牌原始目标/借刀真正目标 C，同疾/流离改目标不再把荀彧火杀袁术算成打反。
-    if (game && game._smartActDir195 !== 412) {
-      game._smartActDir195 = 412;
+    // 4.0.12 升级到 413：伤害来源定格（转移/传导/被迫技能伤害不再按落地目标记），全部用牌目标统一读原始快照。
+    if (game && game._smartActDir195 !== 413) {
+      game._smartActDir195 = 413;
       game._smartActDir151 = {};
       game._smartIdEng = null;
       game._smartCurrentNei201 = null;
